@@ -4,6 +4,12 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-12
+
+- `as-serve`: `Tool::allows(&Request)`, a tool's own word on a request after `same_site`, for
+  one stricter than it (Quoin, against DNS rebinding by this machine's own name). All pass by
+  default: nothing for a tool to do.
+
 ## 2026-12-03
 
 - `as-focusrite`: **a layout with a remote talkback** (vkro's decision 11): `Layout::with_talkback`

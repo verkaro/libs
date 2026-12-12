@@ -169,6 +169,14 @@ pub trait Tool: Send + Sync + 'static {
     /// has its own.
     fn refusal(&self, why: &str) -> String;
 
+    /// Whether to serve a request at all, asked once it has passed [`as_http::same_site`]; a no
+    /// is answered with 403. For a tool stricter than that, as one that listens on loopback
+    /// alone and has no page: it can refuse every name but loopback's, and every `Origin`. All
+    /// pass unless it says otherwise.
+    fn allows(&self, _req: &Request) -> bool {
+        true
+    }
+
     /// A client that was admitted has gone: it left, it was closed for falling behind, or the
     /// server is ending. Called once for each client [`Joining::admit`] was called for, after its
     /// last [`Tool::command`], with the client already out of the clients and nothing of this
@@ -259,7 +267,7 @@ impl<T: Tool> Server<T> {
         let Ok(req) = as_http::read_head(&mut r) else {
             return as_http::error(&mut w, 400, "400 Bad Request", &[]);
         };
-        if !as_http::same_site(&req) {
+        if !as_http::same_site(&req) || !self.tool.allows(&req) {
             return as_http::error(&mut w, 403, "requests from another site are refused", &[]);
         }
         if req.method != "GET" && req.method != "HEAD" {

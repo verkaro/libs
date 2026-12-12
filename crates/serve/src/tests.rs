@@ -45,6 +45,10 @@ impl Tool for Counter {
         format!("refused: {why}")
     }
 
+    fn allows(&self, req: &Request) -> bool {
+        req.header("User-Agent") != "turned-away"
+    }
+
     fn left(&self, id: Id) {
         if self.left_sends.load(Ordering::Relaxed) {
             let n = self.n.lock().unwrap();
@@ -258,4 +262,23 @@ fn leaving_can_take_the_state_and_send() {
     b_w.close();
     assert_eq!(text(&mut a), "n 0, 2 left");
     until("b to leave", || *run.tool.left.lock().unwrap() == vec![2]);
+}
+
+/// A tool's own word on a request comes on top of the site check, for a page and a socket alike.
+#[test]
+fn a_tool_may_refuse_a_request() {
+    let running = start();
+    for path in ["/", "/ws"] {
+        let mut s = TcpStream::connect(&running.addr).unwrap();
+        write!(
+            s,
+            "GET {path} HTTP/1.1\r\nHost: localhost\r\nUser-Agent: turned-away\r\n\
+             Upgrade: websocket\r\nConnection: Upgrade\r\n\
+             Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        )
+        .unwrap();
+        let mut answer = [0; 12];
+        s.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer, b"HTTP/1.1 403", "{path}");
+    }
 }
