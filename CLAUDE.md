@@ -12,7 +12,10 @@ describes every crate, its naming scheme, and what each used to be called. `PLAN
 plan: which tool is on which crate, which tools still keep their own
 copies, and how a tool moves in. `Dexter.md` is Dexter's path onto the suite. `CHANGES.md` lists
 what changed, for tools moving their pins. `VENDORED.md` records where each crate came from.
-The family's rules are `../dexter-family/CLAUDE.md`.
+The family's rules are `../dexter-family/CLAUDE.md`. They were loaded here on their own while
+this folder sat inside the family's, so they're imported:
+
+@../dexter-family/CLAUDE.md
 
 This folder is beside the two families that use it (2026-12-13): the audio family,
 `../dexter-family/`, and the office family, `../office-family/`. Older text here and in the other
