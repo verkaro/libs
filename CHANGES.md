@@ -4,6 +4,25 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-13
+
+- **Every crate renamed, and the suites merged into one repository, `libs`** (Warren,
+  2026-12-13). `suite-audio-libs` is now `https://github.com/verkaro/libs` (GitHub forwards the old
+  address); `suite-light-panel` and `suite-aes67` are merged in with their history, and stay
+  where they are on GitHub until the tools have moved. Each crate is named for its group and
+  folder, `crates/GROUP/NAME` as `GROUP-NAME`; the README has the table of old and new names. A
+  tool moving its pin here has to:
+  - change each dependency's name and address (`as-wav = { git = ".../suite-audio-libs" }` becomes
+    `file-wav = { git = ".../libs" }`, and likewise for `lp-` and `a67-` crates);
+  - rename the paths in code (`as_wav::` becomes `file_wav::`);
+  - patch `https://github.com/verkaro/libs` in its `.cargo/config.toml`, at the new folders.
+  Nothing in what the crates do changed. JACK client names, temporary files' names and the
+  `a67-return` program keep their old names.
+- `jack-bay` (was `as-bay` and `as-bay-jack`): **the bay's JACK backend is now `jack_bay::jack`**,
+  behind the `jack` feature, on by default. A tool that used `as_bay_jack::X` uses
+  `jack_bay::jack::X` and drops the second dependency. A tool that wants the bay without JACK
+  turns default features off.
+
 ## 2026-12-12
 
 - `as-serve`: `Tool::allows(&Request)`, a tool's own word on a request after `same_site`, for

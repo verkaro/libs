@@ -1,5 +1,10 @@
 # Moved in from the siblings
 
+The names below are the ones each crate had when it moved in. On 2026-12-13 every crate was
+renamed for its group and folder (`as-wav` is `file-wav`, in `crates/file/wav`); the README has
+the whole list. The panel and AES67 crates came with their repositories, history and all, and
+where they came from is in `docs/suite-light-panel/` and `docs/suite-aes67/`.
+
 What's below lives here now and is changed here. The siblings it came from keep their own
 copies until they move over to the suite, each in its own session, through a handoff.
 

@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+> Kept as it was when this suite was merged into `libs` (2026-12-13). The crate names here are the
+> old ones; the README at the top of `libs` has the new names, and its `CLAUDE.md` the rules now.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is

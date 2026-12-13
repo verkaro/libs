@@ -1,92 +1,146 @@
-# suite-audio-libs
+# libs
 
-The libraries the Dexter family shares (Dexter, dexter-scape, dexter-place, dexter-foley, BRR):
-audio engineering, and the plumbing every sibling had written for itself. MIT. Its plan, and
-where each tool stands, is `PLAN.md`.
+The libraries the Dexter family shares: audio engineering, the plumbing every tool had written
+for itself, the front panel on a screen, and audio over a network. MIT. Its plan, and where each
+tool stands, is `PLAN.md`.
+
+It was three repositories until 2026-12-13: `suite-audio-libs` (renamed to this one),
+`suite-light-panel` and `suite-aes67`, both merged in with their history. Their own READMEs and
+plans are kept under `docs/`.
 
 A tool depends on a crate by this repository's git address, pinned to a commit:
 
 ```toml
 [workspace.dependencies]
-as-wav = { git = "https://github.com/verkaro/suite-audio-libs", rev = "COMMIT" }
+file-wav = { git = "https://github.com/verkaro/libs", rev = "COMMIT" }
 ```
 
 and, while working, patches that address to the clone beside it in a `.cargo/config.toml`
 kept out of git, so a change here is live there at once:
 
 ```toml
-[patch."https://github.com/verkaro/suite-audio-libs"]
-as-wav = { path = "../suite-audio-libs/crates/wav" }
+[patch."https://github.com/verkaro/libs"]
+file-wav = { path = "../libs/crates/file/wav" }
 ```
 
-A fix goes in here, and each tool moves its pin when it's ready. Nothing is here that's only one
-tool's.
+A fix goes in here, and each tool moves its pin when it's ready.
+
+## What gets in
+
+A crate is here when two tools use it, or when it is a file format or a protocol the family
+uses, even if one tool uses it so far. A crate one tool uses is kept here too, rather than in
+the tool, so the family's code is in one place.
+
+## Names
+
+Every crate is named for its group and its folder: `crates/GROUP/NAME` is the crate
+`GROUP-NAME`, used in Rust as `GROUP_NAME`. The groups are `core`, `file`, `dsp`, `room`,
+`hw`, `jack`, `analyze`, `web`, `ui` and `aes67`. A crate depends only on crates in its own
+group, in `core`, or in a group listed before it below.
+
+What each crate used to be called:
+
+| Old name | New name |
+|---|---|
+| `a67-return` | `aes67-return` |
+| `a67-send` | `aes67-send` |
+| `a67-wire` | `aes67-wire` |
+| `as-bands` | `analyze-bands` |
+| `as-bay` | `jack-bay` |
+| `as-bay-jack` | `jack-bay-jack` (now its `jack` module) |
+| `as-bench` | `analyze-bench` |
+| `as-biquad` | `dsp-biquad` |
+| `as-control` | `dsp-control` |
+| `as-conv` | `dsp-conv` |
+| `as-defects` | `analyze-defects` |
+| `as-draw` | `core-rng` |
+| `as-dynamics` | `dsp-dynamics` |
+| `as-envelope` | `analyze-testkit` |
+| `as-eq` | `dsp-eq` |
+| `as-flac` | `file-flac` |
+| `as-focusrite` | `hw-focusrite` |
+| `as-http` | `web-http` |
+| `as-interfaces` | `hw-interfaces` |
+| `as-ir` | `room-ir` |
+| `as-jack-capture` | `jack-record` |
+| `as-jack-client` | `jack-client` |
+| `as-jack-keeper` | `jack-play` |
+| `as-jackd` | `jack-server` |
+| `as-keep` | `core-keep` |
+| `as-localtime` | `core-time` |
+| `as-loudness` | `analyze-loudness` |
+| `as-mcu` | `hw-mcu` |
+| `as-measure` | `room-sweep` |
+| `as-meter` | `ui-meter` |
+| `as-opening` | `room-opening` |
+| `as-page-kit` | `ui-page` |
+| `as-pitch` | `analyze-pitch` |
+| `as-provenance` | `file-provenance` |
+| `as-rawmidi` | `hw-midi` |
+| `as-resample` | `dsp-resample` |
+| `as-seam` | `dsp-seam` |
+| `as-serve` | `web-serve` |
+| `as-sfz` | `file-sfz` |
+| `as-snapshot` | `core-settings` |
+| `as-speech` | `analyze-speech` |
+| `as-surface` | `hw-surface` |
+| `as-tar` | `file-tar` |
+| `as-tilt` | `dsp-tilt` |
+| `as-transport` | `jack-transport` |
+| `as-wav` | `file-wav` |
+| `as-wave` | `analyze-wave` |
+| `as-ws` | `web-ws` |
+| `lp-keys` | `ui-keys` |
+| `lp-kms` | `ui-kms` |
+| `lp-paint` | `ui-paint` |
+| `lp-panel` | `ui-panel` |
+| `lp-term` | `ui-term` |
+| `lp-wayland` | `ui-wayland` |
+
+What a JACK client calls itself, the names of temporary files and the `a67-return` program kept
+their old names, so nothing on a running machine changes.
+
 
 ## The crates
 
-- `as-wav`: WAV written crash-safe (24-bit, 16-bit dithered, float) and read, exactly into
+### core: the basics every tool uses: safe writes, a seeded random draw, settings, local time
+
+- `core-keep`: nothing overwritten: exclusive numbered files, folders made whole before they
+  appear, write-and-rename.
+- `core-time`: local wall-clock time through the C library, in the formats Dexter's files
+  use.
+- `core-settings`: detented settings: versioned detent tables with their plain words, strict TOML
+  snapshots, and an ID that's the same for any two that sound the same.
+- `core-rng`: variation from a seed, a pure function of the seed, the voice and the pass.
+
+### file: file formats: WAV, FLAC, tar, SFZ, and what a processed file says about itself
+
+- `file-wav`: WAV written crash-safe (24-bit, 16-bit dithered, float) and read, exactly into
   `f64` if asked (64-bit float too), its other chunks kept and written back, BWF's `bext`.
-- `as-flac`: FLAC written, 24-bit, with no dependencies; and read, or its header alone, through `claxon`.
+- `file-flac`: FLAC written, 24-bit, with no dependencies; and read, or its header alone, through `claxon`.
   `tags`: its Vorbis comments read, and rewritten without risking the audio (a new file, checked
   against the old, journalled, renamed over).
-- `as-tar`: a tar written and read as it streams (ustar, with PAX for long paths and big
+- `file-tar`: a tar written and read as it streams (ustar, with PAX for long paths and big
   files), for packing a tool's work.
-- `as-resample`: a whole sound converted to another rate, as sox's `rate -v`, its taps the
-  same on every machine (through `libm`); and a stream read at any speed (`read`), as a
-  sampler tunes, about 100 dB clean.
-- `as-seam`: a LOOP's seam: its join, the crossfade's law matched to how alike its sides are,
-  and FIND.
-- `as-draw`: variation from a seed, a pure function of the seed, the voice and the pass.
-- `as-tilt`: TILT, one slope in dB an octave through 1 kHz.
-- `as-conv`: zero-latency convolution, the same at any block size.
-- `as-measure`: a room measured by a sine sweep: the sweep and the file played in the room, the
-  suite's one deconvolution, and the IR made from a recording, kept uncut with its numbers.
-- `as-ir`: an IR made ready: true stereo folded, unit energy, its echoes without its direct
-  sound. `numbers`: what it measures as, after ISO 3382-1 (RT, EDT, clarity, by octave).
-- `as-wave`: a waveform's numbers: the lowest and highest sample a column over any span, from
-  memory (with an IR's decay) or from a WAV a block at a time; a whole WAV's or FLAC's overview,
-  with a cache in the tool's own folder; and, in its doc, the `view` and `wave` messages.
-- `as-opening`: an opening between the outside and a room: its stops, its wall, its routes.
-- `as-jack-keeper`: a JACK client of two outputs, its player on JACK's thread, its
-  connections kept, reattaching to jackd; and `--sim`.
-- `as-jack-capture`: a JACK client of two inputs read into a ring off JACK's thread, its
-  connections kept, reattaching to jackd; it says when frames were lost or a new ring began.
-- `as-jack-client`: what the suite's JACK clients do alike: opening on the server named,
-  never starting one; locking memory; JACK's notices counted; the wanted connections kept, cut first, or made first when
-  asked.
-- `as-transport`: where JACK's transport is, read and never moved: a client of no ports and no
-  sync callback, polled from a thread of its own, `None` while the server is away and
-  reattaching when it returns; and a simulated clock of the same shape.
-- `as-http`, `as-ws`, `as-meter`, `as-page-kit`: a tool's page: just enough HTTP, the
-  WebSocket, the LED ladders' ballistics, and the skins and drawing as one script the page
-  loads, with the waveform among it (`kitWave`, its window following a mark). `tools/cdp.py`
-  drives a page in Falkon offscreen, for its tests.
-- `as-serve`: a tool's server over the two: the listener, each connection's checks, the WebSocket
-  at `/ws`, the clients and what's sent to them, a tick. A tool brings its hello, its commands, the
-  words of a refusal, and what it does when a client leaves. And the servers' contract's common
-  parts (`RFC-serve-contract.md`), for a tool to keep in its own state: `Who` and `May`, who a
-  client is and whether it may change; `Versions`, served fully or watching only; `People`, each
-  client's bookkeeping and presence; `stale` and `when`, a stale refusal's words; `Watch`, files
-  changed under the server. With the `kit` feature, `kit`: a server in a thread, clients by name,
-  and a transcript for a golden file.
-- `as-ws::client`: the WebSocket's other end, for a panel (or anything else) talking to a
-  tool's server: the handshake checked, fragments joined, pings answered, frames out masked.
-- `as-loudness`: integrated loudness (BS.1770-4, gated) at any rate, its per-channel mean
-  beside the standard's sum, a linked group's, true peak, and the trim to a reference.
-- `as-bench`: measuring hardware against a model: known signals under a ceiling, played and
-  recorded sample-locked over JACK (never connecting a port), each capture checked at once,
-  and the unit's captures and a model's reduced the same way to figures, pictures as data,
-  and a sitting kept to resume.
-- `as-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
-  anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
-  dial), and `check`, which a unit's tests run over its list; and `Ramp`, a setting's linear ramp
-  over whole samples.
-- `as-eq`: a four-band channel EQ in a console's manner: a Butterworth high-pass, shelves that
+- `file-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked.
+- `file-provenance`: what a processed file says about itself: a CodingHistory tag, a filename
+  suffix, a sidecar log, and refusing a tool's own output.
+
+### dsp: processing a signal: filters, EQ, dynamics, convolution, resampling, loops
+
+- `dsp-biquad`: minimum-phase first- and second-order filters in `f64`, the same on every
+  machine: a shelf and its exact inverse, a peak, a high-pass, a matched low-pass; any analog
+  second-order section matched at DC, Nyquist and a chosen frequency, and from it a bell and
+  shelves that keep their analog shape to Nyquist, each cut the boost's exact inverse; any analog
+  second-order section by the bilinear transform, with second-order high- and low-passes,
+  cookbook shelves and shelves with their poles at the corner, Butterworth sections, and Q
+  from a bandwidth in octaves.
+- `dsp-eq`: a four-band channel EQ in a console's manner: a Butterworth high-pass, shelves that
   switch to bells, two overlapping mids with proportional Q, a trim; every bell and shelf matched,
   each change crossfaded from a set run over the last 100 ms, the curve drawn from the same
   coefficients. Its ranges are the E-series channel EQ's as commonly published, not checked
   against a manual (LF 30 to 450 Hz, LMF 0.2 to 2.5 kHz, HMF 0.6 to 7 kHz, HF 1.5 to 16 kHz).
-- `as-dynamics`: gain reduction for the shaping units: soft-knee gain computers fed forward and
+- `dsp-dynamics`: gain reduction for the shaping units: soft-knee gain computers fed forward and
   back, the static curve a panel draws, a feedback loop whose attack is corrected for the loop's
   gain so a step measures the dial's time at any ratio, peak and mean-square detectors, a reduction
   of none passing to the bit, and the 10 ms crossfade. Its units are modules: `deess`, a
@@ -95,27 +149,32 @@ tool's.
   RACK voicing; `fet`, a FET compressor with an offset-tanh stage whose colour rises with the
   reduction, its RACK voicing on the 1176's figures as commonly published, not checked against a
   manual (attack 20 µs to 800 µs, release 50 ms to 1.1 s, 4, 8, 12, 20 and ALL).
-- `as-biquad`: minimum-phase first- and second-order filters in `f64`, the same on every
-  machine: a shelf and its exact inverse, a peak, a high-pass, a matched low-pass; any analog
-  second-order section matched at DC, Nyquist and a chosen frequency, and from it a bell and
-  shelves that keep their analog shape to Nyquist, each cut the boost's exact inverse; any analog
-  second-order section by the bilinear transform, with second-order high- and low-passes,
-  cookbook shelves and shelves with their poles at the corner, Butterworth sections, and Q
-  from a bandwidth in octaves.
-- `as-bands`: a sound's power in ERB-spaced bands (a Hann window of 2048 or 4096, a frame every
-  10 ms), computed a piece at a time: pieces of any size give the same bits as the whole.
-- `as-speech`: where a voice is speaking: voiced frames and phrases from a stem's band powers
-  (`as-bands`), against the stem's own noise floor.
-- `as-snapshot`: detented settings: versioned detent tables with their plain words, strict TOML
-  snapshots, and an ID that's the same for any two that sound the same.
-- `as-provenance`: what a processed file says about itself: a CodingHistory tag, a filename
-  suffix, a sidecar log, and refusing a tool's own output.
-- `as-defects`: clicks and single-sample errors found by where and how high, so they're fixed
-  upstream.
-- `as-envelope`: acceptance tests for a process: test signals, a synthetic corpus of
-  speech-like and other sounds (including `speech`, a voice with speech's long-term spectrum,
-  and `phrases`, that gated into phrases), and the measurements (tone, THD, products, nulls).
-- `as-focusrite`: a Focusrite interface on the kernel's `scarlett2` driver, through its
+- `dsp-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
+  anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
+  dial), and `check`, which a unit's tests run over its list; and `Ramp`, a setting's linear ramp
+  over whole samples.
+- `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
+- `dsp-conv`: zero-latency convolution, the same at any block size.
+- `dsp-resample`: a whole sound converted to another rate, as sox's `rate -v`, its taps the
+  same on every machine (through `libm`); and a stream read at any speed (`read`), as a
+  sampler tunes, about 100 dB clean.
+- `dsp-seam`: a LOOP's seam: its join, the crossfade's law matched to how alike its sides are,
+  and FIND.
+
+### room: rooms: an opening, a sweep measured, an IR made ready
+
+- `room-sweep`: a room measured by a sine sweep: the sweep and the file played in the room, the
+  suite's one deconvolution, and the IR made from a recording, kept uncut with its numbers.
+- `room-ir`: an IR made ready: true stereo folded, unit energy, its echoes without its direct
+  sound. `numbers`: what it measures as, after ISO 3382-1 (RT, EDT, clarity, by octave).
+- `room-opening`: an opening between the outside and a room: its stops, its wall, its routes.
+
+### hw: hardware: Focusrite interfaces, MIDI, Mackie Control surfaces
+
+- `hw-interfaces`: the audio interfaces by what they are (a USB box by its `/dev/snd/by-id`
+  name, with its serial), their rates and channels at each, found again at their `hw:N`;
+  whether JACK may run realtime. Only reads, under a root tests fake. No JACK.
+- `hw-focusrite`: a Focusrite interface on the kernel's `scarlett2` driver, through its
   controls: the card's ioctls, the controls as text and a fake card from that text (the 18i20
   3rd gen's and the Clarett 2Pre's), the interface as its controls describe it (inputs, mixer,
   outputs, meters), its own switches (48V, AIR, INST, the clock, DIM and MUTE, the lines,
@@ -123,41 +182,152 @@ tool's.
   the mixer set by hand with its inputs shared out by need, every control put back as it was
   found, and the 18i20's and the Clarett+ 8Pre's sixteen channels laid out for internal or
   external monitoring (`layout`, from vkro).
-- `as-interfaces`: the audio interfaces by what they are (a USB box by its `/dev/snd/by-id`
-  name, with its serial), their rates and channels at each, found again at their `hw:N`;
-  whether JACK may run realtime. Only reads, under a root tests fake. No JACK.
-- `as-jackd`: the JACK server itself: jackd started from settings (the interface found, setup
-  commands run, its own session, a dated marker in the family's jackd log), found by
-  `JACK_DEFAULT_SERVER`, watched (xruns, the graph, its going away), stopped by its pid unless a
-  named client holds it, and `Dummy`, the tests' server of their own.
-- `as-bay`: the patch bay's core, Warren's bay: the graph as a snapshot, bundles and their
-  names, the patch syntax parsed, compiled to a plan and printed back, the matrix and its views,
-  staged lines, the session and its undo, and a fake backend with its fixture format. No I/O.
-  `as_bay::sheet` is a tool's patch bay over it: one bay shared by several screens, each with
-  its view, its grouping and its staged lines, TO, CUT and ONLY, APPLY and UNDO, and the tool's
-  own rules through a trait. It runs on the fake backend for a tool's `--sim`.
-- `as-bay-jack`: the bay's JACK backend: the graph read from any `jack::Client`, a plan run
-  through one, a counter of graph notices, and a backend on a client of its own (`bay`, or the
-  tool's name).
-- `as-localtime`: local wall-clock time through the C library, in the formats Dexter's files
-  use.
-- `as-rawmidi`: ALSA raw MIDI: ports found by card under `/dev/snd`, or by what a person
+- `hw-midi`: ALSA raw MIDI: ports found by card under `/dev/snd`, or by what a person
   names (a card's name, `hw:N,M`, a path); a port opened for writing, or for reading and
   writing, saying busy from not allowed; note on and off, program change, controllers and
   panic as bytes.
-- `as-mcu`: Mackie Control: a surface's bytes to its events and back (LEDs, the motor, the
+- `hw-mcu`: Mackie Control: a surface's bytes to its events and back (LEDs, the motor, the
   ring), a table only where a device differs (the FaderPort V2's, with its capture), a capture
   file checked, and the surface's port kept open on a thread of its own.
-- `as-surface`: a surface playing a desk: the seam (`desk`: strips and a transport, each
+- `hw-surface`: a surface playing a desk: the seam (`desk`: strips and a transport, each
   strip's fader law as data, `Taper::DEXTER` one of them), the surface's rules as pure
   functions (`binding`), the loop between the device and the desk (`run`), a silent desk to
   try them on (`testbed`), and one program at a time as the surface (`lock`, on a file the
   tool names).
-- `as-pitch`: a tone's pitch by YIN and a staged long-lag refinement, good to a few cents from
+
+### jack: JACK: the server, a client, playing, recording, transport, the patch bay
+
+- `jack-client`: what the suite's JACK clients do alike: opening on the server named,
+  never starting one; locking memory; JACK's notices counted; the wanted connections kept, cut first, or made first when
+  asked.
+- `jack-play`: a JACK client of two outputs, its player on JACK's thread, its
+  connections kept, reattaching to jackd; and `--sim`.
+- `jack-record`: a JACK client of two inputs read into a ring off JACK's thread, its
+  connections kept, reattaching to jackd; it says when frames were lost or a new ring began.
+- `jack-server`: the JACK server itself: jackd started from settings (the interface found, setup
+  commands run, its own session, a dated marker in the family's jackd log), found by
+  `JACK_DEFAULT_SERVER`, watched (xruns, the graph, its going away), stopped by its pid unless a
+  named client holds it, and `Dummy`, the tests' server of their own.
+- `jack-transport`: where JACK's transport is, read and never moved: a client of no ports and no
+  sync callback, polled from a thread of its own, `None` while the server is away and
+  reattaching when it returns; and a simulated clock of the same shape.
+- `jack-bay`: the patch bay's core, Warren's bay: the graph as a snapshot, bundles and their
+  names, the patch syntax parsed, compiled to a plan and printed back, the matrix and its views,
+  staged lines, the session and its undo, and a fake backend with its fixture format. No I/O.
+  `jack_bay::sheet` is a tool's patch bay over it: one bay shared by several screens, each with
+  its view, its grouping and its staged lines, TO, CUT and ONLY, APPLY and UNDO, and the tool's
+  own rules through a trait. It runs on the fake backend for a tool's `--sim`.
+  With the `jack` feature (on by default), `jack_bay::jack` is its JACK backend: the graph read
+  from any `jack::Client`, a plan run through one, a counter of graph notices, and a backend on a
+  client of its own (`bay`, or the tool's name).
+
+### analyze: measuring a sound: loudness, pitch, bands, speech, defects, test signals, hardware against a model
+
+- `analyze-bands`: a sound's power in ERB-spaced bands (a Hann window of 2048 or 4096, a frame every
+  10 ms), computed a piece at a time: pieces of any size give the same bits as the whole.
+- `analyze-speech`: where a voice is speaking: voiced frames and phrases from a stem's band powers
+  (`analyze-bands`), against the stem's own noise floor.
+- `analyze-loudness`: integrated loudness (BS.1770-4, gated) at any rate, its per-channel mean
+  beside the standard's sum, a linked group's, true peak, and the trim to a reference.
+- `analyze-pitch`: a tone's pitch by YIN and a staged long-lag refinement, good to a few cents from
   A0 to C8; and a frame-by-frame track for vibrato.
-- `as-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked.
-- `as-keep`: nothing overwritten: exclusive numbered files, folders made whole before they
-  appear, write-and-rename.
+- `analyze-defects`: clicks and single-sample errors found by where and how high, so they're fixed
+  upstream.
+- `analyze-wave`: a waveform's numbers: the lowest and highest sample a column over any span, from
+  memory (with an IR's decay) or from a WAV a block at a time; a whole WAV's or FLAC's overview,
+  with a cache in the tool's own folder; and, in its doc, the `view` and `wave` messages.
+- `analyze-testkit`: acceptance tests for a process: test signals, a synthetic corpus of
+  speech-like and other sounds (including `speech`, a voice with speech's long-term spectrum,
+  and `phrases`, that gated into phrases), and the measurements (tone, THD, products, nulls).
+- `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
+  recorded sample-locked over JACK (never connecting a port), each capture checked at once,
+  and the unit's captures and a model's reduced the same way to figures, pictures as data,
+  and a sitting kept to resume.
+
+### web: a tool's server: HTTP, the WebSocket, the server over them
+
+- `web-http`: just enough HTTP for a tool's page.
+- `web-ws`: the WebSocket; `web-ws::client` is its other end, for a panel (or anything else)
+  talking to a tool's server: the handshake checked, fragments joined, pings answered, frames out masked.
+- `web-serve`: a tool's server over the two: the listener, each connection's checks, the WebSocket
+  at `/ws`, the clients and what's sent to them, a tick. A tool brings its hello, its commands, the
+  words of a refusal, and what it does when a client leaves. And the servers' contract's common
+  parts (`RFC-serve-contract.md`), for a tool to keep in its own state: `Who` and `May`, who a
+  client is and whether it may change; `Versions`, served fully or watching only; `People`, each
+  client's bookkeeping and presence; `stale` and `when`, a stale refusal's words; `Watch`, files
+  changed under the server. With the `kit` feature, `kit`: a server in a thread, clients by name,
+  and a transcript for a golden file.
+
+### ui: what a person sees: the page's kit and meters, and the front panel on the screen or in Wayland
+
+- `ui-meter`: the LED ladders' ballistics.
+- `ui-page`: the skins and drawing as one script the page loads, with the waveform among it
+  (`kitWave`, its window following a mark). `tools/cdp.py` drives a page in Falkon offscreen, for its tests.
+- `ui-keys`: every keyboard under `/dev/input`, read with evdev, optionally grabbed so the keys
+  reach the panel alone. Press, repeat and release, the modifiers, and the character on a US
+  layout. A keyboard is grabbed only once no key is down on it: grabbed between a press and its
+  release, the console never sees the release and is left thinking Ctrl or Alt is held.
+  `Pointers`: the mice, touchpads (a tap clicks), touchscreens and absolute pointers (a tablet,
+  a virtual machine's), as one position on the screen, with clicks and the wheel. `Hotplug`:
+  `/dev/input` watched with inotify (no udev), so a keyboard or pointer plugged in later is
+  taken (`Keyboards::add`, `Pointers::add`) once udev has given it to the `input` group; one
+  unplugged is dropped when reading it fails. `common`: the family's common keys, held by
+  value and compared with `page-kit.js`, a key named as a page names it, and a tool's own list
+  of keys held to the table. Only `libc`.
+- `ui-kms`: the screen through DRM/KMS. The first card with a screen connected, the first
+  connected output at its preferred mode, two dumb buffers (XRGB8888) flipped on the vertical
+  blank, and what was showing put back on exit. `Console` puts the VT in graphics mode, and
+  takes VT switches by signal (`VT_PROCESS`) so the card is given up and taken back politely.
+  `outputs()` lists a card's outputs without being its master. Only `libc`: the ioctls are
+  declared here and checked against the kernel's headers.
+- `ui-paint`: drawing into pixels: rectangles, rounded ones, discs, rings and arcs (a dial's
+  sweep) with smoothed edges, lines, glows, text in the console's own Terminus bitmap fonts (PSF, read at run time from
+  `/usr/share/consolefonts`), the family's dark skin (`dark`: the colours `page-kit.js` gives
+  the page, checked against `ui-page`'s script), a `Pen` that places
+  rectangles and text in a box on a logical canvas, a `View` that fits a logical canvas (Dexter's 960 × 540) to the
+  screen and takes a click back to it, the pointer's arrow (nothing else draws one), a PNG writer for snapshots, and the family's two meters:
+  - `ladder`: the LED ladder, bottom up, green, amber, red (Dexter's deck);
+  - `disc_led`: one LED a track, white brighter as it's louder, then yellow, then red, held with
+    the peak, ringed when armed, recording or clipped (Dexter's remote). For a small screen, or
+    many tracks: 64 fit on 800 × 480.
+- `ui-panel`: the loop a panel runs on `ui-kms`, `ui-keys` and `ui-paint`. A tool's panel is a `Panel` (what it
+  takes from its own threads, its keys, the pointer, a tick, its drawing), and `run` does the
+  rest: the console in graphics mode, the screen, the keys and pointers grabbed, VTs switched
+  by signal with the card and keys given up and taken back, devices plugged in, one `poll`
+  woken by a `Wake` pipe the panel's threads write to, a frame drawn only when something
+  changed, and everything put back on the way out. Under muntin, its shared key quits
+  (`Options::frame_key`). `snapshot` runs the same panel with no screen, for its tests: the
+  tool's `--snapshot PNG` with `--size`, `--click`, `--drag` and `--keys`, played through the
+  panel's own key and pointer handling, then drawn once. What takes keys is here too: the
+  command bar along the footer (`bar::Bar`), a line being typed (`line::Line`), and `?`, a
+  tool's keys over the screen (`keys::keys_over`), and the patch sheet, FROM, the verb and TO
+  with the lines staged (`sheet::Picker`). `cargo run -p ui-panel --example parts --
+  out.png` draws every part.
+- `ui-term`: a terminal's emulator, written fresh for transom (Warren, 2026-11-13), with no
+  dependencies. `Term` reads the bytes a shell writes and keeps what they draw: a grid of cells
+  (a character, the marks joined to it, two colours, the attributes, a wide character's two
+  halves), the cursor, the modes, the scroll region, the tabs, the alternate screen and a
+  scrollback of fixed length, with the rows changed since last asked and the answers a program
+  asked for waiting to be written back. Its parser is DEC's state machine as vt100.net
+  publishes it, in UTF-8; widths are glibc's (`width.sh` writes the table), so the grid counts
+  cells as the programs drawing into it do. It holds what `TERM=linux` claims, each of
+  `infocmp linux`'s capabilities tested. `Pty` runs a program on a pseudo-terminal of its
+  own, given its environment whole; `key_bytes` is what a key sends, as terminfo's `linux`
+  says. `ui_paint::grid` draws the rows at the screen's own pixels.
+- `ui-wayland`: a panel in a Wayland window (Warren, 2026-11-25), for running under sway as
+  well as on the console. `ui-panel`'s `run` takes it, with the `wayland` feature, when started
+  under a compositor and not under muntin. The same panel, called the same way.
+  `cargo run -p ui-panel --example term` is a terminal standing alone on a screen.
+  Needs only `libc` and `ui-keys`.
+
+### aes67: audio over a network
+
+- `aes67-wire`: audio on the network, as received: SAP announcements (RFC 2974) heard, RTP
+  headers (RFC 3550) and 24-bit samples read, a multicast group joined, streams counted, and one
+  stream's samples put in place by timestamp. Its full reference is `docs/suite-aes67/README.md`.
+- `aes67-send`: audio on the network, as sent.
+- `aes67-return`: a proof of concept's program, not a shared crate: no tool pins it
+  (`docs/suite-aes67/POC.md`). Its binary is still called `a67-return`.
 
 Where each came from is `VENDORED.md`.
 
@@ -168,12 +338,14 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 cargo test -p CRATE NAME     # one test
-BLESS=1 cargo test -p as-wav reference_files   # rewrites wav's testdata/, on purpose only
-SUITE_JACK_TEST=1 cargo test -p as-jack-keeper --test dummy   # on a dummy JACK of its own
-SUITE_JACK_TEST=1 cargo test -p as-transport --test dummy     # likewise
-SUITE_JACK_TEST=1 cargo test -p as-jack-capture --test dummy    # likewise
-SUITE_JACK_TEST=1 cargo test -p as-bench --test dummy           # likewise
-SUITE_PAGE_TEST=1 cargo test -p as-page-kit --test wave         # in Falkon offscreen, scratch HOME
+BLESS=1 cargo test -p file-wav reference_files   # rewrites wav's testdata/, on purpose only
+SUITE_JACK_TEST=1 cargo test -p jack-play --test dummy   # on a dummy JACK of its own
+SUITE_JACK_TEST=1 cargo test -p jack-transport --test dummy     # likewise
+SUITE_JACK_TEST=1 cargo test -p jack-record --test dummy    # likewise
+SUITE_JACK_TEST=1 cargo test -p analyze-bench --test dummy           # likewise
+SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave         # in Falkon offscreen, scratch HOME
 ```
 
-Building needs JACK2's dev package, `libjack-jackd2-dev`.
+Building needs JACK2's dev package, `libjack-jackd2-dev`. `ui-paint`'s tests need Debian's
+`console-setup-linux` for the Terminus fonts. A panel on the console needs its user in the
+`video` and `input` groups, and no display server holding the card.

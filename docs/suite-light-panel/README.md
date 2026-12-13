@@ -1,5 +1,8 @@
 # suite-light-panel
 
+> Kept as it was when this suite was merged into `libs` (2026-12-13). The crate names here are the
+> old ones; the README at the top of `libs` has the new names, and its `CLAUDE.md` the rules now.
+
 The pieces a tool in the Dexter family needs to put its front panel on a whole screen with
 nothing between it and the hardware: no X, no Wayland, no browser, no terminal. The kernel's mode
 setting for the screen, its input devices for the keys, and drawing done here. MIT.

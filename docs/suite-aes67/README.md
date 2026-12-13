@@ -1,5 +1,8 @@
 # suite-aes67
 
+> Kept as it was when this suite was merged into `libs` (2026-12-13). The crate names here are the
+> old ones; the README at the top of `libs` has the new names, and its `CLAUDE.md` the rules now.
+
 Shared software focused on the protocol in and around the studio: audio over a network, for the
 Dexter family's tools. Begun 2026-12-04 (Warren), with vkro as its first contributor.
 

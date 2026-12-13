@@ -4,9 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The audio libraries the Dexter family shares (`as-wav`, `as-ws`, `as-jack-keeper`, …): audio
-engineering, and the plumbing each tool used to write for itself. The README describes every
-crate. `PLAN.md` is the plan: which tool is on which crate, which tools still keep their own
+The libraries the Dexter family shares (`file-wav`, `web-ws`, `jack-play`, `ui-panel`, …): audio
+engineering, the plumbing each tool used to write for itself, the front panel on a screen, and
+audio over a network. Until 2026-12-13 this was `suite-audio-libs`, with `suite-light-panel` and
+`suite-aes67` beside it; both were merged in, and their own docs are under `docs/`. The README
+describes every crate, its naming scheme, and what each used to be called. `PLAN.md` is the
+plan: which tool is on which crate, which tools still keep their own
 copies, and how a tool moves in. `Dexter.md` is Dexter's path onto the suite. `CHANGES.md` lists
 what changed, for tools moving their pins. `VENDORED.md` records where each crate came from.
 The family's rules are `../CLAUDE.md`.
@@ -22,19 +25,24 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 FAMILY_SLOW=1 cargo test                                  # also the slow tests, as CI does
-cargo test -p as-wav NAME                                 # one test in one crate
-BLESS=1 cargo test -p as-wav reference_files              # rewrites testdata/: on purpose only
-SUITE_JACK_TEST=1 cargo test -p as-jack-keeper --test dummy   # also as-transport, as-jack-capture, as-jackd, as-bench; as-bay-jack's is --test live
-python3 -I tools/cdp.py                                   # drives a page in Falkon offscreen (as-page-kit, tools' page tests)
-SUITE_PAGE_TEST=1 cargo test -p as-page-kit --test wave   # the page's waveform, in Falkon offscreen
+cargo test -p file-wav NAME                                 # one test in one crate
+BLESS=1 cargo test -p file-wav reference_files              # rewrites testdata/: on purpose only
+SUITE_JACK_TEST=1 cargo test -p jack-play --test dummy   # also jack-transport, jack-record, jack-server, analyze-bench; jack-bay's is --test live
+python3 -I tools/cdp.py                                   # drives a page in Falkon offscreen (ui-page, tools' page tests)
+SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave   # the page's waveform, in Falkon offscreen
 ```
 
-Building needs JACK2's dev package (`libjack-jackd2-dev`).
+Building needs JACK2's dev package (`libjack-jackd2-dev`); `ui-paint`'s tests need the Terminus
+fonts (`console-setup-linux`).
 
 ## Rules
 
-- **Only shared code belongs here.** A crate is added only if more than one tool will use it. A
-  deck, a player or a set format belongs to its tool.
+- **What gets in** (Warren, 2026-12-13): a crate is here when two tools use it, or when it is a
+  file format or a protocol the family uses. A crate one tool uses stays here rather than going
+  back into the tool. A deck, a player or a set format belongs to its tool.
+- **Names:** a crate lives in `crates/GROUP/NAME` and is called `GROUP-NAME`. A crate depends only
+  on its own group, `core`, or a group earlier in the README's order. A new crate goes in the group
+  it fits; a new group is Warren's call.
 - **A new crate, or one moved in, comes with:**
   - a header comment giving its purpose, where it came from, and the date
   - an entry in the README
@@ -46,9 +54,10 @@ Building needs JACK2's dev package (`libjack-jackd2-dev`).
 - **Fixes:** a fix that a tool needs is made here, never in a tool's copy.
 - **One of each thing** (Warren, 2026-11-11): within the suite there is one copy of anything. A
   second found is fixed in the session that finds it, with a `CHANGES.md` line, never invited to
-  move "when it wants". A crate's tests use the suite's own harness (`as_jackd::Dummy` for JACK).
+  move "when it wants". A crate's tests use the suite's own harness (`jack_server::Dummy` for JACK).
 - **A session here ends with `../family.sh check suite-audio-libs`** (Warren, 2026-11-11): the
-  tools patched to this folder are run before it's pushed.
+  tools patched to this folder are run before it's pushed. (`family.sh` still knows this folder
+  by its old name until the tools move to `libs`.)
 - **Moving a tool in:** first bring anything the tool's copy has that the suite lacks into the
   suite, with a test. The tool's reference files must still match byte for byte (see
   `PLAN.md`, "Moving a tool in"). Update `PLAN.md`'s "Where each tool stands" when a tool moves (its numbers are `../family.sh pins` and `copies`).
