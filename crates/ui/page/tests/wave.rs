@@ -164,7 +164,7 @@ fn the_pages_window_and_waveform() {
     let page = root.join("wave.html");
     // The kit as its own file, as a tool's server gives it: its first lines name the tag that
     // loads it, which would end a script it was written into.
-    fs::write(root.join("page-kit.js"), as_page_kit::JS).unwrap();
+    fs::write(root.join("page-kit.js"), ui_page::JS).unwrap();
     let html = format!(
         "<!doctype html><meta charset=utf-8><body style=margin:0><canvas id=c></canvas>\
          <script>window.errors=[];onerror=(m,f,l)=>errors.push(m+' line '+l)</script>\

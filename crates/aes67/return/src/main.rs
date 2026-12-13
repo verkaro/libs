@@ -1,4 +1,4 @@
-//! `a67-return`: the proof of concept's program (`POC.md`).
+//! `aes67-return`: the proof of concept's program (`POC.md`).
 
 mod args;
 

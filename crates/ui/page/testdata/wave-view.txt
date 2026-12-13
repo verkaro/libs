@@ -1,4 +1,4 @@
-# The waveform window's rules, as numbers both halves are held to: lp-paint's `Window` and
+# The waveform window's rules, as numbers both halves are held to: ui-paint's `Window` and
 # page-kit.js's kitWaveOpen and kitWaveFollow. A line is `open MARK STEP FROM TO` or
 # `follow MARK STEP FROM TO`: what's asked, then the window it must give. A `follow` moves the
 # window the line before left. `case` starts a new one.

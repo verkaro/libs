@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use a67_wire::{Clock, Lane, Out, Stream, header};
+use aes67_wire::{Clock, Lane, Out, Stream, header};
 
 use crate::audio::{CHANNELS, FRAMES, PAYLOAD, Payload, Process, RATE, SAMPLES, sample};
 use crate::stats::{Spread, Trips};
@@ -389,7 +389,7 @@ pub fn returns(from: std::net::SocketAddrV4) -> Stream {
 mod tests {
     use super::*;
     use crate::audio::PAYLOAD_TYPE;
-    use a67_send::Packer;
+    use aes67_send::Packer;
 
     fn dry(k: u64) -> Payload {
         std::array::from_fn(|i| (k as usize * 7 + i) as u8)

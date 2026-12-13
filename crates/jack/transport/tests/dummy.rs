@@ -2,15 +2,15 @@
 //! and started by a test client, and when the server is stopped under it reads `None`, never a
 //! stale frame, then reattaches when the server comes back. Only with `SUITE_JACK_TEST=1`.
 //!
-//! The server is `as_jackd::Dummy`'s, `transporttest-<pid>`, stopped by its own pid. The test client ends the way `as-jack-keeper`'s do.
+//! The server is `jack_server::Dummy`'s, `transporttest-<pid>`, stopped by its own pid. The test client ends the way `jack-play`'s do.
 
 use std::time::Duration;
 
-use as_jackd::{Dummy, eventually};
-use as_transport::{Clock, State};
 use jack::ClientOptions;
+use jack_server::{Dummy, eventually};
+use jack_transport::{Clock, State};
 
-/// The dummy server is `transporttest-<pid>` (`as_jackd::Dummy`).
+/// The dummy server is `transporttest-<pid>` (`jack_server::Dummy`).
 const TOOL: &str = "transport";
 
 #[test]

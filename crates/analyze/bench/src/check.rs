@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use as_envelope::db;
+use analyze_testkit::db;
 
 use crate::align::{self, Found};
 use crate::response;
@@ -100,7 +100,7 @@ pub fn calibrate(
     let last = top.last().ok_or("steps: no steps")?;
     let len = (0.1 * rate as f64).round() as usize;
     let tp = steps.parts.last().expect("steps");
-    let thd = as_envelope::measure::thd(yt, crate::signal::TONE_HZ, rate, tp.start + tp.len - len, len);
+    let thd = analyze_testkit::measure::thd(yt, crate::signal::TONE_HZ, rate, tp.start + tp.len - len, len);
     Ok(Calibration {
         name: name.to_string(),
         rate,
@@ -167,7 +167,7 @@ pub fn check(s: &Signal, c: &Capture, cal: Option<&Calibration>) -> Report {
     let rate = s.rate;
     let mut lines = Vec::new();
     let mut line = |name, pass, said: String| lines.push(Line { name, pass, said });
-    let peak = db(as_envelope::measure::peak(&c.samples).max(1e-15));
+    let peak = db(analyze_testkit::measure::peak(&c.samples).max(1e-15));
     let clipped = peak >= CLIP_DB;
     line(
         "clipped",

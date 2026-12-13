@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::rigs::{self, level, same};
-use as_envelope::corpus::{impacts, speech};
-use as_envelope::measure::tone;
-use as_envelope::measure::{thd, worst_product};
-use as_envelope::signal::sine;
+use analyze_testkit::corpus::{impacts, speech};
+use analyze_testkit::measure::tone;
+use analyze_testkit::measure::{thd, worst_product};
+use analyze_testkit::signal::sine;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 const ALL: f64 = 4.0;
@@ -49,14 +49,14 @@ fn rhos(rate: u32, s: &Settings, x: &[f64]) -> Vec<f64> {
 
 #[test]
 fn the_controls_and_the_dials() {
-    as_control::check(controls()).unwrap();
+    dsp_control::check(controls()).unwrap();
     let mut s = Settings::default();
     for c in controls() {
         assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);
         assert!(s.set_by_id(c.id, c.default));
     }
     assert!(!s.on, "out by default");
-    let find = |id| as_control::find(controls(), id).unwrap();
+    let find = |id| dsp_control::find(controls(), id).unwrap();
     assert_eq!(find("attack").format(3.0), "3 (234 µs)");
     assert_eq!(find("release").format(5.0), "5 (140 ms)");
     assert_eq!(find("ratio").format(0.0), "4:1");

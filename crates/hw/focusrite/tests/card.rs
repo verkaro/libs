@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use as_focusrite::{Card, Fake, dump};
+use hw_focusrite::{Card, Fake, dump};
 
 fn wanted() -> bool {
     std::env::var("SUITE_FOCUSRITE_TEST").is_ok_and(|v| v == "1")
@@ -49,7 +49,7 @@ fn reads_the_interface() {
 /// returns, so a mic on an input isn't sent anywhere), then everything put back as found.
 #[test]
 fn sets_the_interface_and_puts_it_back() {
-    use as_focusrite::{Controls, Focusrite, Levels, Mixer, Plan, Request, Want, keep_found, put_back};
+    use hw_focusrite::{Controls, Focusrite, Levels, Mixer, Plan, Request, Want, keep_found, put_back};
     if !wanted() {
         return;
     }
@@ -126,7 +126,7 @@ fn sets_the_interface_and_puts_it_back() {
 /// `SUITE_FOCUSRITE_PUT_BACK=PATH`, until a page has a key for it.
 #[test]
 fn puts_back_from_a_file() {
-    use as_focusrite::put_back;
+    use hw_focusrite::put_back;
     let Ok(file) = std::env::var("SUITE_FOCUSRITE_PUT_BACK") else { return };
     let kept = std::fs::read_to_string(&file).unwrap();
     let path = focusrite().expect("no Focusrite in /dev/snd/by-id");
@@ -147,7 +147,7 @@ fn puts_back_from_a_file() {
 /// clock (JACK runs on it): those are checked on the fake.
 #[test]
 fn sets_a_rigs_settings() {
-    use as_focusrite::{Controls, Focusrite, Plan, Request, Settings, Switches, keep_found, put_back};
+    use hw_focusrite::{Controls, Focusrite, Plan, Request, Settings, Switches, keep_found, put_back};
     if !wanted() {
         return;
     }
@@ -213,7 +213,7 @@ fn sets_a_rigs_settings() {
 /// touched, so nothing new is heard or recorded.
 #[test]
 fn sets_by_hand_and_puts_it_back() {
-    use as_focusrite::{Controls, Dest, Focusrite, Mixing, keep_found, put_back, routes};
+    use hw_focusrite::{Controls, Dest, Focusrite, Mixing, keep_found, put_back, routes};
     if !wanted() {
         return;
     }

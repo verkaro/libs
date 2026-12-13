@@ -20,15 +20,15 @@ pub mod snapshot;
 #[cfg(feature = "wayland")]
 mod wayland;
 
-use lp_keys::{Hotplug, Key, Keyboards, PointerKind, Pointers};
-use lp_paint::{Image, Surface};
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use ui_keys::{Hotplug, Key, Keyboards, PointerKind, Pointers};
+use ui_paint::{Image, Surface};
 
-pub use lp_keys::Pointer;
+pub use ui_keys::Pointer;
 
 /// What a tool's panel does, called by [`run`] (and by the snapshot harness).
 pub trait Panel {
@@ -72,7 +72,7 @@ impl Ctl {
 /// The VT Ctrl+Alt+F*n* switches to, as the console's own keys would: grabbed keys never
 /// reach the kernel's. [`run`] switches on it itself (2026-11-25); a panel needn't.
 pub fn vt_key(k: &Key) -> Option<i32> {
-    use lp_keys::code::{F1, F10, F11, F12};
+    use ui_keys::code::{F1, F10, F11, F12};
     if !(k.mods.ctrl && k.mods.alt) || !k.down() {
         return None;
     }
@@ -91,14 +91,14 @@ pub struct Options<'a> {
     pub name: &'a str,
     /// The card (default: the first with a screen connected).
     pub card: Option<&'a Path>,
-    /// The output, as `lp_kms::outputs` names it (default: the first connected).
+    /// The output, as `ui_kms::outputs` names it (default: the first connected).
     pub output: Option<&'a str>,
     /// The keyboards and pointers grabbed, so keys typed reach the panel alone.
     pub grab: bool,
     /// The mice, touchpads and touchscreens read; else keys only.
     pub pointer: bool,
-    /// Under muntin, [`lp_keys::FRAME_KEY`] quits before the panel sees it, and
-    /// [`lp_keys::SWITCH_KEY`] asks muntin for the panel before this one, then quits.
+    /// Under muntin, [`ui_keys::FRAME_KEY`] quits before the panel sees it, and
+    /// [`ui_keys::SWITCH_KEY`] asks muntin for the panel before this one, then quits.
     pub frame_key: bool,
     /// The panel's own way out, for what's said when it isn't on a console ("q or Ctrl+C").
     pub quit_keys: &'a str,
@@ -201,13 +201,13 @@ impl Waker {
 
 /// Whether the loop takes `k` itself, to quit for the frame.
 fn frame_quits(o: &Options, under: bool, k: &Key) -> bool {
-    o.frame_key && under && lp_keys::is_frame_key(k)
+    o.frame_key && under && ui_keys::is_frame_key(k)
 }
 
 /// Whether the loop takes `k` itself, to switch panels under the frame: Alt+Tab in any state,
 /// its repeats and release too, so a panel never sees it. Only the press asks.
 fn frame_switch(o: &Options, under: bool, k: &Key) -> bool {
-    let alt_tab = k.code == lp_keys::code::TAB && k.mods.alt && !k.mods.ctrl && !k.mods.meta;
+    let alt_tab = k.code == ui_keys::code::TAB && k.mods.alt && !k.mods.ctrl && !k.mods.meta;
     o.frame_key && under && alt_tab
 }
 
@@ -236,16 +236,16 @@ const TICK: i32 = 250;
 pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), String> {
     install_signals();
     #[cfg(feature = "wayland")]
-    if lp_wayland::available() && !lp_keys::under_frame() {
+    if ui_wayland::available() && !ui_keys::under_frame() {
         return wayland::run(o, wake, panel);
     }
     let name = o.name;
     // Declared before the screen, so dropped after it: the screen is put back before the VT's
     // mode is.
-    let mut console = lp_kms::Console::graphics();
+    let mut console = ui_kms::Console::graphics();
     let vt_ok = console.switch_by_signal(libc::SIGUSR1, libc::SIGUSR2);
-    let opts = lp_kms::Options { card: o.card, output: o.output };
-    let mut scr = lp_kms::Screen::open(&opts).map_err(|e| e.to_string())?;
+    let opts = ui_kms::Options { card: o.card, output: o.output };
+    let mut scr = ui_kms::Screen::open(&opts).map_err(|e| e.to_string())?;
     let mut keys = Keyboards::open(o.grab).map_err(|e| e.to_string())?;
     if o.grab && !vt_ok {
         // Grabbed keys never reach the kernel, and with no console to switch through, Ctrl+Alt+F*n*
@@ -276,7 +276,7 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), Strin
     }
     // Keyboards and pointers plugged in later.
     let mut plug = Hotplug::new().map_err(|e| eprintln!("{name}: no hotplug: {e}")).ok();
-    let under = lp_keys::under_frame();
+    let under = ui_keys::under_frame();
 
     let mut canvas = Image::new(w, h);
     let mut away = false;
@@ -352,14 +352,14 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), Strin
                 break;
             }
             if frame_switch(o, under, &k) {
-                if !lp_keys::is_switch_key(&k) {
+                if !ui_keys::is_switch_key(&k) {
                     continue;
                 }
-                if lp_keys::ask_switch() {
+                if ui_keys::ask_switch() {
                     quit();
                     break;
                 }
-                eprintln!("{name}: {} needs a newer muntin", lp_keys::SWITCH_KEY);
+                eprintln!("{name}: {} needs a newer muntin", ui_keys::SWITCH_KEY);
                 continue;
             }
             let mut ctl = Ctl::default();
@@ -384,7 +384,7 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), Strin
             let mut sf = Surface { w: fr.width, h: fr.height, stride: fr.stride, px: fr.px };
             sf.copy_from(&canvas.surface());
             if let Some((x, y)) = cursor {
-                lp_paint::cursor(&mut sf, x, y, cursor_px);
+                ui_paint::cursor(&mut sf, x, y, cursor_px);
             }
             scr.present().map_err(|e| e.to_string())?;
             dirty = false;
@@ -401,7 +401,7 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lp_keys::{Mods, State, code};
+    use ui_keys::{Mods, State, code};
 
     fn key(code: u16, state: State, ctrl: bool, alt: bool) -> Key {
         Key { code, state, mods: Mods { ctrl, alt, ..Default::default() }, ch: None }

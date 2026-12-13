@@ -78,7 +78,7 @@ impl Settings {
     }
 }
 
-/// What to start: the settings, the interface by its id (`as_interfaces`), found at its `hw:N`
+/// What to start: the settings, the interface by its id (`hw_interfaces`), found at its `hw:N`
 /// when JACK starts, and the commands run first (the interface's own setup).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Start {
@@ -94,7 +94,7 @@ impl Start {
         self.interface
             .as_deref()
             .filter(|_| self.settings.driver == "alsa")
-            .is_some_and(|id| as_interfaces::resolve(std::path::Path::new("/"), id).is_err())
+            .is_some_and(|id| hw_interfaces::resolve(std::path::Path::new("/"), id).is_err())
     }
 }
 

@@ -1,4 +1,4 @@
-//! The family's dark skin, as `as-page-kit`'s `page-kit.js` has it (`SKINS.dark`), so a panel
+//! The family's dark skin, as `ui-page`'s `page-kit.js` has it (`SKINS.dark`), so a panel
 //! on the console and a page in the browser are the same colours. Named as the page names
 //! them: `btnEdge` is [`BTN_EDGE`]. The meters' LEDs are [`LedColors::dexter_dark`].
 //!

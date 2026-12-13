@@ -1,5 +1,5 @@
 [package]
-name = "lp-paint"
+name = "ui-paint"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -7,5 +7,5 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lp-term.workspace = true
+ui-term.workspace = true
 miniz_oxide.workspace = true

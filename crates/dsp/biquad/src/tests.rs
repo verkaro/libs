@@ -420,7 +420,7 @@ fn the_new_designs_in_pieces_are_the_whole() {
     }
 }
 
-// The matched designs (`crates/eq/docs/spec.md`, "`as-biquad`: what's added").
+// The matched designs (`crates/eq/docs/spec.md`, "`dsp-biquad`: what's added").
 
 const RATES: [f64; 3] = [44_100.0, 48_000.0, 96_000.0];
 

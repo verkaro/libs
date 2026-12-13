@@ -9,7 +9,7 @@
 //! clicks, and gives back what was decided as a [`Did`], as the bar gives back an `Act`. It
 //! never asks: whether APPLY wants a question first is the tool's.
 
-use lp_paint::{Align, Hits, KeyLook, Pen, Rect, skin};
+use ui_paint::{Align, Hits, KeyLook, Pen, Rect, skin};
 
 /// A word in FROM's or TO's list.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

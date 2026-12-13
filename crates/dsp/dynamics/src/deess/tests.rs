@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::rigs::{self, level, same};
-use as_envelope::measure::tone;
-use as_envelope::signal::{Rng, sine};
+use analyze_testkit::measure::tone;
+use analyze_testkit::signal::{Rng, sine};
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 
@@ -102,7 +102,7 @@ fn band_drop(rate: u32, x: &[f64], y: &[f64]) -> f64 {
 
 #[test]
 fn the_controls_pass_the_check() {
-    as_control::check(controls()).unwrap();
+    dsp_control::check(controls()).unwrap();
     let mut s = Settings::default();
     for c in controls() {
         assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);
@@ -133,7 +133,7 @@ fn split_takes_the_band_and_leaves_the_voice() {
     // The band's power falls by what the bell takes from the band's spectrum.
     let last = x.len() - rate as usize;
     let b = &band_of(rate, &x)[last..];
-    let spec = as_envelope::measure::spectrum(b);
+    let spec = analyze_testkit::measure::spectrum(b);
     let (mut num, mut den) = (0.0, 0.0);
     for (k, m) in spec.iter().enumerate() {
         let f = k as f64 * rate as f64 / b.len() as f64;

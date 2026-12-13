@@ -1,7 +1,7 @@
 //! A unit's controls as data (step 1 of `specs/shared.md`, 2026-11-12; the spec is
 //! `docs/spec.md`). `RFC-eq.md` asked for every control to be described once, so a panel's keys,
 //! a typed value, a page and later a FaderPort's encoder all step the same way and read the same.
-//! A crate of its own because `as-eq` and `as-dynamics` both need it, and sonofader2's desks will
+//! A crate of its own because `dsp-eq` and `dsp-dynamics` both need it, and sonofader2's desks will
 //! read the same descriptions.
 //!
 //! It holds no audio and no unit's controls: each unit declares its own list with it, as

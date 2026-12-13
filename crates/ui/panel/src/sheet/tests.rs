@@ -1,8 +1,8 @@
 //! The picker by what it gives back, and by what's drawn into memory.
 
 use super::*;
-use lp_paint::dark;
-use lp_paint::{Fonts, Image, View};
+use ui_paint::dark;
+use ui_paint::{Fonts, Image, View};
 
 fn words(prefix: &str, n: usize) -> Vec<Word> {
     (0..n)
@@ -296,8 +296,8 @@ fn staged_lines_on_the_skins_ground() {
     let mut f = Fix::new();
     f.staged = vec![Line { words: "f 0 TO t 1".into(), warn: true }];
     let p = Picker::new(false, false);
-    for k in lp_paint::Skin::ALL {
-        lp_paint::set_skin(k);
+    for k in ui_paint::Skin::ALL {
+        ui_paint::set_skin(k);
         let mut hits = Hits::new();
         let Some(img) = drawn(&p, &f, 928, 456, &mut hits) else { return };
         // Inside the staged box, right of the line's words: the ground, walnut in 70s.
@@ -306,5 +306,5 @@ fn staged_lines_on_the_skins_ground() {
         assert_eq!(img.px[y as usize * img.w + x as usize], k.ground(), "{}", k.name);
         assert!(img.px.contains(&k.amber), "{}", k.name);
     }
-    lp_paint::set_skin(&lp_paint::Skin::DARK);
+    ui_paint::set_skin(&ui_paint::Skin::DARK);
 }

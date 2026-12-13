@@ -2,7 +2,7 @@
 //! reading and writing, and the messages a keyboard needs (note on and off, program change,
 //! controllers, panic), written as bytes. No dependency but `libc`. Written for dexter-like110,
 //! 2026-11-04, after the way dexter-surface finds its ports. 2026-11-25: [`Card`], [`Want`],
-//! [`find_wanted`] and [`open`] from Dexter's `crates/mcu/src/port.rs`, for `as-mcu`.
+//! [`find_wanted`] and [`open`] from Dexter's `crates/mcu/src/port.rs`, for `hw-mcu`.
 //!
 //! Every message carries its status byte (running status is never used). Channels are 0 to 15
 //! here; a page shows them as 1 to 16.
@@ -40,7 +40,7 @@ pub struct Card {
 }
 
 /// The cards `root/proc/asound/cards` lists, in its order: the suite's one reader of that file
-/// (`as-interfaces` takes its cards from here).
+/// (`hw-interfaces` takes its cards from here).
 pub fn cards(root: &Path) -> Vec<Card> {
     let text = fs::read_to_string(root.join("proc/asound/cards")).unwrap_or_default();
     let mut out: Vec<Card> = Vec::new();

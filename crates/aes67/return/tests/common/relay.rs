@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use a67_return::audio::FRAMES;
-use a67_wire::header;
+use aes67_return::audio::FRAMES;
+use aes67_wire::header;
 
 use super::{local, v4};
 

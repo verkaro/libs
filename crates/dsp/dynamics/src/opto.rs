@@ -10,7 +10,7 @@
 //! cell's times are its own at any level: no pumping on dialogue.
 
 use crate::{FADE_S, Fade, Follower, Knee, MeanSquare, RAMP_S, Ramp, gain, one_pole, samples};
-use as_control::{Control, Kind, Law, Scale, Shows, Unit};
+use dsp_control::{Control, Kind, Law, Scale, Shows, Unit};
 
 #[cfg(test)]
 mod tests;
@@ -187,7 +187,7 @@ impl Default for Settings {
 impl Settings {
     /// The value of a control of the voicing in, by its id.
     pub fn get(&self, id: &str) -> Option<f64> {
-        as_control::find(self.voicing.figures().controls, id)?;
+        dsp_control::find(self.voicing.figures().controls, id)?;
         Some(match id {
             "in" => f64::from(u8::from(self.on)),
             "reduce" => self.rack.reduce,
@@ -199,7 +199,7 @@ impl Settings {
 
     /// Sets a control of the voicing in by its id, held to its range. False if it has none such.
     pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match as_control::find(self.voicing.figures().controls, id) {
+        match dsp_control::find(self.voicing.figures().controls, id) {
             Some(c) => self.put(id, c.clamp(v)),
             None => false,
         }

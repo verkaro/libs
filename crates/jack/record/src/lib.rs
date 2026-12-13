@@ -1,5 +1,5 @@
 //! A JACK client of two inputs, `in_L` and `in_R`, whose audio is read off JACK's thread
-//! through a ring. Written for dexter-like110, 2026-11-04, after `as-jack-keeper` (which has
+//! through a ring. Written for dexter-like110, 2026-11-04, after `jack-play` (which has
 //! outputs and a player): the client is opened on the server `JACK_DEFAULT_SERVER` names, never
 //! starting jackd and never opening a sound card; the connections it's told are wanted are made
 //! whenever both ports exist and cut only when taken out of the wanted ones, never someone
@@ -17,8 +17,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use as_jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 use jack::{AudioIn, ClientOptions, Control, Port, ProcessScope};
+use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 
 #[cfg(test)]
 mod tests;
@@ -198,7 +198,7 @@ struct Keeper {
     rings: Sender<rtrb::Consumer<f32>>,
 }
 
-impl as_jack_client::Counts for Status {
+impl jack_client::Counts for Status {
     fn xrun(&self) {
         self.xruns.fetch_add(1, Ordering::Relaxed);
     }
@@ -274,7 +274,7 @@ struct Session {
 
 impl Session {
     fn open(k: &mut Keeper) -> Result<Session, String> {
-        let client = as_jack_client::open(&k.name)?;
+        let client = jack_client::open(&k.name)?;
         let reg =
             |name: &str| client.register_port(name, AudioIn::default()).map_err(|e| format!("{name}: {e}"));
         let ins = [reg(IN[0])?, reg(IN[1])?];

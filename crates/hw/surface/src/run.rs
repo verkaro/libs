@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use as_mcu::{Alsa, Device, Event, KNOWN, Lamp, Log, Note, Opener, Out, STANDARD, Status, Surface, describe};
-use as_rawmidi::{Want, find_wanted};
+use hw_mcu::{Alsa, Device, Event, KNOWN, Lamp, Log, Note, Opener, Out, STANDARD, Status, Surface, describe};
+use hw_midi::{Want, find_wanted};
 
 use crate::binding::surface::Binding;
 use crate::binding::{Controls, Input};

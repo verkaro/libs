@@ -3,7 +3,7 @@
 
 use std::io::{self, Write};
 
-use a67_send::{HIGHEST, LOWEST};
+use aes67_send::{HIGHEST, LOWEST};
 
 use crate::audio::{CHANNELS, FRAMES, SAMPLES};
 use crate::run::{Given, samples};

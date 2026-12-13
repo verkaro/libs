@@ -1,4 +1,4 @@
-# Spec: `as-dynamics`, the core its three units share
+# Spec: `dsp-dynamics`, the core its three units share
 
 From the suite's session, 2026-11-12. Read `../../../specs/shared.md` first. The units are
 `spec-deess.md`, `spec-opto.md` and `spec-fet.md`, beside this; this is what they're built on, built first,
@@ -122,7 +122,7 @@ the de-esser, `held` for the optical).
 
 ## The rigs, written once
 
-In `as-dynamics`' tests, from `as-envelope`, used by all three units:
+In `dsp-dynamics`' tests, from `analyze-testkit`, used by all three units:
 
 - **The stepped sine:** 1 kHz from −60 to 0 dBFS in 1 dB steps, each held for a time the unit says,
   the steady output level taken over the step's last 100 ms by `measure::tone` (the fundamental, so
@@ -165,13 +165,13 @@ peak detector, its threshold ramped, a make-up gain and In).
   and `curve_ff`. **`Follower`** is the reduction's update, attack corrected by `1 + s`, the
   release corrected or not as the unit asks. `peak_db` and `MeanSquare` are the detectors; `gain`
   the reduction as a gain; `Fade<T>` the 10 ms crossfade. A gain or a dB setting ramps by
-  `as_control::Ramp`, re-exported.
+  `dsp_control::Ramp`, re-exported.
 - **The 40 dB hold is on the reduction, not the gain computer.** `Knee` gives the reduction
   unheld; `Follower` holds `ρ` to 40 dB, and `curve` ends at `x − 40` where it would go further.
   Held in the gain computer, a step far over the threshold (0 dBFS DC, 30 dB over, at 20:1, asks
   570 dB) has a target of 40 and a slope of 0 for its first samples, and the climb isn't geometric:
   the loop test's exact pole would hold only for steps that ask under 40 dB.
-- **`Ramp` moved into `as-control`**, out of `as-eq`, where it was private: two units needing one
+- **`Ramp` moved into `dsp-control`**, out of `dsp-eq`, where it was private: two units needing one
   is the suite's rule for one copy. As-eq's output is unchanged, bit for bit (its tests). `next` is
   named `advance`, as clippy asks of a method that isn't an iterator's.
 - **A crossfade's state is `Fade<T>`,** generic over what's faded between (`bool` for In, a

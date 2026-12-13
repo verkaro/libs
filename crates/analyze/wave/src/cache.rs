@@ -78,8 +78,8 @@ fn keep(file: &Path, content: &[u8]) -> io::Result<()> {
     let tmp =
         file.with_extension(format!("new-{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)));
     let done = (|| {
-        as_keep::create_new(&tmp)?.write_all(content)?;
-        as_keep::rename_new(&tmp, file)
+        core_keep::create_new(&tmp)?.write_all(content)?;
+        core_keep::rename_new(&tmp, file)
     })();
     if done.is_err() {
         let _ = fs::remove_file(&tmp);

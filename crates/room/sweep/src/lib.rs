@@ -4,7 +4,7 @@
 //! - [`sweep`]: the sweep, exponential (Farina's), as a function of time ([`Sweep`]), and the
 //!   file that's played in a room ([`Plan`]): a tone to set the gain by, then the sweeps.
 //! - [`deconvolve`]: the family's one deconvolution ([`Inverse`]), by dividing in the frequency
-//!   domain. `as-bench`'s responses are cut from it too.
+//!   domain. `analyze-bench`'s responses are cut from it too.
 //! - [`make`]: the IR from a recording of a [`Plan`]: the sweeps found, takes told apart, the
 //!   clocks' difference measured and taken out, the sweeps averaged, and from three sweeps on,
 //!   a click or a door left out only where it is (`slices.rs`). A [`Take`] holds
@@ -22,7 +22,7 @@
 //! What's written, where, and what's said beside it are the tool's.
 //!
 //! The same recording, plan and mics make the same bits from the same build. `realfft` chooses a
-//! SIMD path when it runs, so bits aren't promised between machines (as `as-bands` says).
+//! SIMD path when it runs, so bits aren't promised between machines (as `analyze-bands` says).
 
 pub mod deconvolve;
 pub mod make;

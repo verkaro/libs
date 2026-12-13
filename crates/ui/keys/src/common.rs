@@ -1,4 +1,4 @@
-//! The family's common keys (`../STYLE.md`, "Keys"), held by value as `as-page-kit`'s
+//! The family's common keys (`../STYLE.md`, "Keys"), held by value as `ui-page`'s
 //! `page-kit.js` has them in `KEYS`, and a tool's own list held to them. A test compares the
 //! two tables, as the dark skin's colours are compared, so they can't drift apart unseen.
 //!

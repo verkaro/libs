@@ -5,23 +5,23 @@ use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use a67_return::audio::Process;
-use a67_return::echo::Announcing;
-use a67_return::monitor::Monitor;
-use a67_return::send::{Ended, Pace, Plan, send};
-use a67_return::source::{QUIET, Source};
-use a67_return::{echo, pairing, patch, report, sys};
+use aes67_return::audio::Process;
+use aes67_return::echo::Announcing;
+use aes67_return::monitor::Monitor;
+use aes67_return::send::{Ended, Pace, Plan, send};
+use aes67_return::source::{QUIET, Source};
+use aes67_return::{echo, pairing, patch, report, sys};
 
 const HELP: &str = "\
-a67-return: a return placed by its timestamps (a proof of concept, POC.md)
+aes67-return: a return placed by its timestamps (a proof of concept, POC.md)
 
-  a67-return box --listen ADDR:PORT [--process invert|thru] [--name NAME --announce ADDR:PORT]
+  aes67-return box --listen ADDR:PORT [--process invert|thru] [--name NAME --announce ADDR:PORT]
                  [--control ADDR:PORT]
       B: sends each packet back to where it came from, at its own timestamp, until interrupted.
       With --announce it announces there each return whose source has a name, as NAME.
       With --control it takes nothing until told there, and then one source at a time.
 
-  a67-return send --to ADDR:PORT (--noise [--seed N] | --file PATH)
+  aes67-return send --to ADDR:PORT (--noise [--seed N] | --file PATH)
                   [--for TIME] [--lead TIME] [--expect invert|thru] [--reports DIR]
                   [--monitor split|null] [--name NAME [--announce ADDR:PORT]] [--patched]
       A: sends audio to the box and holds it against what comes back, until --for, the file's
@@ -35,10 +35,10 @@ a67-return: a return placed by its timestamps (a proof of concept, POC.md)
       --name tells the box what the source is called; --announce announces it there as well.
       --patched: the box has a control port, and may take this source and drop it.
 
-  a67-return patch --control ADDR:PORT [--take NAME --since VERSION]
+  aes67-return patch --control ADDR:PORT [--take NAME --since VERSION]
       Looks at what the box takes, or changes it, naming the version the change began from.
 
-  a67-return list --listen ADDR:PORT [--for TIME]
+  aes67-return list --listen ADDR:PORT [--for TIME]
       Listens there for announcements (3s), and shows which return is whose.
 
 Times: 100ms, 30s, 1m, 1h. Unicast IPv4 only, for a network you trust.";
@@ -118,7 +118,7 @@ impl Options {
     fn done(self) -> Result<(), String> {
         match self.0.first() {
             None => Ok(()),
-            Some(a) => Err(format!("{a}: not an option here (a67-return --help)")),
+            Some(a) => Err(format!("{a}: not an option here (aes67-return --help)")),
         }
     }
 }
@@ -234,7 +234,7 @@ pub fn command(mut args: impl Iterator<Item = String>) -> Result<Command, String
             }
             Command::Send { plan, source, reports, monitor }
         }
-        _ => return Err(format!("{name}: not a command (a67-return --help)")),
+        _ => return Err(format!("{name}: not a command (aes67-return --help)")),
     };
     o.done()?;
     Ok(command)

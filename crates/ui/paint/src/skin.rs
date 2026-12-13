@@ -1,5 +1,5 @@
 //! The family's skins on the console (`../STYLE.md`, "Skins"; P9, 2026-11-13): dark and 70s,
-//! the two that matter most (Warren, 2026-11-08), as `as-page-kit`'s `page-kit.js` has them
+//! the two that matter most (Warren, 2026-11-08), as `ui-page`'s `page-kit.js` has them
 //! (`SKINS.dark`, `SKINS.seventies`), by the same names, and a test holds them to it. And
 //! blues2 (Warren, 2026-12-03), Dexter's page's, which `page-kit.js` hasn't: a test holds it
 //! to that page.

@@ -1,4 +1,4 @@
-//! Without JACK: connections reconciled. Moved from `as-jack-keeper`'s tests.
+//! Without JACK: connections reconciled. Moved from `jack-play`'s tests.
 
 use super::*;
 

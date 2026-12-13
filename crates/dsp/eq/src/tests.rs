@@ -1,8 +1,8 @@
 //! `docs/spec.md`, "Pinned by tests", and `specs/shared.md`'s rigs.
 
 use super::*;
-use as_envelope::measure::{null, peak, spectrum, tone};
-use as_envelope::signal::{faded, noise, sine, torture};
+use analyze_testkit::measure::{null, peak, spectrum, tone};
+use analyze_testkit::signal::{faded, noise, sine, torture};
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 
@@ -59,7 +59,7 @@ fn edge_db(s: &Settings, rate: u32, nyquist: bool) -> f64 {
 
 #[test]
 fn the_controls_pass_the_check() {
-    as_control::check(controls()).unwrap();
+    dsp_control::check(controls()).unwrap();
     // Every control reads and sets by its id, and only those.
     let mut s = ch();
     for c in controls() {
@@ -211,7 +211,7 @@ fn flat_is_a_null() {
 
 #[test]
 fn the_whole_is_the_product_of_its_bands() {
-    let mut rng = as_envelope::signal::Rng::new(7);
+    let mut rng = analyze_testkit::signal::Rng::new(7);
     let mut u = || 0.5 + 0.5 * rng.uniform();
     for _ in 0..200 {
         let mut s = ch();
@@ -235,7 +235,7 @@ fn the_whole_is_the_product_of_its_bands() {
 
 #[test]
 fn boost_and_cut_are_inverses() {
-    let x = as_envelope::signal::impulse(48_000, 10, 1.0);
+    let x = analyze_testkit::signal::impulse(48_000, 10, 1.0);
     let pairs = |id: &str, f: f64, extra: &[(&str, f64)], g: f64| {
         let mut s = with(&[(&format!("{id}.freq"), f), (&format!("{id}.gain"), g)]);
         for &(i, v) in extra {
@@ -434,11 +434,11 @@ fn level(db: f64) -> f64 {
 
 /// A control's grid by fine steps from its low end to its high end and back.
 fn sweep(id: &str) -> Vec<f64> {
-    let c = as_control::find(controls(), id).unwrap();
+    let c = dsp_control::find(controls(), id).unwrap();
     let Kind::Value { lo, hi, .. } = c.kind else { panic!() };
     let mut up = vec![lo];
     while *up.last().unwrap() < hi {
-        up.push(c.step(*up.last().unwrap(), 1, as_control::Size::Fine));
+        up.push(c.step(*up.last().unwrap(), 1, dsp_control::Size::Fine));
     }
     let down: Vec<f64> = up.iter().rev().skip(1).cloned().collect();
     up.extend(down);

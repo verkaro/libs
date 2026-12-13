@@ -1,4 +1,4 @@
-//! The bench on a dummy JACK server of its own (`as_jackd::Dummy`, `benchtest-<pid>`), never
+//! The bench on a dummy JACK server of its own (`jack_server::Dummy`, `benchtest-<pid>`), never
 //! Warren's. Only with `SUITE_JACK_TEST=1`. One test, so one server: the loopback, a known unit
 //! between the ports, and an xrun forced by a slow client. The test patches; the bench never does.
 
@@ -6,12 +6,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use as_bench::check::{Calibration, Capture, check};
-use as_bench::figures;
-use as_bench::jack::{Bench, IN, OUT};
-use as_bench::signal::{CEILING_DB, Maker, Signal};
-use as_jackd::Dummy;
+use analyze_bench::check::{Calibration, Capture, check};
+use analyze_bench::figures;
+use analyze_bench::jack::{Bench, IN, OUT};
+use analyze_bench::signal::{CEILING_DB, Maker, Signal};
 use jack::{AudioIn, AudioOut, ClientOptions, Control, Port, ProcessScope};
+use jack_server::Dummy;
 
 /// A feed-forward compressor a sample at a time: a peak over the last 49 samples, a soft knee,
 /// its gain smoothed in dB by one pole each way.
@@ -125,7 +125,7 @@ fn on_a_dummy_server() {
     let (sil, sw) = (m.silence(1.0), m.sweep(10.0, 0.0));
     let (cs, cw, ct) = (take(&mut bench, &sil), take(&mut bench, &sw), take(&mut bench, &st));
     let cal: Calibration =
-        as_bench::check::calibrate("loopback", (&sil, &cs), (&sw, &cw), (&st, &ct)).expect("calibrated");
+        analyze_bench::check::calibrate("loopback", (&sil, &cs), (&sw, &cw), (&st, &ct)).expect("calibrated");
     assert!(cal.gain_db.abs() < 0.001, "gain {}", cal.gain_db);
     for _ in 0..3 {
         let c = take(&mut bench, &st);
@@ -149,7 +149,7 @@ fn on_a_dummy_server() {
     let offline = |s: &Signal| {
         let mut c = Comp::new(rate as f64);
         // As JACK has it: f32 in and out.
-        as_bench::run_model(s, &mut |l: &mut [f64], _: &mut [f64]| {
+        analyze_bench::run_model(s, &mut |l: &mut [f64], _: &mut [f64]| {
             l.iter_mut().for_each(|v| *v = c.tick(*v as f32 as f64) as f32 as f64)
         })[0]
             .clone()

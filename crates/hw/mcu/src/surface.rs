@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use as_rawmidi::{Refused, Want, find_wanted, open};
+use hw_midi::{Refused, Want, find_wanted, open};
 
 use crate::mcu::{Event, Out, decode, encode};
 use crate::midi::{Midi, Parser, hex};

@@ -3,27 +3,27 @@
 //! a real screen. When the panel ends, so does the shell; transom's server is what keeps it.
 //!
 //! ```sh
-//! cargo run -p lp-panel --example term                  # $SHELL, else /bin/sh
-//! cargo run -p lp-panel --example term -- --font 24     # Terminus 24 rather than the largest that fits 80 × 24
-//! cargo run -p lp-panel --example term -- --run htop    # a program through /bin/sh -c
-//! cargo run -p lp-panel --example term -- --snapshot out.png --size 800x480 --run 'ls -l /'
+//! cargo run -p ui-panel --example term                  # $SHELL, else /bin/sh
+//! cargo run -p ui-panel --example term -- --font 24     # Terminus 24 rather than the largest that fits 80 × 24
+//! cargo run -p ui-panel --example term -- --run htop    # a program through /bin/sh -c
+//! cargo run -p ui-panel --example term -- --snapshot out.png --size 800x480 --run 'ls -l /'
 //! ```
 //!
 //! From a console (Ctrl+Alt+F*n*), in the `video` and `input` groups. Every key goes to the
 //! shell but three: Ctrl+Alt+Esc leaves, Alt+Tab does nothing (under muntin it's the frame's),
 //! Ctrl+Alt+F*n* switches the console. Shift+PgUp and Shift+PgDn scroll back. `TERM=linux`.
 
-use lp_keys::{Key, State, code};
-use lp_paint::Fonts;
-use lp_paint::grid::{Colours, GridFonts, RowLook, draw_row};
-use lp_panel::snapshot::{Headless, Script, Settle};
-use lp_panel::{Ctl, Options, Panel, Pointer, Wake, Waker};
-use lp_term::{Pty, Term, key_bytes};
 use std::ffi::{OsStr, OsString};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+use ui_keys::{Key, State, code};
+use ui_paint::Fonts;
+use ui_paint::grid::{Colours, GridFonts, RowLook, draw_row};
+use ui_panel::snapshot::{Headless, Script, Settle};
+use ui_panel::{Ctl, Options, Panel, Pointer, Wake, Waker};
+use ui_term::{Pty, Term, key_bytes};
 
 /// How many rows the scrollback keeps.
 const SCROLLBACK: usize = 5000;
@@ -205,19 +205,19 @@ impl Panel for TermPanel {
                 std::thread::sleep(Duration::from_millis(5));
             }
             eprintln!("term: {} ended, status {}", self.program.path.display(), self.ended.unwrap_or(-1));
-            lp_panel::quit();
+            ui_panel::quit();
         }
         changed
     }
 
     fn key(&mut self, k: &Key, ctl: &mut Ctl) -> bool {
-        if let Some(n) = lp_panel::vt_key(k) {
+        if let Some(n) = ui_panel::vt_key(k) {
             ctl.switch_vt(n);
             return false;
         }
-        if lp_keys::is_frame_key(k) {
+        if ui_keys::is_frame_key(k) {
             // Standing alone there's no other way out (under muntin, the loop took it first).
-            lp_panel::quit();
+            ui_panel::quit();
             return false;
         }
         if k.code == code::TAB && k.mods.alt && !k.mods.ctrl && !k.mods.meta {
@@ -247,14 +247,14 @@ impl Panel for TermPanel {
         false
     }
 
-    fn draw(&mut self, sf: &mut lp_paint::Surface) {
+    fn draw(&mut self, sf: &mut ui_paint::Surface) {
         if self.pty.is_none()
             && self.ended.is_none()
             && let Err(e) = self.start(sf.w, sf.h)
         {
             eprintln!("term: {e}");
             self.ended = Some(127);
-            lp_panel::quit();
+            ui_panel::quit();
         }
         // The scrollback may have been cleared (`CSI 3 J`) while scrolled back.
         self.scroll = self.scroll.min(self.term.scrollback_len());
@@ -363,7 +363,7 @@ fn main() {
             eprintln!("term: {e}");
             std::process::exit(1);
         }
-        match lp_panel::snapshot::snapshot(&mut panel, &script, Path::new(&png)) {
+        match ui_panel::snapshot::snapshot(&mut panel, &script, Path::new(&png)) {
             Ok(said) => println!("{said}"),
             Err(e) => {
                 eprintln!("term: {e}");
@@ -373,7 +373,7 @@ fn main() {
         return;
     }
     let o = Options { name: "term", pointer: false, quit_keys: "Ctrl+Alt+Esc", ..Options::default() };
-    if let Err(e) = lp_panel::run(&o, &wake, &mut panel) {
+    if let Err(e) = ui_panel::run(&o, &wake, &mut panel) {
         eprintln!("term: {e}");
         std::process::exit(1);
     }

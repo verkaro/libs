@@ -4,7 +4,7 @@
 //! the panel closed), and a write sends a whole mix from that copy. Only with `SUITE_FOCUSRITE_TEST=1` and `SUITE_FOCUSRITE_JACK=1`, on an
 //! 18i20 3rd gen with JACK running on it: a tone from PCM 20 into mixer inputs, two mixes hearing
 //! only those, sent to capture 19 and 20, and their levels measured. Every control is put back as
-//! it was found. `cargo test -p as-focusrite --test landing -- --nocapture --test-threads 1`;
+//! it was found. `cargo test -p hw-focusrite --test landing -- --nocapture --test-threads 1`;
 //! for `fader_moves_land`, LANDING_MIXES=AB measures mixes A and B (else K and L),
 //! LANDING_READER=1 has another program read a gain after every step, and LANDING_CHECK=1 does
 //! what Dexter's Link did until 2026-10-13 (read back, and write again what read otherwise).
@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use as_focusrite::{Card, Controls, Kind, keep_found, put_back};
+use hw_focusrite::{Card, Controls, Kind, keep_found, put_back};
 
 fn wanted() -> bool {
     let on = |k: &str| std::env::var(k).is_ok_and(|v| v == "1");

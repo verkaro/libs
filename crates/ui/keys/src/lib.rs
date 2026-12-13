@@ -121,7 +121,7 @@ impl Key {
 
 /// Which keys are down, and the [`Key`] each event makes from that: its modifiers (a modifier's
 /// own press included) and what it types on a US layout. One place for it, whether the codes
-/// come from evdev ([`Keyboards`]) or from a Wayland compositor (`lp-wayland`), which sends the
+/// come from evdev ([`Keyboards`]) or from a Wayland compositor (`ui-wayland`), which sends the
 /// same codes.
 #[derive(Clone)]
 pub struct Held([bool; 768]);

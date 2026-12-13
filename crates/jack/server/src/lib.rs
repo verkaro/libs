@@ -105,7 +105,7 @@ pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -
     // The interface, wherever it's plugged in now.
     let mut settings = start.settings.clone();
     if let Some(id) = start.interface.as_deref().filter(|_| settings.driver == "alsa") {
-        let n = as_interfaces::resolve(Path::new("/"), id)?;
+        let n = hw_interfaces::resolve(Path::new("/"), id)?;
         settings.device = format!("hw:{n}");
         let _ = writeln!(out, "the interface {id} is hw:{n}");
     }

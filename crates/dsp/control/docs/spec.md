@@ -1,4 +1,4 @@
-# Spec: `as-control`, the controls as data
+# Spec: `dsp-control`, the controls as data
 
 Moved here from `specs/shared.md` when the crate was made (step 1, 2026-11-12). The rules every
 unit keeps are still there. "As built", at the end, says what the builder chose and where it
@@ -6,7 +6,7 @@ differs.
 
 `RFC-eq.md` asked for every control to be described as data, so a panel's keys, a typed value, a
 page and later a FaderPort encoder all step alike, and left open where the description lives. **A
-crate of its own, `as-control`,** because `as-eq` and `as-dynamics` both need it and the suite keeps
+crate of its own, `dsp-control`,** because `dsp-eq` and `dsp-dynamics` both need it and the suite keeps
 one of each thing; a module in one of them would make the other depend on it for no audio reason.
 sonofader2's desks will read the same descriptions, so it has a third user coming.
 
@@ -118,6 +118,6 @@ is the one refusal: `parse` returns `None` and the panel says so.
   typed are refused, as text that can't be read.
 - **A switch's coarse step** is one position, as fine.
 - **`Ramp`,** added at step 4 (2026-11-12): a setting's linear ramp over whole samples
-  (`specs/shared.md`, "Ramps"), out of `as-eq`, where it was private, when `as-dynamics` became its
+  (`specs/shared.md`, "Ramps"), out of `dsp-eq`, where it was private, when `dsp-dynamics` became its
   second user. Not a control's description, but how every unit's controls move, so it lives with
   them.

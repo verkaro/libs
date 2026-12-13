@@ -3,369 +3,112 @@
 version = 4
 
 [[package]]
-name = "a67-return"
-version = "0.1.0"
-dependencies = [
- "a67-send",
- "a67-wire",
- "libc",
-]
-
-[[package]]
-name = "a67-send"
-version = "0.1.0"
-dependencies = [
- "a67-wire",
-]
-
-[[package]]
-name = "a67-wire"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "as-bands"
+name = "aes67-return"
 version = "0.1.0"
 dependencies = [
- "as-envelope",
+ "aes67-send",
+ "aes67-wire",
+ "libc",
+]
+
+[[package]]
+name = "aes67-send"
+version = "0.1.0"
+dependencies = [
+ "aes67-wire",
+]
+
+[[package]]
+name = "aes67-wire"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "analyze-bands"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
  "libm",
  "realfft",
 ]
 
 [[package]]
-name = "as-bay"
-version = "0.1.0"
-
-[[package]]
-name = "as-bay-jack"
+name = "analyze-bench"
 version = "0.1.0"
 dependencies = [
- "as-bay",
- "as-jackd",
+ "analyze-testkit",
+ "core-keep",
+ "dsp-biquad",
+ "dsp-conv",
+ "file-wav",
  "jack",
-]
-
-[[package]]
-name = "as-bench"
-version = "0.1.0"
-dependencies = [
- "as-biquad",
- "as-conv",
- "as-envelope",
- "as-jack-client",
- "as-jackd",
- "as-keep",
- "as-measure",
- "as-wav",
- "jack",
+ "jack-client",
+ "jack-server",
  "libm",
  "realfft",
+ "room-sweep",
  "rtrb",
  "serde",
  "toml",
 ]
 
 [[package]]
-name = "as-biquad"
+name = "analyze-defects"
 version = "0.1.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
-name = "as-control"
+name = "analyze-loudness"
 version = "0.1.0"
 dependencies = [
+ "dsp-biquad",
+ "dsp-resample",
  "libm",
 ]
 
 [[package]]
-name = "as-conv"
+name = "analyze-pitch"
 version = "0.1.0"
-dependencies = [
- "realfft",
-]
 
 [[package]]
-name = "as-defects"
+name = "analyze-speech"
 version = "0.1.0"
 dependencies = [
+ "analyze-bands",
+ "analyze-testkit",
  "libm",
 ]
 
 [[package]]
-name = "as-draw"
-version = "0.1.0"
-
-[[package]]
-name = "as-dynamics"
+name = "analyze-testkit"
 version = "0.1.0"
 dependencies = [
- "as-biquad",
- "as-control",
- "as-envelope",
+ "dsp-biquad",
  "libm",
  "realfft",
+ "room-sweep",
 ]
 
 [[package]]
-name = "as-envelope"
-version = "0.1.0"
-dependencies = [
- "as-biquad",
- "as-measure",
- "libm",
- "realfft",
-]
-
-[[package]]
-name = "as-eq"
-version = "0.1.0"
-dependencies = [
- "as-biquad",
- "as-control",
- "as-envelope",
- "libm",
-]
-
-[[package]]
-name = "as-flac"
+name = "analyze-wave"
 version = "0.1.0"
 dependencies = [
  "claxon",
-]
-
-[[package]]
-name = "as-focusrite"
-version = "0.1.0"
-dependencies = [
- "jack",
- "libc",
- "rtrb",
-]
-
-[[package]]
-name = "as-http"
-version = "0.1.0"
-
-[[package]]
-name = "as-interfaces"
-version = "0.1.0"
-dependencies = [
- "as-rawmidi",
- "serde",
-]
-
-[[package]]
-name = "as-ir"
-version = "0.1.0"
-dependencies = [
- "realfft",
-]
-
-[[package]]
-name = "as-jack-capture"
-version = "0.1.0"
-dependencies = [
- "as-jack-client",
- "as-jackd",
- "jack",
- "rtrb",
-]
-
-[[package]]
-name = "as-jack-client"
-version = "0.1.0"
-dependencies = [
- "jack",
- "libc",
-]
-
-[[package]]
-name = "as-jack-keeper"
-version = "0.1.0"
-dependencies = [
- "as-jack-client",
- "as-jackd",
- "jack",
- "rtrb",
-]
-
-[[package]]
-name = "as-jackd"
-version = "0.1.0"
-dependencies = [
- "as-interfaces",
- "as-localtime",
- "jack",
- "libc",
-]
-
-[[package]]
-name = "as-keep"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "as-localtime"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "as-loudness"
-version = "0.1.0"
-dependencies = [
- "as-biquad",
- "as-resample",
- "libm",
-]
-
-[[package]]
-name = "as-mcu"
-version = "0.1.0"
-dependencies = [
- "as-rawmidi",
-]
-
-[[package]]
-name = "as-measure"
-version = "0.1.0"
-dependencies = [
- "as-ir",
- "libm",
- "realfft",
-]
-
-[[package]]
-name = "as-meter"
-version = "0.1.0"
-
-[[package]]
-name = "as-opening"
-version = "0.1.0"
-
-[[package]]
-name = "as-page-kit"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "as-pitch"
-version = "0.1.0"
-
-[[package]]
-name = "as-provenance"
-version = "0.1.0"
-dependencies = [
- "as-keep",
-]
-
-[[package]]
-name = "as-rawmidi"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "as-resample"
-version = "0.1.0"
-dependencies = [
- "libm",
-]
-
-[[package]]
-name = "as-seam"
-version = "0.1.0"
-
-[[package]]
-name = "as-serve"
-version = "0.1.0"
-dependencies = [
- "as-http",
- "as-localtime",
- "as-ws",
-]
-
-[[package]]
-name = "as-sfz"
-version = "0.1.0"
-
-[[package]]
-name = "as-snapshot"
-version = "0.1.0"
-dependencies = [
- "serde",
- "sha2",
- "toml",
-]
-
-[[package]]
-name = "as-speech"
-version = "0.1.0"
-dependencies = [
- "as-bands",
- "as-envelope",
- "libm",
-]
-
-[[package]]
-name = "as-surface"
-version = "0.1.0"
-dependencies = [
- "as-mcu",
- "as-rawmidi",
- "libc",
-]
-
-[[package]]
-name = "as-tar"
-version = "0.1.0"
-
-[[package]]
-name = "as-tilt"
-version = "0.1.0"
-
-[[package]]
-name = "as-transport"
-version = "0.1.0"
-dependencies = [
- "as-jackd",
- "jack",
-]
-
-[[package]]
-name = "as-wav"
-version = "0.1.0"
-
-[[package]]
-name = "as-wave"
-version = "0.1.0"
-dependencies = [
- "as-flac",
- "as-keep",
- "as-wav",
- "claxon",
+ "core-keep",
+ "file-flac",
+ "file-wav",
  "sha2",
 ]
-
-[[package]]
-name = "as-ws"
-version = "0.1.0"
 
 [[package]]
 name = "autocfg"
@@ -423,6 +166,33 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
 
 [[package]]
+name = "core-keep"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "core-rng"
+version = "0.1.0"
+
+[[package]]
+name = "core-settings"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sha2",
+ "toml",
+]
+
+[[package]]
+name = "core-time"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -458,6 +228,63 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
+name = "dsp-biquad"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "dsp-control"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "dsp-conv"
+version = "0.1.0"
+dependencies = [
+ "realfft",
+]
+
+[[package]]
+name = "dsp-dynamics"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "dsp-biquad",
+ "dsp-control",
+ "libm",
+ "realfft",
+]
+
+[[package]]
+name = "dsp-eq"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "dsp-biquad",
+ "dsp-control",
+ "libm",
+]
+
+[[package]]
+name = "dsp-resample"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "dsp-seam"
+version = "0.1.0"
+
+[[package]]
+name = "dsp-tilt"
+version = "0.1.0"
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -474,6 +301,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "file-flac"
+version = "0.1.0"
+dependencies = [
+ "claxon",
+]
+
+[[package]]
+name = "file-provenance"
+version = "0.1.0"
+dependencies = [
+ "core-keep",
+]
+
+[[package]]
+name = "file-sfz"
+version = "0.1.0"
+
+[[package]]
+name = "file-tar"
+version = "0.1.0"
+
+[[package]]
+name = "file-wav"
+version = "0.1.0"
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -484,6 +337,46 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "hw-focusrite"
+version = "0.1.0"
+dependencies = [
+ "jack",
+ "libc",
+ "rtrb",
+]
+
+[[package]]
+name = "hw-interfaces"
+version = "0.1.0"
+dependencies = [
+ "hw-midi",
+ "serde",
+]
+
+[[package]]
+name = "hw-mcu"
+version = "0.1.0"
+dependencies = [
+ "hw-midi",
+]
+
+[[package]]
+name = "hw-midi"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "hw-surface"
+version = "0.1.0"
+dependencies = [
+ "hw-mcu",
+ "hw-midi",
+ "libc",
+]
 
 [[package]]
 name = "hybrid-array"
@@ -518,6 +411,57 @@ dependencies = [
 ]
 
 [[package]]
+name = "jack-bay"
+version = "0.1.0"
+
+[[package]]
+name = "jack-bay-jack"
+version = "0.1.0"
+dependencies = [
+ "jack",
+ "jack-bay",
+ "jack-server",
+]
+
+[[package]]
+name = "jack-client"
+version = "0.1.0"
+dependencies = [
+ "jack",
+ "libc",
+]
+
+[[package]]
+name = "jack-play"
+version = "0.1.0"
+dependencies = [
+ "jack",
+ "jack-client",
+ "jack-server",
+ "rtrb",
+]
+
+[[package]]
+name = "jack-record"
+version = "0.1.0"
+dependencies = [
+ "jack",
+ "jack-client",
+ "jack-server",
+ "rtrb",
+]
+
+[[package]]
+name = "jack-server"
+version = "0.1.0"
+dependencies = [
+ "core-time",
+ "hw-interfaces",
+ "jack",
+ "libc",
+]
+
+[[package]]
 name = "jack-sys"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -529,6 +473,14 @@ dependencies = [
  "libloading",
  "log",
  "pkg-config",
+]
+
+[[package]]
+name = "jack-transport"
+version = "0.1.0"
+dependencies = [
+ "jack",
+ "jack-server",
 ]
 
 [[package]]
@@ -570,59 +522,6 @@ name = "log"
 version = "0.4.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
-
-[[package]]
-name = "lp-keys"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "lp-kms"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "lp-paint"
-version = "0.1.0"
-dependencies = [
- "lp-term",
- "miniz_oxide",
-]
-
-[[package]]
-name = "lp-panel"
-version = "0.1.0"
-dependencies = [
- "libc",
- "lp-keys",
- "lp-kms",
- "lp-paint",
- "lp-term",
- "lp-wayland",
-]
-
-[[package]]
-name = "lp-term"
-version = "0.1.0"
-dependencies = [
- "libc",
- "lp-keys",
-]
-
-[[package]]
-name = "lp-wayland"
-version = "0.1.0"
-dependencies = [
- "libc",
- "lp-keys",
- "lp-paint",
- "wayland-client",
- "wayland-protocols",
-]
 
 [[package]]
 name = "memchr"
@@ -715,6 +614,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "538895ccf2006b473aafbe8d72770e21038961ab67aae34f3c577485fc703a7d"
 dependencies = [
  "rustfft",
+]
+
+[[package]]
+name = "room-ir"
+version = "0.1.0"
+dependencies = [
+ "realfft",
+]
+
+[[package]]
+name = "room-opening"
+version = "0.1.0"
+
+[[package]]
+name = "room-sweep"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "realfft",
+ "room-ir",
 ]
 
 [[package]]
@@ -885,6 +804,70 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
+name = "ui-keys"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "ui-kms"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "ui-meter"
+version = "0.1.0"
+
+[[package]]
+name = "ui-page"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "ui-paint"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide",
+ "ui-term",
+]
+
+[[package]]
+name = "ui-panel"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ui-keys",
+ "ui-kms",
+ "ui-paint",
+ "ui-term",
+ "ui-wayland",
+]
+
+[[package]]
+name = "ui-term"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ui-keys",
+]
+
+[[package]]
+name = "ui-wayland"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "ui-keys",
+ "ui-paint",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -946,6 +929,23 @@ checksum = "d8eab23fefc9e41f8e841df4a9c707e8a8c4ed26e944ef69297184de2785e3be"
 dependencies = [
  "pkg-config",
 ]
+
+[[package]]
+name = "web-http"
+version = "0.1.0"
+
+[[package]]
+name = "web-serve"
+version = "0.1.0"
+dependencies = [
+ "core-time",
+ "web-http",
+ "web-ws",
+]
+
+[[package]]
+name = "web-ws"
+version = "0.1.0"
 
 [[package]]
 name = "winapi"

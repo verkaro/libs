@@ -1,7 +1,7 @@
 //! A line being typed: its text and where the caret is. What the command bar types into, and
-//! a form's field (`lp_paint::Field` draws one).
+//! a form's field (`ui_paint::Field` draws one).
 
-use lp_keys::{Key, code};
+use ui_keys::{Key, code};
 
 /// A line of text and a caret in it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

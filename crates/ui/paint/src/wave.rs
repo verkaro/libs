@@ -6,10 +6,10 @@
 //! A straight picture shows the first milliseconds and hides a tail. In dB the tail shows,
 //! down to a floor, and a curve can be laid over it: a decay, say.
 //!
-//! To place a mark by (`as-wave`'s `RFC-waveform.md`, w2): a [`Window`] follows the mark, as
+//! To place a mark by (`analyze-wave`'s `RFC-waveform.md`, w2): a [`Window`] follows the mark, as
 //! wide as its nudge step asks, and [`Pen::wave_with_whole`] draws it over a strip of the
 //! [`Whole`] sound with the window's place lit. Where the window runs past the sound's ends it's
-//! empty. `as-page-kit`'s `kitWave` is the same on a page, and the two are held to one table
+//! empty. `ui-page`'s `kitWave` is the same on a page, and the two are held to one table
 //! of numbers.
 
 use crate::{Align, Pen, Rect, Rgb, skin};

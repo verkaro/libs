@@ -1,8 +1,8 @@
 //! The fixture voice in phrases, with and without room tone; and the rules on made-up frames.
 
 use super::*;
-use as_bands::{Layout, analyze};
-use as_envelope::{corpus, signal};
+use analyze_bands::{Layout, analyze};
+use analyze_testkit::{corpus, signal};
 
 const RATE: u32 = 48_000;
 

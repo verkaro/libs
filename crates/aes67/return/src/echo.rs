@@ -16,8 +16,8 @@ use std::sync::{Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use a67_send::{Packer, Session};
-use a67_wire::{Count, announcement, header};
+use aes67_send::{Packer, Session};
+use aes67_wire::{Count, announcement, header};
 
 use crate::audio::{CHANNELS, PAYLOAD_TYPE, Process};
 use crate::pairing::{self, EVERY};

@@ -19,7 +19,7 @@
 //!
 //! ```
 //! let tone: Vec<f64> = (0..96_000).map(|k| (k as f64 * 0.05).sin() * 0.5).collect();
-//! let at_48k = as_resample::convert(&tone, 96_000, 48_000);
+//! let at_48k = dsp_resample::convert(&tone, 96_000, 48_000);
 //! assert_eq!(at_48k.len(), 48_000);
 //! ```
 //!

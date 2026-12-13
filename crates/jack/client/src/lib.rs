@@ -1,8 +1,8 @@
 //! What every JACK client in the suite does alike, in one place (Warren, 2026-11-12, when
-//! `as-bench` made a third client): opening the client on the server `JACK_DEFAULT_SERVER`
+//! `analyze-bench` made a third client): opening the client on the server `JACK_DEFAULT_SERVER`
 //! names, never starting jackd; locking memory; JACK's notices counted or flagged for the thread
 //! that keeps the client; and the wanted connections kept. Written here, from the copies
-//! `as-jack-keeper` and `as-jack-capture` each had.
+//! `jack-play` and `jack-record` each had.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

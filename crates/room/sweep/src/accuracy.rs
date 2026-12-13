@@ -364,7 +364,7 @@ fn the_trim_costs_what_it_did() {
     assert!(kept.residual < -90.0 && cut.residual < -40.0, "{:.1} and {:.1} dB", kept.residual, cut.residual);
 }
 
-/// The figures for a run of conditions, printed: `cargo test -p as-measure survey -- --ignored
+/// The figures for a run of conditions, printed: `cargo test -p room-sweep survey -- --ignored
 /// --nocapture`.
 #[test]
 #[ignore]

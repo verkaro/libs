@@ -6,62 +6,62 @@ members = ["crates/*/*"]
 edition = "2024"
 rust-version = "1.97"
 license = "MIT"
-repository = "https://github.com/verkaro/suite-audio-libs"
+repository = "https://github.com/verkaro/libs"
 
 [workspace.dependencies]
-as-bands = { path = "crates/analyze/bands" }
-as-bay = { path = "crates/jack/bay" }
-as-bay-jack = { path = "crates/jack/bay-jack" }
-as-bench = { path = "crates/analyze/bench" }
-as-biquad = { path = "crates/dsp/biquad" }
-as-control = { path = "crates/dsp/control" }
-as-conv = { path = "crates/dsp/conv" }
-as-defects = { path = "crates/analyze/defects" }
-as-draw = { path = "crates/core/rng" }
-as-dynamics = { path = "crates/dsp/dynamics" }
-as-envelope = { path = "crates/analyze/testkit" }
-as-eq = { path = "crates/dsp/eq" }
-as-flac = { path = "crates/file/flac" }
-as-focusrite = { path = "crates/hw/focusrite" }
-as-http = { path = "crates/web/http" }
-as-interfaces = { path = "crates/hw/interfaces" }
-as-ir = { path = "crates/room/ir" }
-as-jackd = { path = "crates/jack/server" }
-as-jack-keeper = { path = "crates/jack/play" }
-as-jack-capture = { path = "crates/jack/record" }
-as-jack-client = { path = "crates/jack/client" }
-as-keep = { path = "crates/core/keep" }
-as-localtime = { path = "crates/core/time" }
-as-loudness = { path = "crates/analyze/loudness" }
-as-mcu = { path = "crates/hw/mcu" }
-as-measure = { path = "crates/room/sweep" }
-as-meter = { path = "crates/ui/meter" }
-as-opening = { path = "crates/room/opening" }
-as-pitch = { path = "crates/analyze/pitch" }
-as-rawmidi = { path = "crates/hw/midi" }
-as-page-kit = { path = "crates/ui/page" }
-as-provenance = { path = "crates/file/provenance" }
-as-resample = { path = "crates/dsp/resample" }
-as-tar = { path = "crates/file/tar" }
-as-seam = { path = "crates/dsp/seam" }
-as-sfz = { path = "crates/file/sfz" }
-as-snapshot = { path = "crates/core/settings" }
-as-surface = { path = "crates/hw/surface" }
-as-serve = { path = "crates/web/serve" }
-as-speech = { path = "crates/analyze/speech" }
-as-tilt = { path = "crates/dsp/tilt" }
-as-transport = { path = "crates/jack/transport" }
-as-wav = { path = "crates/file/wav" }
-as-wave = { path = "crates/analyze/wave" }
-as-ws = { path = "crates/web/ws" }
-a67-send = { path = "crates/aes67/send" }
-a67-wire = { path = "crates/aes67/wire" }
-lp-keys = { path = "crates/ui/keys" }
-lp-kms = { path = "crates/ui/kms" }
-lp-paint = { path = "crates/ui/paint" }
-lp-panel = { path = "crates/ui/panel" }
-lp-term = { path = "crates/ui/term" }
-lp-wayland = { path = "crates/ui/wayland" }
+aes67-send = { path = "crates/aes67/send" }
+aes67-wire = { path = "crates/aes67/wire" }
+analyze-bands = { path = "crates/analyze/bands" }
+analyze-bench = { path = "crates/analyze/bench" }
+analyze-defects = { path = "crates/analyze/defects" }
+analyze-loudness = { path = "crates/analyze/loudness" }
+analyze-pitch = { path = "crates/analyze/pitch" }
+analyze-speech = { path = "crates/analyze/speech" }
+analyze-testkit = { path = "crates/analyze/testkit" }
+analyze-wave = { path = "crates/analyze/wave" }
+core-keep = { path = "crates/core/keep" }
+core-rng = { path = "crates/core/rng" }
+core-settings = { path = "crates/core/settings" }
+core-time = { path = "crates/core/time" }
+dsp-biquad = { path = "crates/dsp/biquad" }
+dsp-control = { path = "crates/dsp/control" }
+dsp-conv = { path = "crates/dsp/conv" }
+dsp-dynamics = { path = "crates/dsp/dynamics" }
+dsp-eq = { path = "crates/dsp/eq" }
+dsp-resample = { path = "crates/dsp/resample" }
+dsp-seam = { path = "crates/dsp/seam" }
+dsp-tilt = { path = "crates/dsp/tilt" }
+file-flac = { path = "crates/file/flac" }
+file-provenance = { path = "crates/file/provenance" }
+file-sfz = { path = "crates/file/sfz" }
+file-tar = { path = "crates/file/tar" }
+file-wav = { path = "crates/file/wav" }
+hw-focusrite = { path = "crates/hw/focusrite" }
+hw-interfaces = { path = "crates/hw/interfaces" }
+hw-mcu = { path = "crates/hw/mcu" }
+hw-midi = { path = "crates/hw/midi" }
+hw-surface = { path = "crates/hw/surface" }
+jack-bay = { path = "crates/jack/bay" }
+jack-bay-jack = { path = "crates/jack/bay-jack" }
+jack-client = { path = "crates/jack/client" }
+jack-play = { path = "crates/jack/play" }
+jack-record = { path = "crates/jack/record" }
+jack-server = { path = "crates/jack/server" }
+jack-transport = { path = "crates/jack/transport" }
+room-ir = { path = "crates/room/ir" }
+room-opening = { path = "crates/room/opening" }
+room-sweep = { path = "crates/room/sweep" }
+ui-keys = { path = "crates/ui/keys" }
+ui-kms = { path = "crates/ui/kms" }
+ui-meter = { path = "crates/ui/meter" }
+ui-page = { path = "crates/ui/page" }
+ui-paint = { path = "crates/ui/paint" }
+ui-panel = { path = "crates/ui/panel" }
+ui-term = { path = "crates/ui/term" }
+ui-wayland = { path = "crates/ui/wayland" }
+web-http = { path = "crates/web/http" }
+web-serve = { path = "crates/web/serve" }
+web-ws = { path = "crates/web/ws" }
 claxon = "0.4.3"
 jack = "0.13"
 libc = "0.2"
@@ -73,43 +73,43 @@ rtrb = "0.3"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 toml = "1"
-# lp-wayland's alone, and lp-panel's through its `wayland` feature (Warren, 2026-11-25).
+# ui-wayland's alone, and ui-panel's through its `wayland` feature (Warren, 2026-11-25).
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client"] }
 
 # FLAC written and read, and rates converted, are arithmetic a sample at a time: unoptimised, the
 # tests crawl.
-[profile.dev.package.as-flac]
+[profile.dev.package.file-flac]
 opt-level = 3
 [profile.dev.package.claxon]
 opt-level = 3
-[profile.dev.package.as-resample]
+[profile.dev.package.dsp-resample]
 opt-level = 3
-[profile.dev.package.as-pitch]
+[profile.dev.package.analyze-pitch]
 opt-level = 3
-[profile.dev.package.as-conv]
+[profile.dev.package.dsp-conv]
 opt-level = 3
-[profile.dev.package.as-ir]
+[profile.dev.package.room-ir]
 opt-level = 3
 [profile.dev.package.realfft]
 opt-level = 3
 [profile.dev.package.rustfft]
 opt-level = 3
-[profile.dev.package.as-envelope]
+[profile.dev.package.analyze-testkit]
 opt-level = 3
-[profile.dev.package.as-bands]
+[profile.dev.package.analyze-bands]
 opt-level = 3
-[profile.dev.package.as-bench]
+[profile.dev.package.analyze-bench]
 opt-level = 3
-[profile.dev.package.as-measure]
+[profile.dev.package.room-sweep]
 opt-level = 3
-[profile.dev.package.as-eq]
+[profile.dev.package.dsp-eq]
 opt-level = 3
-[profile.dev.package.as-dynamics]
+[profile.dev.package.dsp-dynamics]
 opt-level = 3
-[profile.dev.package.as-control]
+[profile.dev.package.dsp-control]
 opt-level = 3
 [profile.dev.package.libm]
 opt-level = 3
-[profile.dev.package.as-wave]
+[profile.dev.package.analyze-wave]
 opt-level = 3

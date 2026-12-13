@@ -1,4 +1,4 @@
-# Spec: `as-dynamics`' `opto`, the optical compressor (RACK voicing)
+# Spec: `dsp-dynamics`' `opto`, the optical compressor (RACK voicing)
 
 From the suite's session, 2026-11-12. Read `../../../specs/shared.md` and `spec.md` (beside this)
 first. The shape is `../../../RFC-opto.md` (settled 2026-11-12); this chooses the RACK voicing's
@@ -123,7 +123,7 @@ Then, separately and later: `sonorack measure`, Warren's LA-4 at the rig, and th
 
 ## As built (step 6, 2026-11-12)
 
-`as_dynamics::opto`: `Opto` (`new`, `set`, `process`, `process2`, `settings`, `settled`,
+`dsp_dynamics::opto`: `Opto` (`new`, `set`, `process`, `process2`, `settings`, `settled`,
 `readouts`), `Settings` (`on`, `voicing`, `rack`; `get`, `set_by_id`, `held`, `threshold`,
 `position`), `Rack`, `Voicing` (RACK alone), `Figures` and `RACK`, `Position`, `Readouts`,
 `controls`, `curve`, `threshold` and `reduce_for` (Reduce's law and back). The tests are
@@ -171,7 +171,7 @@ Then, separately and later: `sonorack measure`, Warren's LA-4 at the rig, and th
 - **2A's ×1.5 is applied after the 3 to 30 ms hold:** 2A's attack runs 4.5 to 45 ms.
 - **Both envelopes' attack is set each sample while they attack** (`Follower::attack_time`, new
   in the core: one `exp`), and the slow release only when `held` has moved.
-- **Settings in the shape `as-eq`'s layout has:** `Figures` carries its controls, RACK's knobs sit
+- **Settings in the shape `dsp-eq`'s layout has:** `Figures` carries its controls, RACK's knobs sit
   in their own struct, `Settings::voicing` says which is in. The LA-4 adds a `Figures`, a knobs
   struct beside `rack`, a cell, and a `Fade<Voicing>`; one cell is all that runs now.
 - **`curve` includes Gain:** the unit's transfer, in.
@@ -179,6 +179,6 @@ Then, separately and later: `sonorack measure`, Warren's LA-4 at the rig, and th
   setting's.
 - **A held key on `ratio`** bounds its steps by every position held (the rig, for a switch of eight
   positions or fewer): the loudest isn't at an end.
-- **The tests' profile builds `libm` and `as-control` optimised** (`Cargo.toml`): unoptimised,
+- **The tests' profile builds `libm` and `dsp-control` optimised** (`Cargo.toml`): unoptimised,
   `libm` made a 5 s stepped sine take 8.4 s; now 2.7. Rust doesn't reorder floating point at any
   level, so the bits are the same. About 190 ns a sample, one channel, in the tests' build.

@@ -115,7 +115,7 @@ impl Writer {
         Writer::with_chunks(f, path, rate, format, channels, &[])
     }
 
-    /// Writes into a file already made, new and empty (as `as-keep`'s `numbered` makes one, at
+    /// Writes into a file already made, new and empty (as `core-keep`'s `numbered` makes one, at
     /// `path`), with `chunks` between the format and the samples, each as it was.
     pub fn with_chunks(
         mut f: File,

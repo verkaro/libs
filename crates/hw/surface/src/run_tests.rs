@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use as_mcu::surface::Opened;
-use as_mcu::{Control, FADERPORT_V2, Opener, Status};
+use hw_mcu::surface::Opened;
+use hw_mcu::{Control, FADERPORT_V2, Opener, Status};
 
 use super::*;
 use crate::desk::{Cmd, Mode, Refusal};
@@ -107,7 +107,7 @@ fn the_surface_plays_the_testbed() {
     };
 
     // What a surface sends in its first 100 ms is what it kept from before, and is dropped.
-    thread::sleep(as_mcu::STALE + Duration::from_millis(100));
+    thread::sleep(hw_mcu::STALE + Duration::from_millis(100));
     let play = FADERPORT_V2.note(Control::Play).unwrap();
     let stop_key = FADERPORT_V2.note(Control::Stop).unwrap();
     // PLAY on the surface plays the engine; the surface's PLAY LED comes on.

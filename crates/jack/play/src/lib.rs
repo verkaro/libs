@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use as_jack_client::{Graph, reconcile};
+use jack_client::{Graph, reconcile};
 
 mod client;
 mod sim;
@@ -103,7 +103,7 @@ pub struct Status {
     ports: Mutex<Vec<PortInfo>>,
 }
 
-impl as_jack_client::Counts for Status {
+impl jack_client::Counts for Status {
     fn xrun(&self) {
         self.xruns.fetch_add(1, Ordering::Relaxed);
     }

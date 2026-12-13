@@ -3,7 +3,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use as_envelope::level;
+use analyze_testkit::level;
 
 use crate::response::sweep_of;
 
@@ -102,7 +102,7 @@ impl Maker {
     }
 
     /// Farina's exponential sweep, 20 Hz to 20 kHz (or 0.45 of the rate), over `secs`, at
-    /// `under` dB under the ceiling (`as_measure::Sweep`, its peak set exactly).
+    /// `under` dB under the ceiling (`room_sweep::Sweep`, its peak set exactly).
     pub fn sweep(&self, secs: f64, under: f64) -> Signal {
         self.signal("sweep", |m, x, p| {
             let db = m.dbfs(under);
@@ -168,7 +168,7 @@ impl Maker {
                 let s = if k >= ns { sa * sw[k - ns] } else { 0.0 };
                 x.push(ta * libm::sin(w * k as f64) + s);
             }
-            let (tdb, sdb) = (as_envelope::db(ta), as_envelope::db(sa));
+            let (tdb, sdb) = (analyze_testkit::db(ta), analyze_testkit::db(sa));
             p.push(Part { start, len: ns, db: tdb, what: What::Tone { hz } });
             p.push(Part {
                 start: start + ns,
@@ -197,7 +197,7 @@ impl Maker {
 
 /// `x` scaled so its peak is `db` dBFS exactly.
 fn to_peak(x: Vec<f64>, db: f64) -> Vec<f64> {
-    let k = level(db) / as_envelope::measure::peak(&x);
+    let k = level(db) / analyze_testkit::measure::peak(&x);
     x.into_iter().map(|v| v * k).collect()
 }
 

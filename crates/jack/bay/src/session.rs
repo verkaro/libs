@@ -142,7 +142,7 @@ impl Session {
         Ok(())
     }
 
-    /// Takes the studio names of the boxes in `present` (their ids, as `as-interfaces` gives
+    /// Takes the studio names of the boxes in `present` (their ids, as `hw-interfaces` gives
     /// them) from `studio`, in place of any taken before, and gives back the ids of the blocks
     /// whose box isn't here, which are kept and not applied. A name the session has too is the
     /// session's.
@@ -289,7 +289,7 @@ impl Session {
     }
 
     /// As [`bundles`](Self::bundles), with the ports nobody declared grouped as `grouping`
-    /// says rather than as the session does: for a screen of its own (`as_bay::sheet`).
+    /// says rather than as the session does: for a screen of its own (`jack_bay::sheet`).
     pub fn bundles_with(&self, snap: &Snapshot, grouping: Grouping) -> (Bundles, Vec<String>) {
         let (decls, problems) = Resolver::new(snap, vec![&self.scope, &self.studio]).bundle_decls();
         let mut problems: Vec<String> = problems.into_iter().map(|p| p.msg).collect();

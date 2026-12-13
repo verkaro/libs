@@ -1,7 +1,7 @@
 //! The layout, the power scale, the frame timing, and pieces against the whole.
 
 use super::*;
-use as_envelope::signal;
+use analyze_testkit::signal;
 
 const RATES: [u32; 4] = [44_100, 48_000, 88_200, 96_000];
 

@@ -1,9 +1,9 @@
 //! The test rigs, written once for the three units (`docs/spec.md`, "The rigs, written once", and
 //! `specs/shared.md`, "The test rigs every unit uses").
 
-use as_control::{Control, Kind, Size};
-use as_envelope::measure::{spectrum, tone};
-use as_envelope::signal::{faded, noise, sine, torture};
+use analyze_testkit::measure::{spectrum, tone};
+use analyze_testkit::signal::{faded, noise, sine, torture};
+use dsp_control::{Control, Kind, Size};
 
 /// What a rig drives: any unit, one channel or two, with its reduction read after a block.
 pub trait Unit {
@@ -289,7 +289,7 @@ pub fn held_key_on<U: Unit>(
 
 /// A control's grid by fine steps, its low end to its high end and back: a held key's path.
 pub fn grid(list: &[Control], id: &str) -> Vec<f64> {
-    let c = as_control::find(list, id).unwrap();
+    let c = dsp_control::find(list, id).unwrap();
     let Kind::Value { lo, hi, .. } = c.kind else { panic!("{id} is a switch") };
     let mut up = vec![lo];
     while *up.last().unwrap() < hi {

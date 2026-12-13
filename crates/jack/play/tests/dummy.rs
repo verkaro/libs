@@ -3,17 +3,17 @@
 //! under it, which reattaches and stays silent until asked. Only with `SUITE_JACK_TEST=1`.
 //! place's (`VENDORED.md`), with a player of its own.
 //!
-//! The server is `as_jackd::Dummy`'s, `keepertest-<pid>`, stopped by its own pid.
+//! The server is `jack_server::Dummy`'s, `keepertest-<pid>`, stopped by its own pid.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
-use as_jack_keeper::{Audio, Player, links};
-use as_jackd::{Dummy, eventually};
 use jack::{AudioIn, ClientOptions};
+use jack_play::{Audio, Player, links};
+use jack_server::{Dummy, eventually};
 
-/// The dummy server is `keepertest-<pid>` (`as_jackd::Dummy`).
+/// The dummy server is `keepertest-<pid>` (`jack_server::Dummy`).
 const TOOL: &str = "keeper";
 
 /// An input's last sample, as f32 bits.

@@ -1,4 +1,4 @@
-# Spec: `as-bench`, measuring hardware against a model
+# Spec: `analyze-bench`, measuring hardware against a model
 
 From the suite's session, 2026-11-12, at Warren's asking: the measuring the LA-4 and KT76 voicings
 need (`../../../RFC-opto.md`, "Measuring Warren's LA-4"; `../../../RFC-fet.md`, "The KT76 voicing"), made a suite
@@ -32,7 +32,7 @@ fresh, and if place stays, its measuring can come onto this crate later.
 
 ### Signals
 
-Built from `as-envelope`'s signals, at the session's rate, each with a short **sync mark** in front
+Built from `analyze-testkit`'s signals, at the session's rate, each with a short **sync mark** in front
 (below) and 0.5 s of silence after:
 
 | Name | What | For |
@@ -71,11 +71,11 @@ nowhere until Warren patches them** (in jackbay or Dexter's bay); the bench neve
 - **Playing and recording start in the same cycle,** so the round trip's latency is fixed for the
   capture and found from it.
 - After the last sample, the buffer goes off the thread through a ring and is written by a thread
-  of its own, through `as-keep`, never over a file.
+  of its own, through `core-keep`, never over a file.
 - An xrun during a capture fails it (the check says so).
 - A capture plays only when asked, one at a time.
 
-This is a third JACK client in the suite, beside `as-jack-keeper` (outputs) and `as-jack-capture`
+This is a third JACK client in the suite, beside `jack-play` (outputs) and `jack-record`
 (inputs). What it shares with them (opening on the server named, the reattach, the wanted
 connections) is used from them or moved into one place they all use, **never a third copy**
 (`../../../../CLAUDE.md`, "one of each thing"). The builder decides which, in the step, with a `CHANGES.md`
@@ -115,14 +115,14 @@ the unit's in patched?"). A capture that fails is kept, marked failed, never use
 ### Reduction: captures to figures
 
 Offline, deterministic (`../../../specs/shared.md`'s rules), each from aligned captures with the calibration
-divided out. Here rather than in `as-envelope` or `as-dynamics`' test support, where `../../../RFC-opto.md`
+divided out. Here rather than in `analyze-testkit` or `dsp-dynamics`' test support, where `../../../RFC-opto.md`
 put it: the unit's side and the model's must go through the same code, and a tool runs it.
 **Differs from the RFC.**
 
 - **response:** from `sweep`, the transfer by deconvolution (Farina's inverse filter), the linear
   part separated from the harmonics by time; magnitude in dB on third-octave points, 20 Hz to
   20 kHz, smoothed by a sixth of an octave;
-- **harmonics:** the second to fifth against level, from `steps` by `as_envelope::measure::tone`
+- **harmonics:** the second to fifth against level, from `steps` by `analyze_testkit::measure::tone`
   at each step, down to the calibration's floor + 10 dB, and from `sweep`'s separated harmonics;
 - **static curve:** the steady output level of each step against its input level, the last 100 ms
   of each step;
@@ -141,8 +141,8 @@ under Warren's own directory.
 
 ### The model through the same bench
 
-`run_model(signal, &mut impl FnMut(&mut [f64], &mut [f64]))`: any unit (an `as-dynamics` unit, an
-`as-eq`, a test's model) is fed the same signals offline, and its output reduced **the same way**,
+`run_model(signal, &mut impl FnMut(&mut [f64], &mut [f64]))`: any unit (an `dsp-dynamics` unit, an
+`dsp-eq`, a test's model) is fed the same signals offline, and its output reduced **the same way**,
 by the same code. So the unit's figures and the model's are always like with like (a sine burst
 measured the same way on both, whatever a peak detector does with a sine). A comparison is the two
 figure files and their differences, against the acceptance tolerances of the voicing being fitted.
@@ -154,7 +154,7 @@ gives it the measurement on both sides.
 
 The bench returns each picture as **data**: named series of (x, y) points with their axes, units,
 scales (log or linear) and labels. It draws nothing (the audio suite doesn't depend on the panel
-suite). The front draws them with `lp-paint`, on the panel and **into PNG files** (`lp-paint`'s
+suite). The front draws them with `ui-paint`, on the panel and **into PNG files** (`ui-paint`'s
 `png`), one per picture, written beside the figures:
 
 - the gain reduction over time, unit and model overlaid, one burst at a time;
@@ -168,7 +168,7 @@ suite). The front draws them with `lp-paint`, on the panel and **into PNG files*
 A sitting is a **measuring list**: an ordered list of captures, each naming its signal, its levels
 and times, and what Warren sets on the unit by hand ("ratio 4, input 3"). The list is a text file
 the voicing's step writes (the RFCs ask for one sitting of about an hour per unit, said up front).
-The bench keeps a sitting in a folder (`sitting-NNN/`, made through `as_keep::Folder`), with a manifest of what was
+The bench keeps a sitting in a folder (`sitting-NNN/`, made through `core_keep::Folder`), with a manifest of what was
 captured, what passed, and the knob positions typed. A sitting stopped halfway **resumes** where it
 stopped, and any capture can be redone, the redo kept beside the first.
 
@@ -180,7 +180,7 @@ shows the check, and on REDO offers it again. It writes the PNGs. **`sonorack me
 first, as the RFCs have it.
 
 So that it's ready before the rest of sonorack, the front can be sonorack's first step, ahead of
-the EQ: a workspace with only `measure` in it needs no `as-eq`. That's a change to sonorack's order,
+the EQ: a workspace with only `measure` in it needs no `dsp-eq`. That's a change to sonorack's order,
 for sonorack's own session, and Warren's to say (Question 1).
 
 ## Pinned by tests
@@ -198,7 +198,7 @@ No outside audio: the "unit" in every test is code.
   mis-aligned, noisy), each failing that line alone;
 - the reduction against units whose figures are known exactly:
   - a gain of −6 dB: response flat at −6 within 0.05 dB, 30 Hz to 15 kHz;
-  - an `as-biquad` peak: the response its `gain` gives, within 0.1 dB;
+  - an `dsp-biquad` peak: the response its `gain` gives, within 0.1 dB;
   - a fixed `tanh` stage: the harmonics its series gives, within 0.5 dB, down to −90 dBFS;
   - a plain feed-forward compressor written in the test (known ratio, knee, attack, release): the
     static curve within 0.2 dB, the times within 5%;
@@ -206,14 +206,14 @@ No outside audio: the "unit" in every test is code.
 - `run_model` and a capture of the same model through the JACK path (below) reduce to the same
   figures within 0.05 dB and 2% for times.
 
-**On a dummy JACK server** (`as_jackd::Dummy`, opt-in by `SUITE_JACK_TEST=1`, `benchtest-<pid>`):
+**On a dummy JACK server** (`jack_server::Dummy`, opt-in by `SUITE_JACK_TEST=1`, `benchtest-<pid>`):
 
 - the bench's outs patched to its ins: the loopback's latency found and the same on every capture;
   the gain 0 dB within 0.001;
 - a test client in between running a known unit (the plain compressor above): its figures recovered
   as offline;
 - the bench never connects a port: a test reads the crate's source for the calls that would, as
-  `as-transport`'s does for transport control;
+  `jack-transport`'s does for transport control;
 - an xrun forced (a slow test client): the check fails "xruns".
 
 ## Warren's gate
@@ -253,19 +253,19 @@ advisor (Fable 5.2) or to Warren as the step went.
   same way, then the calibration's third-octave points: the fades and the band's edges fall out.
   The linear part is cut from a quarter of the way back to the second harmonic to 0.5 s on, each
   harmonic a quarter of the way to its neighbours. `realfft` picks a SIMD path when it runs: the
-  same build gives the same bits, not promised between machines, as `as-bands` says.
+  same build gives the same bits, not promised between machines, as `analyze-bands` says.
 - **The reduction over time** reads the largest sample in each half cycle of the tone; attack and
   release are the time to move 63% of the way from where the reduction was to where it settled
   (the mean of its last 10 ms), between half cycles on a line.
 - **The JACK client** stays open for a sitting, so Warren's patches last between captures. A
   capture goes to JACK's thread in a box through a ring of one and comes back through another;
   it isn't reattached mid-capture (it says JACK went away, and the front opens the bench again).
-  What it shares with `as-jack-keeper` and `as-jack-capture` is `as-jack-client` (Warren,
+  What it shares with `jack-play` and `jack-record` is `jack-client` (Warren,
   2026-11-12: a crate of its own, the one copy of opening, locking memory, the notices and
   `reconcile`).
 - **A sitting's folder** is numbered when it's begun (`Folder` finished at once, so a sitting
-  stopped halfway is still there to resume). Takes are 32-bit float WAVs (`as-wav`), exactly
-  what JACK gave; the manifest is replaced whole by `as_keep::save`.
+  stopped halfway is still there to resume). Takes are 32-bit float WAVs (`file-wav`), exactly
+  what JACK gave; the manifest is replaced whole by `core_keep::save`.
 - **Harmonics from the sweep** (`figures::sweep_harmonics`): each at its own frequency, against
   the sweep's level, leaving out inputs whose sixth of an octave reaches into the sweep's 100 ms
   fade-in (a harmonic grows faster than the level, so they read low). The interface's own aren't
@@ -273,7 +273,7 @@ advisor (Fable 5.2) or to Warren as the step went.
 - **Under `steady_sweep`,** the response leaves out the point whose sixth of an octave holds the
   steady tone: the tone isn't the sweep's and reads there as a bump (+13 dB in a test).
 - **On JACK's thread:** the signal and record buffers are written through before a capture goes
-  (`as_conv::touched`), so no page is first touched there; and each capture carries a number, so
+  (`dsp_conv::touched`), so no page is first touched there; and each capture carries a number, so
   one that ran out of time and came back late is dropped, never taken for the next.
 - **The calibration is a file** (`Calibration::write`, `stem-NNN.toml`, named by date by its
   caller), read back by `from_toml`.
@@ -281,13 +281,13 @@ advisor (Fable 5.2) or to Warren as the step went.
   writer thread of the bench's own; a round trip of 200 ms or more isn't found and reads "not
   aligned", whose REDO blames the patching; the memory test runs at 48 kHz only, and its unit
   counts how long it held while reducing, which is the test's model, not a figure of the LA-4's.
-- **The dummy servers:** `as-jack-keeper`'s, `as-jack-capture`'s and `as-transport`'s tests had
-  each its own; all are on `as_jackd::Dummy` now (Warren, 2026-11-12).
+- **The dummy servers:** `jack-play`'s, `jack-record`'s and `jack-transport`'s tests had
+  each its own; all are on `jack_server::Dummy` now (Warren, 2026-11-12).
 - **Not in the crate:** the comparison against a voicing's tolerances (the voicing's step) and
-  drawing (the front, with `lp-paint`).
-- **One sweep, one deconvolution** (2026-11-29, `as-measure`, for irma-sweep): the bench plays
-  `as_measure::Sweep`, so its sweep now fades out over 5 ms, and `response` deconvolves by
-  `as_measure::Inverse`, dividing in the frequency domain where the first build convolved with
+  drawing (the front, with `ui-paint`).
+- **One sweep, one deconvolution** (2026-11-29, `room-sweep`, for irma-sweep): the bench plays
+  `room_sweep::Sweep`, so its sweep now fades out over 5 ms, and `response` deconvolves by
+  `room_sweep::Inverse`, dividing in the frequency domain where the first build convolved with
   the sweep reversed and scaled (Farina's inverse filter, above). The harmonics still come
   `L·ln n` early and are cut out the same way, and the response is still divided by the played
   sweep's own. The bench's tests passed unchanged, offline and on a dummy server.

@@ -154,6 +154,6 @@ mod tests {
 
     #[test]
     fn a_folder_that_isnt_there_is_refused() {
-        assert!(Watch::new(Path::new("/nonexistent/as-serve"), &[]).is_err());
+        assert!(Watch::new(Path::new("/nonexistent/web-serve"), &[]).is_err());
     }
 }

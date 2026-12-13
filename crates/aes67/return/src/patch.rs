@@ -2,7 +2,7 @@
 //! until told, and one source at a time. The patch has a version; a change names the version it
 //! began from, and a stale one is refused, nothing changed, with who changed it, when, and what
 //! is taken now (the family's revision rule). The few lines are the proof's own (Warren,
-//! 2026-12-05), not `as-serve`'s.
+//! 2026-12-05), not `web-serve`'s.
 //!
 //! One connection, one question, over TCP, for a network you trust: `who USER@HOST`, which only
 //! claims, then `look` or `take NAME since VERSION`. Without a `who`, a client may only look.

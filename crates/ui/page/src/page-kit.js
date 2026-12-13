@@ -12,7 +12,7 @@ function kitCanvas(canvas) { ctx = canvas.getContext("2d"); }
 // ---------- the common keys ----------
 // The family's keys (STYLE.md, "Keys"), as data: each key by its KeyboardEvent.key, and what it
 // means. Not a handler: what s does is each tool's own. A tool lists its keys in keys.json, and
-// as_page_kit::check_keys holds that list to this table, which it reads from here as JSON.
+// ui_page::check_keys holds that list to this table, which it reads from here as JSON.
 const KEYS = [
   {"key": "?", "means": "the keys, over the screen"},
   {"key": ":", "means": "the bar: what this screen does"},
@@ -448,10 +448,10 @@ function readout(r, str, color) {
 }
 
 // ---------- the waveform ----------
-// To place a mark by (RFC-waveform.md, w2): the page's half of lp-paint's Wave, Window and
-// Whole, drawn from the `view` and `wave` messages as-wave's doc has. For looking: nothing
+// To place a mark by (RFC-waveform.md, w2): the page's half of ui-paint's Wave, Window and
+// Whole, drawn from the `view` and `wave` messages analyze-wave's doc has. For looking: nothing
 // plays from it. A window follows the mark, KIT_WAVE.steps of its nudge steps across; the two
-// halves are held to one table of numbers (testdata/wave-view.txt), and lp-paint's test reads
+// halves are held to one table of numbers (testdata/wave-view.txt), and ui-paint's test reads
 // KIT_WAVE here, as JSON.
 const KIT_WAVE = { "steps": 40, "edge": 2 };
 // The strip along the bottom for the times, the overview strip, and the gap over it.

@@ -4,8 +4,8 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use as_jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 use jack::{AudioOut, Control, Port, PortFlags, ProcessScope};
+use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 
 use crate::{Handle, Keeper, OUT, Player, PortInfo, RETRY, Rt, Status, TICK, pair};
 
@@ -44,7 +44,7 @@ struct Session<P: Player> {
 
 impl<P: Player> Session<P> {
     fn open(k: &mut Keeper<P>) -> Result<Session<P>, String> {
-        let client = as_jack_client::open(&k.name)?;
+        let client = jack_client::open(&k.name)?;
         let reg =
             |name: &str| client.register_port(name, AudioOut::default()).map_err(|e| format!("{name}: {e}"));
         let out = [reg(OUT[0])?, reg(OUT[1])?];

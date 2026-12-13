@@ -3,7 +3,7 @@
 //! `~/.config/bay/studio.patch` (Warren, 2026-11-27; bay-rs `docs/dev/DESIGN-studio-names.md`).
 //!
 //! The text is patch syntax in blocks: a line `interface ID` starts each box's names, ID being
-//! the box's id as the suite's `as-interfaces` gives it (its `/dev/snd/by-id` name). Only `alias`
+//! the box's id as the suite's `hw-interfaces` gives it (its `/dev/snd/by-id` name). Only `alias`
 //! and `bundle` statements go in a block. Which boxes are here is the caller's to say: this
 //! crate does no I/O ([`crate::Session::set_studio`]).
 

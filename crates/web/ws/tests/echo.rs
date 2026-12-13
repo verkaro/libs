@@ -6,7 +6,7 @@ use std::net::{TcpListener, TcpStream};
 use std::thread;
 use std::time::Duration;
 
-use as_ws::{OP_BINARY, OP_CLOSE, OP_CONT, OP_PING, OP_PONG, OP_TEXT, handshake_key, upgrade};
+use web_ws::{OP_BINARY, OP_CLOSE, OP_CONT, OP_PING, OP_PONG, OP_TEXT, handshake_key, upgrade};
 
 /// A masked client frame.
 fn client_frame(fin: bool, op: u8, payload: &[u8]) -> Vec<u8> {

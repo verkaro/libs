@@ -15,9 +15,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use as_bay::backend::execute;
-use as_bay::{Backend, BackendError, Direction, Plan, PortType, Report, Snapshot};
 use jack::{Client, ClientOptions, ClientStatus, Control, PortFlags, PortId};
+use jack_bay::backend::execute;
+use jack_bay::{Backend, BackendError, Direction, Plan, PortType, Report, Snapshot};
 
 /// What [`Jack::open`] asks to be called; JACK adds a suffix when it's taken.
 pub const CLIENT_NAME: &str = "bay";

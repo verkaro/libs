@@ -6,12 +6,12 @@ use std::net::UdpSocket;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use a67_return::audio::{PACKET, Process};
-use a67_return::echo::Announcing;
-use a67_return::pairing::{Heard, source_of};
-use a67_return::send::Plan;
-use a67_return::source::Source;
-use a67_wire::announcement;
+use aes67_return::audio::{PACKET, Process};
+use aes67_return::echo::Announcing;
+use aes67_return::pairing::{Heard, source_of};
+use aes67_return::send::Plan;
+use aes67_return::source::Source;
+use aes67_wire::announcement;
 use common::{Box_, local, run, v4};
 
 /// Takes announcements into `heard` until it says `enough`; every packet is kept in `all`.

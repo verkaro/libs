@@ -12,12 +12,12 @@
 //! - [`peak_db`], [`MeanSquare`]: the detectors, sine-referenced.
 //! - [`gain`]: a reduction as a gain, exactly 1.0 at none, so a unit at rest passes to the bit.
 //! - [`Fade`]: the 10 ms equal-gain crossfade (In, a mode, a voicing), which runs to its end, the
-//!   latest target waiting. A gain or a level setting ramps by [`as_control::Ramp`].
+//!   latest target waiting. A gain or a level setting ramps by [`dsp_control::Ramp`].
 //!
 //! Numbers are `f64`, a sample at a time, transcendentals through `libm`, arithmetic in a fixed
 //! order: the same input and settings give the same bits at any block size, on any machine.
 
-pub use as_control::Ramp;
+pub use dsp_control::Ramp;
 
 pub mod deess;
 pub mod fet;

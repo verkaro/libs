@@ -1,5 +1,5 @@
 [package]
-name = "as-bench"
+name = "analyze-bench"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -7,12 +7,12 @@ rust-version.workspace = true
 description = "Measuring hardware against a model: known signals played and recorded sample-locked over JACK, each capture checked at once, and captures reduced to figures and pictures the same way for the unit and for a model"
 
 [dependencies]
-as-conv.workspace = true
-as-envelope.workspace = true
-as-jack-client.workspace = true
-as-keep.workspace = true
-as-measure.workspace = true
-as-wav.workspace = true
+dsp-conv.workspace = true
+analyze-testkit.workspace = true
+jack-client.workspace = true
+core-keep.workspace = true
+room-sweep.workspace = true
+file-wav.workspace = true
 jack.workspace = true
 libm.workspace = true
 realfft.workspace = true
@@ -21,5 +21,5 @@ serde.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
-as-biquad.workspace = true
-as-jackd.workspace = true
+dsp-biquad.workspace = true
+jack-server.workspace = true

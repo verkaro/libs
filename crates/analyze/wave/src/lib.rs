@@ -6,7 +6,7 @@
 //!
 //! `picture` is dexter-irma's `core/src/wave.rs` at `4fc58b4`, moved in 2026-11-25
 //! (`../../../RFC-waveform.md`, w1; `../../../VENDORED.md`); the rest is written here. It's drawn by
-//! `lp-paint`'s waveform on a panel and by `as-page-kit`'s `kitWave` on a page.
+//! `ui-paint`'s waveform on a panel and by `ui-page`'s `kitWave` on a page.
 //!
 //! # The message
 //!
@@ -175,14 +175,14 @@ fn is_flac(path: &Path) -> io::Result<bool> {
 /// The picture of the WAV at `path` from frame `from` to `to`, in `columns` columns: what
 /// [`picture`] gives for the same sound in memory, its samples as `f32`. Only the span's frames
 /// are read, a block at a time. A FLAC is refused ([`io::ErrorKind::Unsupported`]): a span of
-/// one waits on seeking in `as-flac`, since without it a close window would decode the whole
+/// one waits on seeking in `file-flac`, since without it a close window would decode the whole
 /// file up to it. [`overview`] reads either.
 pub fn file_picture(path: impl AsRef<Path>, from: f64, to: f64, columns: usize) -> io::Result<FilePicture> {
     let path = path.as_ref();
     if is_flac(path)? {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            format!("{}: a span of a FLAC can't be read yet (as-flac has no seek)", path.display()),
+            format!("{}: a span of a FLAC can't be read yet (file-flac has no seek)", path.display()),
         ));
     }
     wav_picture(path, Some((from, to)), columns, BLOCK).map(|p| p.0)
@@ -211,7 +211,7 @@ fn wav_picture(
     columns: usize,
     block: usize,
 ) -> io::Result<(FilePicture, u64)> {
-    let mut r = as_wav::Reader::open_any(path)?;
+    let mut r = file_wav::Reader::open_any(path)?;
     let (rate, frames) = (r.rate(), r.frames());
     let (from, to) = span.unwrap_or((0.0, frames as f64));
     let mut cols = Columns::new(frames as usize, from, to, columns);
@@ -236,7 +236,7 @@ fn wav_picture(
 fn flac_overview(path: &Path, columns: usize, block: usize) -> io::Result<FilePicture> {
     let bad =
         |e: claxon::Error| io::Error::new(io::ErrorKind::InvalidData, format!("{}: {e}", path.display()));
-    let mut r = as_flac::Frames::open(path).map_err(bad)?;
+    let mut r = file_flac::Frames::open(path).map_err(bad)?;
     let info = r.info();
     if info.frames == 0 {
         return Err(io::Error::new(

@@ -2,7 +2,7 @@
 //! comes back, starting both in the same cycle so the round trip is fixed for the capture.
 //!
 //! Opened on the server `JACK_DEFAULT_SERVER` names, never starting jackd and never opening a
-//! card (`as-jack-client`). **Its ports are connected nowhere by it:** Warren patches them, in
+//! card (`jack-client`). **Its ports are connected nowhere by it:** Warren patches them, in
 //! jackbay or Dexter's bay, and a test reads this file for the calls that would.
 //!
 //! The signal and the record buffer are made whole before a capture, and go to JACK's thread in
@@ -14,8 +14,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use as_jack_client::{Counts, Notices, Notify};
 use jack::{AudioIn, AudioOut, Control, Port, ProcessScope};
+use jack_client::{Counts, Notices, Notify};
 
 use crate::check::Capture;
 use crate::signal::Signal;
@@ -63,7 +63,7 @@ impl Bench {
     /// Opens the client `name` with its four ports, connected nowhere. `note` hears what's worth
     /// saying (memory that couldn't be locked).
     pub fn open(name: &str, note: impl FnOnce(&str)) -> Result<Bench, String> {
-        let client = as_jack_client::open(name)?;
+        let client = jack_client::open(name)?;
         let reg_out = |n: &str| client.register_port(n, AudioOut::default()).map_err(|e| format!("{n}: {e}"));
         let out = [reg_out(OUT[0])?, reg_out(OUT[1])?];
         let reg_in = |n: &str| client.register_port(n, AudioIn::default()).map_err(|e| format!("{n}: {e}"));
@@ -73,7 +73,7 @@ impl Bench {
         let rate = client.sample_rate();
         let notices = Notices::new(Arc::new(Status::default()));
         notices.status.rate.store(rate, Ordering::Relaxed);
-        as_jack_client::lock_memory(note);
+        jack_client::lock_memory(note);
         let handler = Handler { out, ins, take, give, job: None };
         let active = client
             .activate_async(Notify(notices.clone()), handler)
@@ -105,12 +105,16 @@ impl Bench {
         let len = s.samples.len() + s.rate as usize;
         self.seq += 1;
         // Every page written now: the first touch of a page mustn't be on JACK's thread.
-        let mut out = as_conv::touched::<f32>(s.samples.len());
+        let mut out = dsp_conv::touched::<f32>(s.samples.len());
         for (o, v) in out.iter_mut().zip(&s.samples) {
             *o = *v as f32;
         }
-        let job =
-            Box::new(Job { seq: self.seq, out, rec: [as_conv::touched(len), as_conv::touched(len)], pos: 0 });
+        let job = Box::new(Job {
+            seq: self.seq,
+            out,
+            rec: [dsp_conv::touched(len), dsp_conv::touched(len)],
+            pos: 0,
+        });
         let before = self.xruns();
         self.jobs.push(job).map_err(|_| "a capture is already playing".to_string())?;
         let until = Instant::now() + Duration::from_secs_f64(len as f64 / s.rate as f64) + slack;

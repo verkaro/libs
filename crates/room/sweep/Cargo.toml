@@ -1,5 +1,5 @@
 [package]
-name = "as-measure"
+name = "room-sweep"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -7,6 +7,6 @@ rust-version.workspace = true
 description = "A room measured by a sine sweep: the sweep, the family's one deconvolution, and the IR made from a recording of the sweeps, kept uncut with its numbers"
 
 [dependencies]
-as-ir.workspace = true
+room-ir.workspace = true
 libm.workspace = true
 realfft.workspace = true

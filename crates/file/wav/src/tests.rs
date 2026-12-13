@@ -204,7 +204,7 @@ fn signal() -> Vec<f32> {
 
 /// The files are the reference files in `testdata/`, byte for byte: headers, conversion, the
 /// dither's sequence and the padding. After a change that's meant, rewrite them with
-/// `BLESS=1 cargo test -p as-wav reference_files`.
+/// `BLESS=1 cargo test -p file-wav reference_files`.
 #[test]
 fn reference_files() {
     let dir = TempDir::new("reference");
@@ -332,7 +332,7 @@ fn formats() {
     assert_eq!(Format::S16.bytes(), 2);
 }
 
-/// The cost of converting one period of one track (512 samples), without the disk. Run with `cargo test --release -p as-wav -- --ignored --nocapture`.
+/// The cost of converting one period of one track (512 samples), without the disk. Run with `cargo test --release -p file-wav -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn bench_convert() {

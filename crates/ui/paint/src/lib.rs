@@ -1,7 +1,7 @@
 //! Drawing a panel into a block of pixels: rectangles, rounded ones, discs with a glow, text in
 //! the console's own bitmap fonts, the family's two meters (the LED ladder and the LED disc),
 //! and a dial with its signal ring.
-//! Pixels are 0x00RRGGBB in rows of `stride`, as a KMS dumb buffer is (`lp-kms`), or an
+//! Pixels are 0x00RRGGBB in rows of `stride`, as a KMS dumb buffer is (`ui-kms`), or an
 //! [`Image`] in memory, written out as PNG to look at.
 //!
 //! A panel is laid out on a logical canvas (Dexter's is 960 × 540) and drawn at the screen's own

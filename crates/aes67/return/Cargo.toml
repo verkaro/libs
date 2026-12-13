@@ -1,7 +1,7 @@
 # The proof of concept in POC.md, not a shared crate: no tool pins it (2026-12-04).
 
 [package]
-name = "a67-return"
+name = "aes67-return"
 version = "0.1.0"
 publish = false
 edition.workspace = true
@@ -10,7 +10,12 @@ rust-version.workspace = true
 repository.workspace = true
 description = "A proof of concept: a return from another machine placed by its RTP timestamps"
 
+# The program keeps its old name, so POC.md's runs and the copy in ~/.local/bin still match.
+[[bin]]
+name = "a67-return"
+path = "src/main.rs"
+
 [dependencies]
-a67-send.workspace = true
-a67-wire.workspace = true
+aes67-send.workspace = true
+aes67-wire.workspace = true
 libc.workspace = true

@@ -3,8 +3,8 @@
 //! `keys.json`, which is what keeps that list honest: a key left out shows as help that's
 //! missing.
 
-use lp_keys::common::{Declared, shown};
-use lp_paint::{Align, Pen, Rect, skin};
+use ui_keys::common::{Declared, shown};
+use ui_paint::{Align, Pen, Rect, skin};
 
 /// The keys in `list` for the screens named, in that order, in the box `r`, the rest of the
 /// canvas shaded. Up to three columns, fewer in a narrow box, a screen's name over its keys.
@@ -116,8 +116,8 @@ fn wrap(pen: &Pen, text: &str, room: i32) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lp_paint::dark;
-    use lp_paint::{Fonts, Image, View};
+    use ui_paint::dark;
+    use ui_paint::{Fonts, Image, View};
 
     fn entry(key: &str, does: &str, note: &str, screen: &str) -> Declared {
         Declared {

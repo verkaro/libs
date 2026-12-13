@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use as_ws::client::{self, Msg};
+use web_ws::client::{self, Msg};
 
 use crate::{Clients, Server, Tool};
 

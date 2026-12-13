@@ -19,7 +19,7 @@
 //! Nothing allocates once the kernel's made ([`warm`], off any realtime thread).
 //!
 //! ```
-//! use as_resample::read::Weights;
+//! use dsp_resample::read::Weights;
 //! // A second of a 1 kHz tone, read a fifth faster: 1.2 kHz, 40000 frames.
 //! let tone: Vec<f32> = (0..48_000).map(|k| (k as f32 * 0.1309).sin() * 0.5).collect();
 //! let mut w = Weights::new();

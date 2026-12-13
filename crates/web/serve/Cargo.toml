@@ -1,16 +1,16 @@
 [package]
-name = "as-serve"
+name = "web-serve"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "A tool's server over as-http and as-ws: the listener, each connection's checks, the clients and what's sent to them, the tick"
+description = "A tool's server over web-http and web-ws: the listener, each connection's checks, the clients and what's sent to them, the tick"
 
 [features]
 # The test kit: a server in a thread, clients, a transcript. For a tool's dev-dependencies.
 kit = []
 
 [dependencies]
-as-http.workspace = true
-as-localtime.workspace = true
-as-ws.workspace = true
+web-http.workspace = true
+core-time.workspace = true
+web-ws.workspace = true

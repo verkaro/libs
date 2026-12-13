@@ -1,7 +1,7 @@
 //! What comes from the 1 kHz signals: the static curve and the harmonics from `steps`, and from
 //! `bursts` and `hold` the reduction over time, its times, and the optical's memory.
 
-use as_envelope::measure::tone;
+use analyze_testkit::measure::tone;
 
 use crate::signal::{Part, Signal, TONE_HZ, What};
 
@@ -25,7 +25,7 @@ pub fn steps(s: &Signal, y: &[f64], floor_db: f64) -> Vec<Step> {
         .filter(|p| matches!(p.what, What::Tone { .. }) && p.len >= len)
         .map(|p| {
             let from = p.start + p.len - len;
-            let read = |hz: f64| as_envelope::db(tone(y, hz, s.rate, from, len).0.max(1e-15));
+            let read = |hz: f64| analyze_testkit::db(tone(y, hz, s.rate, from, len).0.max(1e-15));
             let harmonics = [2.0, 3.0, 4.0, 5.0].map(|m| {
                 let hz = m * TONE_HZ;
                 let h = read(hz);
@@ -61,7 +61,7 @@ pub fn reduction(s: &Signal, y: &[f64], rest_db: f64) -> Vec<(f64, f64)> {
             }
             let peak = y[a..b].iter().fold(0.0f64, |m, v| m.max(v.abs()));
             let t = (b - s.body) as f64 / r;
-            out.push((t, as_envelope::db(peak.max(1e-15)) - p.db - rest_db));
+            out.push((t, analyze_testkit::db(peak.max(1e-15)) - p.db - rest_db));
             k += 1;
         }
     }

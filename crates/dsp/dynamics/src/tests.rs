@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::rigs::{self, Unit, level};
-use as_envelope::signal::noise;
+use analyze_testkit::signal::noise;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 

@@ -5,14 +5,14 @@
 //! `/sys` and `/dev/snd`. It only reads.
 //!
 //! Moved in from Dexter's `dexter-system` (`src/interfaces.rs`, with `cards` and `limit` from its
-//! `lib.rs`) at `e98d44f` (2026-11-11), for `as-jackd` and jackbay (`RFC-as-jackd.md`). As it was.
+//! `lib.rs`) at `e98d44f` (2026-11-11), for `jack-server` and jackbay (`RFC-as-jackd.md`). As it was.
 //! No JACK here, so a tool that never links JACK can name its card by the same id.
-//! 2026-11-25: the cards come from `as_rawmidi::cards`, where this had a reader of its own.
+//! 2026-11-25: the cards come from `hw_midi::cards`, where this had a reader of its own.
 
 use std::fs;
 use std::path::Path;
 
-use as_rawmidi::Card;
+use hw_midi::Card;
 use serde::Serialize;
 
 /// The rates offered for a card that doesn't list its own (PCI, onboard).
@@ -82,7 +82,7 @@ fn links(root: &Path, dir: &str) -> Vec<(String, u32)> {
 pub fn interfaces(root: &Path) -> Vec<Interface> {
     let by_id = links(root, "dev/snd/by-id");
     let by_path = links(root, "dev/snd/by-path");
-    as_rawmidi::cards(root)
+    hw_midi::cards(root)
         .into_iter()
         .filter_map(|Card { number: n, id: alsa, name, .. }| {
             // by-path: the plain name, not USB's second (usbv2) one.
@@ -308,7 +308,7 @@ mod tests {
         assert_eq!(rates(" 8000 - 96000 (continuous)"), [44100, 48000, 88200, 96000]);
     }
 
-    /// This machine's interfaces, to look at: `cargo test -p as-interfaces show_interfaces -- --ignored --nocapture`.
+    /// This machine's interfaces, to look at: `cargo test -p hw-interfaces show_interfaces -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn show_interfaces() {

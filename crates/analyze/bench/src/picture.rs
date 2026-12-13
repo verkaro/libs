@@ -1,5 +1,5 @@
 //! The pictures, as data: named series of points with their axes. The bench draws nothing (the
-//! audio suite doesn't lean on the panel suite); a tool's front draws them with `lp-paint`, on
+//! audio suite doesn't lean on the panel suite); a tool's front draws them with `ui-paint`, on
 //! the panel and into PNG files beside the figures.
 
 use crate::check::{Capture, Report};

@@ -1,4 +1,4 @@
-use as_envelope::{db, measure, signal::noise};
+use analyze_testkit::{db, measure, signal::noise};
 
 use crate::align;
 use crate::signal::{CEILING_DB, Maker, Signal, mark};
@@ -15,7 +15,7 @@ fn all(m: &Maker) -> Vec<(Signal, f64)> {
         (m.hold(-6.0, 2.0, Some(-40.0), 3.0), c - 6.0),
         (
             m.steady_sweep(100.0, -6.0, 1.0, -12.0, 5.0),
-            c + db(as_envelope::level(-6.0) + as_envelope::level(-12.0)),
+            c + db(analyze_testkit::level(-6.0) + analyze_testkit::level(-12.0)),
         ),
     ]
 }
@@ -98,7 +98,7 @@ fn the_mark_is_found_to_the_sample() {
             for d in [0.0, 1.0, 17.0, 480.0, 1234.25, 2500.75, 5000.0] {
                 for invert in [false, true] {
                     let mut x = delayed(&s.samples, d);
-                    let n = noise(x.len(), as_envelope::level(-60.0), 7);
+                    let n = noise(x.len(), analyze_testkit::level(-60.0), 7);
                     for (v, e) in x.iter_mut().zip(&n) {
                         *v = if invert { -*v } else { *v } + e;
                     }
@@ -146,7 +146,7 @@ fn a_gain_reads_flat() {
 #[test]
 fn a_peak_reads_as_its_gain_says() {
     for rate in RATES {
-        let bq = as_biquad::Biquad::peak(1000.0, 0.7, 6.0, rate as f64);
+        let bq = dsp_biquad::Biquad::peak(1000.0, 0.7, 6.0, rate as f64);
         for (f, g) in through(rate, |y| bq.run(y)) {
             if (30.0..=15_000.0).contains(&f) {
                 let want = db(bq.gain(f, rate as f64));
@@ -181,7 +181,7 @@ fn a_tanh_stage_gives_its_series() {
         let curve = crate::levels::steps(&s, &y, -300.0);
         let mut seen = 0;
         for st in &curve {
-            let a = as_envelope::level(st.in_db);
+            let a = analyze_testkit::level(st.in_db);
             for (i, h) in st.harmonics.iter().enumerate() {
                 let want = db(fourier(stage, a, i + 2));
                 if want < -90.0 {
@@ -233,7 +233,7 @@ impl Comp {
                 let want = self.target(db(peak.max(1e-15)));
                 let a = if want < g { aa } else { ar };
                 g = want + a * (g - want);
-                x[n] * as_envelope::level(g)
+                x[n] * analyze_testkit::level(g)
             })
             .collect()
     }
@@ -298,7 +298,7 @@ fn with_memory(c: &Comp, fast: f64, slow: f64, mem: f64, x: &[f64]) -> Vec<f64> 
                 held = 0.0;
             }
             g = want + a * (g - want);
-            x[n] * as_envelope::level(g)
+            x[n] * analyze_testkit::level(g)
         })
         .collect()
 }
@@ -333,7 +333,7 @@ mod checks {
         let mut y = vec![0.0; lat];
         y.extend(s.samples.iter().map(|v| v * gain));
         y.extend(std::iter::repeat_n(0.0, s.rate as usize));
-        let n = noise(y.len(), as_envelope::level(-100.0), 3);
+        let n = noise(y.len(), analyze_testkit::level(-100.0), 3);
         y.iter_mut().zip(&n).for_each(|(v, e)| *v += e);
         Capture { rate: s.rate, samples: y, xruns: 0 }
     }
@@ -386,14 +386,14 @@ mod checks {
             assert_eq!(r.failed(), vec![line], "{name}:\n{r}");
         };
         fault("clipped", loop_back(&s, LAT, 2.0), "clipped");
-        fault("too quiet", loop_back(&s, LAT, as_envelope::level(-40.0)), "level");
+        fault("too quiet", loop_back(&s, LAT, analyze_testkit::level(-40.0)), "level");
         fault("inverted", loop_back(&s, LAT, -0.9), "polarity");
         let mut short = good.clone();
         short.samples.truncate(s.samples.len());
         fault("cut short", short, "length");
         fault("mis-aligned", loop_back(&s, LAT + 50, 0.9), "aligned");
         let mut noisy = good.clone();
-        let n = noise(noisy.samples.len(), as_envelope::level(-40.0), 9);
+        let n = noise(noisy.samples.len(), analyze_testkit::level(-40.0), 9);
         noisy.samples.iter_mut().zip(&n).for_each(|(v, e)| *v += e);
         fault("noisy", noisy, "signal over noise");
         fault("xruns", Capture { xruns: 1, ..good.clone() }, "xruns");
@@ -607,7 +607,7 @@ fn a_tanh_stage_through_the_sweep_gives_its_series() {
         let [c, _] = crate::run_model(&s, &mut |l: &mut [f64], r: &mut [f64]| {
             l.iter_mut().chain(r.iter_mut()).for_each(|v| *v = stage(*v))
         });
-        let a = as_envelope::level(CEILING_DB);
+        let a = analyze_testkit::level(CEILING_DB);
         let h = crate::figures::sweep_harmonics(&s, &c).expect("aligned");
         let mut seen = 0;
         for [m, f, g] in h {

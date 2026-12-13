@@ -1,7 +1,7 @@
 //! A tool's server, the part every tool has (written for the suite, 2026-11-09, for
 //! dexter-irma; BRR, Tape and ducky each hold their own of it, alike, until they move).
 //!
-//! Over [`as_http`] and [`as_ws`]: the listener, the checks on every connection (the site it
+//! Over [`web_http`] and [`web_ws`]: the listener, the checks on every connection (the site it
 //! came from, `GET` and `HEAD` only), the WebSocket at `/ws`, the clients and what's sent to
 //! them, and a tick. A tool brings what's its own through [`Tool`]: what a client is told on
 //! connecting, what a command does, the words of a refusal, and any other path it serves.
@@ -33,8 +33,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
-pub use as_http::Request;
-use as_ws::OP_TEXT;
+pub use web_http::Request;
+use web_ws::OP_TEXT;
 
 #[cfg(test)]
 mod contract;
@@ -60,7 +60,7 @@ pub type Id = u64;
 
 struct Client {
     tx: SyncSender<Arc<[u8]>>,
-    writer: as_ws::Writer,
+    writer: web_ws::Writer,
 }
 
 /// The clients connected, and the way to send to them. Cheap to clone: clones share it.
@@ -169,7 +169,7 @@ pub trait Tool: Send + Sync + 'static {
     /// has its own.
     fn refusal(&self, why: &str) -> String;
 
-    /// Whether to serve a request at all, asked once it has passed [`as_http::same_site`]; a no
+    /// Whether to serve a request at all, asked once it has passed [`web_http::same_site`]; a no
     /// is answered with 403. For a tool stricter than that, as one that listens on loopback
     /// alone and has no page: it can refuse every name but loopback's, and every `Origin`. All
     /// pass unless it says otherwise.
@@ -264,29 +264,29 @@ impl<T: Tool> Server<T> {
         let Ok(mut w) = s.try_clone() else { return };
         let from = s.peer_addr().map_or("somewhere".to_string(), |a| a.ip().to_canonical().to_string());
         let mut r = BufReader::new(s);
-        let Ok(req) = as_http::read_head(&mut r) else {
-            return as_http::error(&mut w, 400, "400 Bad Request", &[]);
+        let Ok(req) = web_http::read_head(&mut r) else {
+            return web_http::error(&mut w, 400, "400 Bad Request", &[]);
         };
-        if !as_http::same_site(&req) || !self.tool.allows(&req) {
-            return as_http::error(&mut w, 403, "requests from another site are refused", &[]);
+        if !web_http::same_site(&req) || !self.tool.allows(&req) {
+            return web_http::error(&mut w, 403, "requests from another site are refused", &[]);
         }
         if req.method != "GET" && req.method != "HEAD" {
-            return as_http::error(&mut w, 405, "Method Not Allowed", &[("Allow", "GET, HEAD")]);
+            return web_http::error(&mut w, 405, "Method Not Allowed", &[("Allow", "GET, HEAD")]);
         }
         if req.path == "/ws" {
-            return match as_ws::handshake_key(&req.method, &req.headers).map(str::to_string) {
+            return match web_ws::handshake_key(&req.method, &req.headers).map(str::to_string) {
                 Some(key) => self.client(&key, r, &from),
-                None => as_http::error(&mut w, 400, "websocket upgrade required", &[]),
+                None => web_http::error(&mut w, 400, "websocket upgrade required", &[]),
             };
         }
         if !self.tool.get(&req, &mut w) {
-            as_http::error(&mut w, 404, "404 page not found", &[]);
+            web_http::error(&mut w, 404, "404 page not found", &[]);
         }
     }
 
     /// One client, from its upgrade until it goes: this thread reads, another writes.
     fn client(&self, key: &str, r: BufReader<TcpStream>, from: &str) {
-        let Ok((mut reader, writer)) = as_ws::upgrade(key, r) else { return };
+        let Ok((mut reader, writer)) = web_ws::upgrade(key, r) else { return };
         let (tx, rx) = sync_channel::<Arc<[u8]>>(QUEUE);
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let mut joining = Joining {

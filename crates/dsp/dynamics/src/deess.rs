@@ -11,7 +11,7 @@
 //! taken. One detector for both channels.
 
 use crate::{FADE_S, Fade, Knee, MeanSquare, RAMP_S, Ramp, gain, samples};
-use as_control::{Control, Kind, Scale, Unit};
+use dsp_control::{Control, Kind, Scale, Unit};
 use std::f64::consts::PI;
 
 #[cfg(test)]
@@ -41,7 +41,7 @@ const FLUSH: f64 = 1e-200;
 
 /// The band-pass's Q: an octave between its −3 dB points.
 pub fn band_q() -> f64 {
-    as_biquad::q_from_octaves(1.0)
+    dsp_biquad::q_from_octaves(1.0)
 }
 
 /// Split or wide.
@@ -175,7 +175,7 @@ impl Settings {
 
     /// Sets a control by its id, held to its range. False if there's no such control.
     pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match as_control::find(CONTROLS, id) {
+        match dsp_control::find(CONTROLS, id) {
             Some(c) => self.put(id, c.clamp(v)),
             None => false,
         }

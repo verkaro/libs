@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::surface::Opened;
-use as_rawmidi::{Want, find_wanted};
+use hw_midi::{Want, find_wanted};
 
 #[test]
 fn messages_from_bytes() {
@@ -126,7 +126,7 @@ fn tables() {
 }
 
 /// The FaderPort's card is named `FP2`: the table's second name finds it. (Finding a port is
-/// `as-rawmidi`'s, and tested there.)
+/// `hw-midi`'s, and tested there.)
 #[test]
 fn the_tables_names_find_the_faderport() {
     let root = std::env::temp_dir().join(format!("as-mcu-{}-find", std::process::id()));

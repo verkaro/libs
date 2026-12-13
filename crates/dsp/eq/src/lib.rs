@@ -4,7 +4,7 @@
 //!
 //! **high-pass → low → low-mid → high-mid → high → trim**, the same coefficients on both channels.
 //! The low and high bands are shelves that switch to bells; the mids are bells that overlap in the
-//! middle of a voice. Every bell and shelf is `as-biquad`'s matched design, so the top stays open
+//! middle of a voice. Every bell and shelf is `dsp-biquad`'s matched design, so the top stays open
 //! up to Nyquist; a bell's width follows its gain (proportional Q); a cut is the boost's exact
 //! inverse. The high-pass is Butterworth, 12 or 18 dB an octave.
 //!
@@ -20,8 +20,8 @@
 //! Numbers are `f64`, a sample at a time, transcendentals through `libm`, arithmetic in a fixed
 //! order: the same input and settings give the same bits at any block size, on any machine.
 
-use as_biquad::{Biquad, First};
-use as_control::{Control, Kind, Ramp, Scale, Unit};
+use dsp_biquad::{Biquad, First};
+use dsp_control::{Control, Kind, Ramp, Scale, Unit};
 use std::f64::consts::PI;
 
 /// The most bands a layout has (the 551E, later, has five and a high-pass).
@@ -218,14 +218,14 @@ impl Settings {
 
     /// The value of a control, by its id; `None` if the layout has no such control.
     pub fn get(&self, id: &str) -> Option<f64> {
-        as_control::find(self.layout.controls, id)?;
+        dsp_control::find(self.layout.controls, id)?;
         self.raw(id)
     }
 
     /// Sets a control by its id, held to its range (a switch's to a position). False if the
     /// layout has no such control.
     pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match as_control::find(self.layout.controls, id) {
+        match dsp_control::find(self.layout.controls, id) {
             Some(c) => self.put(id, c.clamp(v)),
             None => false,
         }
@@ -330,7 +330,7 @@ fn stage(kind: BandKind, b: &Band, rate: f64) -> Stage {
     let one = |s: Biquad| Stage { n: 1, sec: [s, Biquad::IDENTITY] };
     let (f, g) = (b.freq, b.gain);
     match kind {
-        // Butterworth's sections, as `as_biquad::butterworth` gives them, without its Vec.
+        // Butterworth's sections, as `dsp_biquad::butterworth` gives them, without its Vec.
         HighPass if b.steep => {
             let q = 1.0 / (2.0 * libm::sin(PI / 6.0));
             Stage { n: 2, sec: [first(First::highpass(f, rate)), Biquad::highpass(f, q, rate)] }

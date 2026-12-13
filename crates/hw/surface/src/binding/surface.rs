@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::desk::{DeskState, Mode};
-use as_mcu::{Control, Device, Event, Lamp, Out};
+use hw_mcu::{Control, Device, Event, Lamp, Out};
 
 use super::{Controls, Input};
 

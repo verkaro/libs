@@ -581,7 +581,7 @@ fn take(
     let ir = decode(mics, &kept_heard);
     let sound: Vec<Vec<f32>> = ir.iter().map(|c| c.iter().map(|v| *v as f32).collect()).collect();
     let rate = fs as u32;
-    let (onset, cut, range) = as_ir::numbers::span(&sound, rate);
+    let (onset, cut, range) = room_ir::numbers::span(&sound, rate);
     let (from, to) = kept(&ir, rate, onset, cut);
     if loudest(&ir, from, to) <= 0.0 {
         return Err("a take with nothing in it".into());

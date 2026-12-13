@@ -1,4 +1,4 @@
-# as-resample
+# dsp-resample
 
 Sample-rate conversion for the Dexter tools: a sound at one rate made a sound at another, up or
 down, as sox's `rate -v` makes it. Written for dexter-foley (exports at a chosen rate, and the
@@ -10,11 +10,11 @@ no dependencies.
 
 ```rust
 // One channel, once.
-let at_48k: Vec<f64> = as_resample::convert(&samples, 96_000, 48_000);
-let at_48k: Vec<f32> = as_resample::convert_f32(&samples_f32, 96_000, 48_000);
+let at_48k: Vec<f64> = dsp_resample::convert(&samples, 96_000, 48_000);
+let at_48k: Vec<f32> = dsp_resample::convert_f32(&samples_f32, 96_000, 48_000);
 
 // Many channels: the taps worked out once.
-let c = as_resample::Converter::new(44_100, 48_000);
+let c = dsp_resample::Converter::new(44_100, 48_000);
 let (l, r) = (c.run(&left), c.run(&right));
 let frames = c.len(left.len()); // what a length at 44.1 kHz comes to at 48
 ```
@@ -52,7 +52,7 @@ differ.
 
 A minute of stereo, in a release build on the house's machine: 0.25 s from 96 to 48 kHz, 0.35 s
 from 48 to 44.1, 0.39 s from 44.1 to 48. A Foley sound of a few seconds is a few hundredths.
-In a debug build it's slow: build it optimised (`[profile.dev.package.as-resample] opt-level =
+In a debug build it's slow: build it optimised (`[profile.dev.package.dsp-resample] opt-level =
 3`).
 
 ## What it isn't
@@ -64,5 +64,5 @@ that.
 
 ## Taking it
 
-Depend on `as-resample` from the suite, pinned to a commit, as with any of its crates. It needs
+Depend on `dsp-resample` from the suite, pinned to a commit, as with any of its crates. It needs
 Rust 1.88 or later (`as_chunks`).

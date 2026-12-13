@@ -1,15 +1,15 @@
 //! The response from a sweep: the capture deconvolved by the sweep as it was played
-//! (`as_measure::Inverse`, the suite's one deconvolution), which puts the linear response at
+//! (`room_sweep::Inverse`, the suite's one deconvolution), which puts the linear response at
 //! once and each harmonic's ahead of it by `L·ln n` (Farina's method). Each is cut out by a
 //! window, and divided by the played sweep's own, worked out the same way, so the fades, the
 //! band's edges and the little the division is held up by all fall out.
 //!
 //! `realfft` chooses a SIMD path when it runs, so bits are the same for the same build, not
-//! promised between machines (as `as-bands` says).
+//! promised between machines (as `analyze-bands` says).
 
-use as_envelope::signal::THIRDS;
-use as_measure::{Inverse, Sweep};
+use analyze_testkit::signal::THIRDS;
 use realfft::RealFftPlanner;
+use room_sweep::{Inverse, Sweep};
 
 /// The sweep the bench plays, over `secs`: to 20 kHz, or 0.45 of the rate.
 pub fn sweep_of(secs: f64, rate: u32) -> Sweep {
@@ -29,7 +29,7 @@ pub fn sweep_l(secs: f64, rate: u32) -> f64 {
 /// Where the sweep's fade-in ends (100 ms in): a harmonic grows faster than the level, so one
 /// from an input under this reads low.
 pub fn fade_in_hz(secs: f64, rate: u32) -> f64 {
-    20.0 * libm::exp(as_measure::sweep::FADE_IN / sweep_l(secs, rate))
+    20.0 * libm::exp(room_sweep::sweep::FADE_IN / sweep_l(secs, rate))
 }
 
 /// Magnitudes of `x`'s spectrum on `n` points (zero padded), bin `k` at `k·rate/n` Hz.

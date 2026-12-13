@@ -61,8 +61,8 @@ fn sound(frames: usize) -> Vec<Vec<i32>> {
     vec![ch(7_919_113, 5), ch(104_729_017, 11)]
 }
 
-fn wav(path: &Path, format: as_wav::Format, s: &[Vec<i32>]) {
-    let mut w = as_wav::Writer::create_channels(path, RATE, format, s.len() as u16).unwrap();
+fn wav(path: &Path, format: file_wav::Format, s: &[Vec<i32>]) {
+    let mut w = file_wav::Writer::create_channels(path, RATE, format, s.len() as u16).unwrap();
     let inter: Vec<f32> =
         (0..s[0].len()).flat_map(|k| s.iter().map(move |c| c[k] as f32 / 8_388_608.0)).collect();
     w.write(&inter).unwrap();
@@ -71,7 +71,7 @@ fn wav(path: &Path, format: as_wav::Format, s: &[Vec<i32>]) {
 
 /// A WAV whole in memory, by the one conversion the file's picture uses.
 fn whole(path: &Path) -> Vec<Vec<f32>> {
-    single(&as_wav::Reader::open_any(path).unwrap().read_channels_f64().unwrap())
+    single(&file_wav::Reader::open_any(path).unwrap().read_channels_f64().unwrap())
 }
 
 /// Spans with fractional ends, columns narrower than a frame, ends overrun, and no sound at all.
@@ -89,7 +89,8 @@ const SPANS: [(f64, f64, usize); 8] = [
 #[test]
 fn a_span_from_a_file_is_the_span_from_memory_at_any_block() {
     let d = scratch("span");
-    for (name, format) in [("a", as_wav::Format::S24), ("b", as_wav::Format::F32), ("c", as_wav::Format::S16)]
+    for (name, format) in
+        [("a", file_wav::Format::S24), ("b", file_wav::Format::F32), ("c", file_wav::Format::S16)]
     {
         let path = d.join(format!("{name}.wav"));
         wav(&path, format, &sound(20_000));
@@ -112,7 +113,7 @@ fn a_span_from_a_file_is_the_span_from_memory_at_any_block() {
 fn only_the_spans_frames_are_read() {
     let d = scratch("read");
     let path = d.join("long.wav");
-    wav(&path, as_wav::Format::S24, &sound(200_000));
+    wav(&path, file_wav::Format::S24, &sound(200_000));
     let read = |from, to| wav_picture(&path, Some((from, to)), 50, 4096).unwrap().1;
     assert_eq!(read(100_000.0, 100_500.0), 500);
     assert_eq!(read(-1_000.0, 300.0), 300);
@@ -125,9 +126,9 @@ fn an_overview_of_a_wav_or_a_flac_and_no_span_of_a_flac_yet() {
     let d = scratch("overview");
     let s = sound(50_000);
     let (w, f) = (d.join("a.wav"), d.join("a.flac"));
-    wav(&w, as_wav::Format::S24, &s);
-    fs::write(&f, as_flac::encode(&s, RATE)).unwrap();
-    let from_flac = single(&as_flac::read_f64(&f).unwrap().channels);
+    wav(&w, file_wav::Format::S24, &s);
+    fs::write(&f, file_flac::encode(&s, RATE)).unwrap();
+    let from_flac = single(&file_flac::read_f64(&f).unwrap().channels);
     let want = picture(&from_flac, 0.0, 50_000.0, 300, None);
     for block in [1, 4_099, 1 << 16] {
         let got = flac_overview(&f, 300, block).unwrap();
@@ -153,7 +154,7 @@ fn the_cache_is_made_once_and_loses_nothing_deleted() {
     let (takes, cache) = (d.join("takes"), d.join("state/waves"));
     fs::create_dir_all(&takes).unwrap();
     let path = takes.join("take.wav");
-    wav(&path, as_wav::Format::S24, &sound(10_000));
+    wav(&path, file_wav::Format::S24, &sound(10_000));
     let source = fs::read(&path).unwrap();
 
     let first = cached_overview(&path, &cache, 100).unwrap();
@@ -184,7 +185,7 @@ fn the_cache_is_made_once_and_loses_nothing_deleted() {
     // Other columns, and the file changed: each its own.
     assert!(!cached_overview(&path, &cache, 101).unwrap().found);
     fs::remove_file(&path).unwrap();
-    wav(&path, as_wav::Format::S24, &sound(12_000));
+    wav(&path, file_wav::Format::S24, &sound(12_000));
     let changed = cached_overview(&path, &cache, 100).unwrap();
     assert_eq!((changed.found, changed.picture.frames), (false, 12_000));
     assert_eq!(names(&cache).len(), 3, "no temporary left behind: {:?}", names(&cache));
@@ -195,7 +196,7 @@ fn the_cache_is_made_once_and_loses_nothing_deleted() {
 fn an_overview_is_never_kept_beside_its_source() {
     let d = scratch("beside");
     let path = d.join("take.wav");
-    wav(&path, as_wav::Format::S24, &sound(1_000));
+    wav(&path, file_wav::Format::S24, &sound(1_000));
     for folder in [d.clone(), d.join(".")] {
         let e = cached_overview(&path, &folder, 10).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{e}");

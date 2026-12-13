@@ -6,10 +6,10 @@ use std::sync::atomic::AtomicBool;
 use std::thread;
 use std::time::Duration;
 
-use a67_return::audio::{FRAMES, Process, SAMPLES};
-use a67_return::run::samples;
-use a67_return::send::{Ended, Plan, send};
-use a67_return::source::Source;
+use aes67_return::audio::{FRAMES, Process, SAMPLES};
+use aes67_return::run::samples;
+use aes67_return::send::{Ended, Plan, send};
+use aes67_return::source::Source;
 use common::relay::{Fault, Relay};
 use common::{Box_, local, run, v4};
 

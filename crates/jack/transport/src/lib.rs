@@ -1,5 +1,5 @@
 //! A clock that reads JACK's transport and never moves it (written fresh for ducky, 2026-11-03,
-//! after the way `as-jack-keeper` opens and loses a client). [`Clock::jack`] is a JACK client
+//! after the way `jack-play` opens and loses a client). [`Clock::jack`] is a JACK client
 //! of no ports and no sync callback; a thread of its own polls the transport every 10 ms and
 //! publishes the state and frame through atomics, so [`Clock::now`] never waits and never calls
 //! JACK. It doesn't start the server, and it reattaches when the server comes back. While the

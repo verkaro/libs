@@ -6,7 +6,7 @@
 use std::fmt;
 use std::net::IpAddr;
 
-use as_localtime::Local;
+use core_time::Local;
 
 /// The longest a user's or a host's name may be.
 const LONGEST: usize = 64;

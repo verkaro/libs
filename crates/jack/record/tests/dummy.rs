@@ -1,16 +1,16 @@
 //! The capture on a dummy JACK server of its own (never Warren's), with a client playing a
 //! counter into it. Only with `SUITE_JACK_TEST=1`. The server is
-//! `as_jackd::Dummy`'s, `capturetest-<pid>`, stopped by its own pid.
+//! `jack_server::Dummy`'s, `capturetest-<pid>`, stopped by its own pid.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use as_jack_capture::{Capture, Chunk, links};
-use as_jackd::{Dummy, eventually};
 use jack::{AudioOut, ClientOptions};
+use jack_record::{Capture, Chunk, links};
+use jack_server::{Dummy, eventually};
 
-/// The dummy server is `capturetest-<pid>` (`as_jackd::Dummy`).
+/// The dummy server is `capturetest-<pid>` (`jack_server::Dummy`).
 const TOOL: &str = "capture";
 
 /// The tests set one process-wide environment variable: one at a time.
@@ -175,7 +175,7 @@ fn dummy_reattach() {
 fn dummy_sources() {
     with_server(|_jackd| {
         let src = source();
-        let found = as_jack_capture::sources().unwrap();
+        let found = jack_record::sources().unwrap();
         assert!(found.contains(&"system:capture_1".to_string()), "{found:?}");
         assert!(found.contains(&"src:out_L".to_string()) && found.contains(&"src:out_R".to_string()));
         assert!(!found.iter().any(|p| p.ends_with(":in_L")), "inputs aren't sources");

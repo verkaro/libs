@@ -1,5 +1,5 @@
 //! The command bar (`../STYLE.md`, "The command bar"): vi's command line along a panel's
-//! footer, in place of a pop-up. The panel's half of `kitBar` in `as-page-kit`'s `page-kit.js`,
+//! footer, in place of a pop-up. The panel's half of `kitBar` in `ui-page`'s `page-kit.js`,
 //! and it acts as that does.
 //!
 //! Four uses:
@@ -19,8 +19,8 @@
 
 use std::time::{Duration, Instant};
 
-use lp_keys::{Key, State, code};
-use lp_paint::{Align, Hits, KeyLook, Pen, Rect, skin};
+use ui_keys::{Key, State, code};
+use ui_paint::{Align, Hits, KeyLook, Pen, Rect, skin};
 
 use crate::line::Line;
 
@@ -557,9 +557,9 @@ impl Bar {
 mod tests {
     use super::*;
     use crate::snapshot::keys_of;
-    use lp_keys::Mods;
-    use lp_paint::dark;
-    use lp_paint::{Fonts, Image, View};
+    use ui_keys::Mods;
+    use ui_paint::dark;
+    use ui_paint::{Fonts, Image, View};
 
     /// Types `keys` at the bar: what it did, and whether every key was taken.
     fn typed(b: &mut Bar, keys: &str) -> (Vec<Act>, bool) {

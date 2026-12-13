@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use as_localtime::Local;
+use core_time::Local;
 
 use crate::kit::{Kit, KitClient, golden};
 use crate::{By, Clients, Id, Joining, May, People, Tool, Versions, Who, stale, when};

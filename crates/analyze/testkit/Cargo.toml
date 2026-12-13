@@ -1,5 +1,5 @@
 [package]
-name = "as-envelope"
+name = "analyze-testkit"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ rust-version.workspace = true
 description = "Acceptance tests for audio processing: test signals, a synthetic corpus, and the measurements (gain, THD, aliasing, nulls) that say whether a process stayed subtle"
 
 [dependencies]
-as-biquad.workspace = true
-as-measure.workspace = true
+dsp-biquad.workspace = true
+room-sweep.workspace = true
 libm.workspace = true
 realfft.workspace = true

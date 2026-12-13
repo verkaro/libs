@@ -7,10 +7,10 @@
 //! dexter-kms's `main.rs` (2026-11-07), for Tape's panel and the ones after it.
 
 use crate::{Ctl, Panel};
-use lp_keys::{Button, Key, Mods, Pointer, State, code};
-use lp_paint::Image;
 use std::path::Path;
 use std::time::Instant;
+use ui_keys::{Button, Key, Mods, Pointer, State, code};
+use ui_paint::Image;
 
 /// What a panel waits for between the script's steps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,7 +106,7 @@ pub fn keys_of(s: &str) -> Result<Vec<Key>, String> {
             };
             (code, false, None)
         } else {
-            let (code, shift) = lp_keys::common::code_of(c).ok_or(format!("--keys: no key for {c:?}"))?;
+            let (code, shift) = ui_keys::common::code_of(c).ok_or(format!("--keys: no key for {c:?}"))?;
             (code, shift, Some(c))
         };
         out.push(Key { code, state: State::Press, mods: Mods { shift, ..Default::default() }, ch });
@@ -116,7 +116,7 @@ pub fn keys_of(s: &str) -> Result<Vec<Key>, String> {
 
 /// A character's key on a US keyboard, whether or not it takes Shift.
 pub fn key_code(c: char) -> Option<u16> {
-    lp_keys::common::code_of(c).map(|(code, _)| code)
+    ui_keys::common::code_of(c).map(|(code, _)| code)
 }
 
 /// Plays `script` on `p`, then draws it to the PNG at `path`, the pointer's arrow where the
@@ -159,16 +159,16 @@ pub fn snapshot(p: &mut impl Headless, script: &Script, path: &Path) -> Result<S
     p.draw(&mut img.surface());
     let took = t.elapsed();
     if let Some((x, y)) = last {
-        lp_paint::cursor(&mut img.surface(), x, y, (h as i32 / 700).max(1));
+        ui_paint::cursor(&mut img.surface(), x, y, (h as i32 / 700).max(1));
     }
-    lp_paint::write_png(path, &img.surface()).map_err(|e| format!("{}: {e}", path.display()))?;
+    ui_paint::write_png(path, &img.surface()).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(format!("{} ({w}×{h}, drawn in {:.1} ms)", path.display(), took.as_secs_f64() * 1000.0))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lp_paint::Surface;
+    use ui_paint::Surface;
 
     /// Everything done to it, in order.
     #[derive(Default)]

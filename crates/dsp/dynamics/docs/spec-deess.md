@@ -1,4 +1,4 @@
-# Spec: `as-dynamics`' `deess`, the de-esser
+# Spec: `dsp-dynamics`' `deess`, the de-esser
 
 From the suite's session, 2026-11-12. Read `../../../specs/shared.md` and `spec.md` (beside this)
 first. The shape is `../../../RFC-deess.md` (settled 2026-11-12); this chooses what it left to the
@@ -22,7 +22,7 @@ the peaks alike, so the bias mostly cancels in the ratio. **Kept.** The readout 
 
 1. **The band-pass:** a zero-delay state-variable filter (the trapezoidal form, Zavalishin's and
    Simper's), its band output scaled by `k = 1/Q` so it's unity at the centre exactly, `Q = 1.414`
-   (one octave between its −3 dB points, `as_biquad::q_from_octaves(1.0)`).
+   (one octave between its −3 dB points, `dsp_biquad::q_from_octaves(1.0)`).
 2. **The detector:** mean square, branching one-poles on the squared signal (attack when the square
    is above the state, release otherwise). Band: 0.5 ms attack, 40 ms release. Whole: 0.5 ms
    attack, 100 ms release.
@@ -76,7 +76,7 @@ written out), so the bell drawn is the bell heard. At `g = 1` it's 0 dB everywhe
 
 ## Pinned by tests
 
-On the synthetic ess (made in the test from `as-envelope`'s `noise` and `sine`, or `corpus::sibilants`
+On the synthetic ess (made in the test from `analyze-testkit`'s `noise` and `sine`, or `corpus::sibilants`
 over `corpus::voice` if those sit where the figures say), 48 kHz unless said:
 
 - **Split, Range 6, Threshold −40** (well past): the reduction sits at 6.0 dB within 0.05 once
@@ -119,7 +119,7 @@ the quick way to hear the first two. If 12 dB of Range isn't enough on his voice
 
 ## As built (step 5, 2026-11-12)
 
-`as_dynamics::deess`: `DeEsser` (`new`, `set`, `process`, `process2`, `settings`, `settled`,
+`dsp_dynamics::deess`: `DeEsser` (`new`, `set`, `process`, `process2`, `settings`, `settled`,
 `readouts`), `Settings` (`get`, `set_by_id`, `held`), `Mode`, `Listen`, `Readouts`, `controls`,
 `response`, `band_q`, and the figures as constants. The tests are `src/deess/tests.rs`; the signal
 is made there: the ess as noise in exactly the octave about 6 kHz (flat, random phases, by an
@@ -133,7 +133,7 @@ What was measured, and where it differs:
   decision 5. A one-pole of 10 ms set exactly within 1e-9 octave takes about 18 time constants
   from a fine step (1/12 octave), 180 ms, and the held key asks every glide to have ended 50 ms
   after the last setting. A linear ramp, retargeted from where it is, ends in 10 ms, as the other
-  settings' ramps do (`as_control::Ramp`), and lands on the frequency sent exactly. The held key on
+  settings' ramps do (`dsp_control::Ramp`), and lands on the frequency sent exactly. The held key on
   FREQ passes (no step, nothing above 12 kHz over −80 dBFS) at all three rates.
 - **The voice alone is over the default threshold.** The prototype's voice alone reads `ess` at
   −19.0 to −18.5 dB (the detectors ride its crests; its true band-over-whole is −23.7), over the

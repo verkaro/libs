@@ -8,13 +8,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, ScopedJoinHandle};
 use std::time::{Duration, Instant};
 
-use a67_return::audio::SAMPLES;
-use a67_return::echo::Announcing;
-use a67_return::pairing::Heard;
-use a67_return::patch::{ask, version};
-use a67_return::run::{Given, samples};
-use a67_return::send::{Ended, Outcome, Plan, send};
-use a67_return::source::Source;
+use aes67_return::audio::SAMPLES;
+use aes67_return::echo::Announcing;
+use aes67_return::pairing::Heard;
+use aes67_return::patch::{ask, version};
+use aes67_return::run::{Given, samples};
+use aes67_return::send::{Ended, Outcome, Plan, send};
+use aes67_return::source::Source;
 use common::{Box_, local, v4};
 
 /// Who the tests say they are.

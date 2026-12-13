@@ -116,7 +116,7 @@ pub fn verdict(about: &About, o: &Outcome) -> String {
     } else if c.returned == 0 {
         let _ = write!(
             v,
-            "FAIL: nothing came back. Is `a67-return box` running at {}, and its port open?",
+            "FAIL: nothing came back. Is `aes67-return box` running at {}, and its port open?",
             about.plan.to
         );
     } else if about.plan.patched && c.wrong == 0 {

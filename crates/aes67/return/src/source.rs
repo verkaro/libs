@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{BufReader, ErrorKind, Read};
 use std::path::Path;
 
-use a67_send::{HIGHEST, l24};
+use aes67_send::{HIGHEST, l24};
 
 use crate::audio::{CHANNELS, PAYLOAD, Payload};
 

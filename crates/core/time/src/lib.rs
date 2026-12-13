@@ -3,7 +3,7 @@
 //! `markers.txt`. The standard library has no time zones, so this uses the C library's, which
 //! follow `TZ` and `/etc/localtime`.
 //!
-//! Moved in from Dexter's `dexter-localtime` at `e98d44f` (2026-11-11), for `as-jackd`'s log
+//! Moved in from Dexter's `dexter-localtime` at `e98d44f` (2026-11-11), for `jack-server`'s log
 //! marker (`RFC-as-jackd.md`). As it was.
 
 use std::time::{SystemTime, UNIX_EPOCH};

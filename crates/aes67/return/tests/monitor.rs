@@ -8,10 +8,10 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use a67_return::audio::{FRAMES, PAYLOAD, Process, SAMPLES};
-use a67_return::monitor::BYTES;
-use a67_return::run::samples;
-use a67_return::source::{QUIET, Source};
+use aes67_return::audio::{FRAMES, PAYLOAD, Process, SAMPLES};
+use aes67_return::monitor::BYTES;
+use aes67_return::run::samples;
+use aes67_return::source::{QUIET, Source};
 use common::relay::{Fault, Relay};
 use common::{Box_, scratch};
 

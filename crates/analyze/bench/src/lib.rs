@@ -6,7 +6,7 @@
 //! - [`sitting`]: the measuring list, and a sitting's folder: takes, manifest, resume, redo.
 //! - [`signal`]: what's played, each with its sync mark, held under the ceiling.
 //! - [`align`]: the mark found in a capture: the latency, how sure, the polarity.
-//! - [`response`]: a sweep deconvolved (`as-measure`'s): the response and the harmonics.
+//! - [`response`]: a sweep deconvolved (`room-sweep`'s): the response and the harmonics.
 //! - [`check`]: a capture, the loopback's calibration, and the check on every capture.
 //! - [`figures`]: captures reduced to figures, the calibration divided out, as TOML.
 //! - [`jack`]: the client: two outs, two ins, a capture played and recorded from one cycle.
@@ -40,7 +40,7 @@ fn keep_toml(
     stem: &str,
 ) -> std::io::Result<std::path::PathBuf> {
     use std::io::Write;
-    let (path, mut f) = as_keep::numbered(dir, stem, "toml")?;
+    let (path, mut f) = core_keep::numbered(dir, stem, "toml")?;
     f.write_all(text.as_bytes())?;
     f.sync_all()?;
     Ok(path)

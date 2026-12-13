@@ -1,4 +1,4 @@
-//! A terminal's grid (`lp_term`), drawn at the screen's own pixels in Terminus: no `View`, which
+//! A terminal's grid (`ui_term`), drawn at the screen's own pixels in Terminus: no `View`, which
 //! would blur a bitmap font. Each cell its background, its character, the marks joined to it
 //! where the font has them, underline and strike as lines. A character the font hasn't got is a
 //! box, never nothing. Bold is Terminus Bold, and in one of the first eight colours, its bright
@@ -8,7 +8,7 @@
 //! skin's own: dark's by [`Colours::dark`], 70s's by `Colours::skin(&Skin::SEVENTIES)`.
 
 use crate::{Font, Rect, Rgb, Skin, Surface, mix, rgb};
-use lp_term::{Attrs, Cell, Color, Width};
+use ui_term::{Attrs, Cell, Color, Width};
 
 /// What the grid is drawn in: the default foreground and background, the cursor, and the
 /// sixteen colours a program names by number.
@@ -198,7 +198,7 @@ pub fn draw_row(
 mod tests {
     use super::*;
     use crate::Image;
-    use lp_term::Term;
+    use ui_term::Term;
 
     /// A font of 4 × 4: 'A' every pixel set, 'B' only the top row; nothing else.
     fn font() -> Font {

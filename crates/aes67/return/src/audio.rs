@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use a67_send::l24;
+use aes67_send::l24;
 
 pub const RATE: u32 = 48_000;
 pub const CHANNELS: usize = 2;
@@ -19,9 +19,9 @@ pub const PAYLOAD_TYPE: u8 = 96;
 /// One packet's audio as sent.
 pub type Payload = [u8; PAYLOAD];
 
-/// One sample as sent, as a 24-bit integer. `a67-wire` decodes it, and an `f32` holds all of it.
+/// One sample as sent, as a 24-bit integer. `aes67-wire` decodes it, and an `f32` holds all of it.
 pub fn sample(s: [u8; 3]) -> i32 {
-    (a67_wire::l24(s) * 8_388_608.0) as i32
+    (aes67_wire::l24(s) * 8_388_608.0) as i32
 }
 
 /// What B does to the audio. Neither keeps anything between samples.

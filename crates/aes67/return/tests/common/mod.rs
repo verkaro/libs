@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
-use a67_return::audio::Process;
-use a67_return::echo::{self, Announcing};
-use a67_return::run::Given;
-use a67_return::send::{Outcome, Plan, send};
-use a67_return::source::Source;
+use aes67_return::audio::Process;
+use aes67_return::echo::{self, Announcing};
+use aes67_return::run::Given;
+use aes67_return::send::{Outcome, Plan, send};
+use aes67_return::source::Source;
 
 pub fn local() -> UdpSocket {
     UdpSocket::bind("127.0.0.1:0").unwrap()

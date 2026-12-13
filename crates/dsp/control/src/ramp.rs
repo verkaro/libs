@@ -1,7 +1,7 @@
 //! A setting's ramp, so nothing clicks (`specs/shared.md`, "Ramps"): linear from where it is to
 //! its target over a whole number of samples, the same at any block size. A gain ramps in
-//! amplitude, a level setting in dB; both are this. Moved here from `as-eq` 2026-11-12, when
-//! `as-dynamics` became its second user. No audio: a value a sample.
+//! amplitude, a level setting in dB; both are this. Moved here from `dsp-eq` 2026-11-12, when
+//! `dsp-dynamics` became its second user. No audio: a value a sample.
 
 /// A value moving linearly to a target over `n` samples.
 #[derive(Clone, Copy, Debug, PartialEq)]

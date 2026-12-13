@@ -5,8 +5,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use as_jackd::{Dummy, Follow, Monitor, Settings, Start, eventually, find, holder, log_path, run_start};
 use jack::{AudioIn, ClientOptions};
+use jack_server::{Dummy, Follow, Monitor, Settings, Start, eventually, find, holder, log_path, run_start};
 
 /// Stops whatever jackd has this test's name, by its pid, when the test ends.
 struct Leave;
@@ -52,7 +52,7 @@ fn on_a_dummy_server() {
         ..Start::default()
     };
     let mut out = Vec::new();
-    let e = as_jackd::start(&bad, "asjackd-probe", &log, &mut out).unwrap_err();
+    let e = jack_server::start(&bad, "asjackd-probe", &log, &mut out).unwrap_err();
     assert!(e.contains("jackd stopped straight away"), "{e}");
     assert!(find().is_none());
 
@@ -64,15 +64,15 @@ fn on_a_dummy_server() {
         setup: vec![format!("touch {}", flag.display())],
     };
     let mut out = Vec::new();
-    let from = as_jackd::start(&good, "asjackd-probe", &log, &mut out).unwrap();
+    let from = jack_server::start(&good, "asjackd-probe", &log, &mut out).unwrap();
     let said = String::from_utf8(out).unwrap();
     assert!(flag.exists() && said.contains("JACK is running"), "{said}");
     let (pid, cmd) = find().expect("found by its name");
     assert!(cmd.contains(&format!("-n {}", Dummy::name("asjackd"))) && cmd.contains("-d dummy"), "{cmd}");
-    assert_eq!(as_jackd::running_driver().as_deref(), Some("dummy"));
-    assert_eq!(as_jackd::running_alsa_device(), None);
-    assert_eq!(as_jackd::running_io(), Some((0, 0)));
-    assert!(as_jackd::started(pid).is_some());
+    assert_eq!(jack_server::running_driver().as_deref(), Some("dummy"));
+    assert_eq!(jack_server::running_alsa_device(), None);
+    assert_eq!(jack_server::running_io(), Some((0, 0)));
+    assert!(jack_server::started(pid).is_some());
     assert_eq!(run_start(&log), from, "this run's marker, as start left it");
     let mut follow = Follow::new(&log, from);
     assert!(follow.lines()[0].starts_with("=== "), "the marker first, the banner left out");
@@ -90,17 +90,17 @@ fn on_a_dummy_server() {
     assert_eq!(holder("asjackd-ask", &["dexter"]), None);
 
     // Refused while a named client is attached; stopped once it's gone.
-    let e = as_jackd::stop("asjackd-stop", &["visitor"], false).unwrap_err();
+    let e = jack_server::stop("asjackd-stop", &["visitor"], false).unwrap_err();
     assert!(e.contains("visitor is attached"), "{e}");
     assert!(find().is_some(), "still running");
     drop(_port);
     drop(visitor);
     assert!(eventually(secs(3), || !m.clients().contains(&"visitor".to_string())));
-    as_jackd::stop("asjackd-stop", &["visitor"], false).unwrap();
+    jack_server::stop("asjackd-stop", &["visitor"], false).unwrap();
     assert!(find().is_none(), "gone");
     assert!(eventually(secs(5), || m.shut_down()), "the monitor saw it go");
     drop(m);
-    assert_eq!(as_jackd::stop("asjackd-stop", &[], false).unwrap_err(), "no jackd is running");
+    assert_eq!(jack_server::stop("asjackd-stop", &[], false).unwrap_err(), "no jackd is running");
 
     // The tests' own server, stopped by its pid when dropped.
     let d = Dummy::start("asjackd");

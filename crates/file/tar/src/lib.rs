@@ -5,13 +5,13 @@
 //! files only: links and devices are read as [`Kind::Other`], to be skipped.
 //!
 //! ```
-//! let mut t = as_tar::Writer::new(Vec::new());
+//! let mut t = file_tar::Writer::new(Vec::new());
 //! t.dir("pack/", 0).unwrap();
 //! t.file("pack/hello.txt", 5, 0, &mut &b"hello"[..]).unwrap();
 //! let bytes = t.finish().unwrap();
-//! let mut r = as_tar::Reader::new(&bytes[..]);
+//! let mut r = file_tar::Reader::new(&bytes[..]);
 //! let e = r.next_entry().unwrap().unwrap();
-//! assert_eq!((e.path.as_str(), e.kind), ("pack/", as_tar::Kind::Dir));
+//! assert_eq!((e.path.as_str(), e.kind), ("pack/", file_tar::Kind::Dir));
 //! let e = r.next_entry().unwrap().unwrap();
 //! let mut out = Vec::new();
 //! r.copy(&e, &mut out).unwrap();

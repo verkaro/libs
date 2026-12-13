@@ -1,5 +1,5 @@
 [package]
-name = "as-http"
+name = "web-http"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true

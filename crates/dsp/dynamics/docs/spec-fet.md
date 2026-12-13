@@ -1,8 +1,8 @@
-# Spec: `as-dynamics`' `fet`, the FET compressor (RACK voicing)
+# Spec: `dsp-dynamics`' `fet`, the FET compressor (RACK voicing)
 
 From the suite's session, 2026-11-12. Read `../../../specs/shared.md` and `spec.md` (beside this)
 first. The shape is `../../../RFC-fet.md` (settled 2026-11-12); this chooses the RACK voicing's
-figures. The KT76 voicing's come from measuring Warren's unit, later. Built last in `as-dynamics`,
+figures. The KT76 voicing's come from measuring Warren's unit, later. Built last in `dsp-dynamics`,
 its stage last of all. Moved here from `specs/fet.md` when it was built (step 7, 2026-11-12); "As
 built", at the end, has what was measured and where it differs.
 
@@ -131,7 +131,7 @@ own when that comes.
 
 ## As built (step 7, 2026-11-12)
 
-`as_dynamics::fet`: `Fet` (`new`, `set`, `process`, `process2`, `settings`, `settled`,
+`dsp_dynamics::fet`: `Fet` (`new`, `set`, `process`, `process2`, `settings`, `settled`,
 `readouts`), `Settings` (`on`, `voicing`, `rack`; `get`, `set_by_id`, `held`, `button`,
 `threshold`, `times`), `Rack`, `Voicing` (RACK alone), `Figures` and `RACK`, `Button`, `Readouts`,
 `controls`, `curve`, `stage`, and the dials' laws (`attack_time`, `attack_dial`, `release_time`,

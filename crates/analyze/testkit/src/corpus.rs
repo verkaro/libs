@@ -4,7 +4,7 @@
 //! fricative noise; plosives are short bursts. Levels run from whispered to shouted.
 
 use crate::signal::{Rng, noise, sine};
-use as_biquad::Biquad;
+use dsp_biquad::Biquad;
 use std::f64::consts::TAU;
 
 /// One item: a name, its channels, at its rate.
@@ -94,7 +94,7 @@ pub fn voice(pitch: f64, amp: f64, secs: f64, syllable: f64, rate: u32, seed: u6
 /// 2026-11-02, for ducky; `voice` itself is unchanged, because Tape's tests pin it.
 pub fn speech(pitch: f64, amp: f64, secs: f64, syllable: f64, rate: u32, seed: u64) -> Vec<f64> {
     let mut x = voice(pitch, amp, secs, syllable, rate, seed);
-    as_biquad::First::shelf(250.0, 30.0, rate as f64).run(&mut x);
+    dsp_biquad::First::shelf(250.0, 30.0, rate as f64).run(&mut x);
     let peak = crate::measure::peak(&x);
     x.iter().map(|v| v / peak * amp).collect()
 }
@@ -121,8 +121,8 @@ pub fn sibilants(amp: f64, secs: f64, burst: f64, every: f64, rate: u32, seed: u
     // An [s]: most of its energy 5–9 kHz, rising steeply from 3.5 kHz and falling steeply past
     // 10 kHz (two second-order sections each way), as measured fricatives do.
     for _ in 0..2 {
-        as_biquad::First::highpass(3500.0, rate as f64).run(&mut x);
-        as_biquad::First::highpass(3500.0, rate as f64).run(&mut x);
+        dsp_biquad::First::highpass(3500.0, rate as f64).run(&mut x);
+        dsp_biquad::First::highpass(3500.0, rate as f64).run(&mut x);
         // The fall past 10 kHz only where there's room above it.
         if rate as f64 / 2.0 > 12_000.0 {
             Biquad::lowpass_matched(10_000.0 / 0.6436, 0.5, 10_000.0, rate as f64).run(&mut x);
@@ -199,10 +199,10 @@ pub fn impacts(amp: f64, secs: f64, rate: u32, seed: u64) -> Vec<f64> {
     x.iter().map(|v| v / peak * amp).collect()
 }
 
-/// The suite's sweep (`as_measure::Sweep`) at `amp`: 20 Hz to 20 kHz (or 0.45 of the rate),
+/// The suite's sweep (`room_sweep::Sweep`) at `amp`: 20 Hz to 20 kHz (or 0.45 of the rate),
 /// faded in over its first 100 ms and out over its last 5 ms.
 pub fn sweep(amp: f64, secs: f64, rate: u32) -> Vec<f64> {
-    let sweep = as_measure::Sweep { secs, top: as_measure::Sweep::top_for(rate as f64) };
+    let sweep = room_sweep::Sweep { secs, top: room_sweep::Sweep::top_for(rate as f64) };
     sweep.samples(rate).into_iter().map(|v| amp * v).collect()
 }
 

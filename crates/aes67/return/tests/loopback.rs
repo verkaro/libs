@@ -4,10 +4,10 @@ mod common;
 
 use std::time::Duration;
 
-use a67_return::audio::{FRAMES, PACKET, PAYLOAD, Process};
-use a67_return::run::samples;
-use a67_return::send::{Ended, Pace, Plan};
-use a67_return::source::Source;
+use aes67_return::audio::{FRAMES, PACKET, PAYLOAD, Process};
+use aes67_return::run::samples;
+use aes67_return::send::{Ended, Pace, Plan};
+use aes67_return::source::Source;
 use common::{Box_, run};
 
 /// A run unpaced, its timestamps wrapping early in it.

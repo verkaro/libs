@@ -98,7 +98,7 @@ impl Meter {
     }
 }
 
-/// The bottom of a meter's dB, for silence (`as-meter`'s floor).
+/// The bottom of a meter's dB, for silence (`ui-meter`'s floor).
 pub const METER_FLOOR_DB: f64 = -120.0;
 
 /// An input's switches, as the interface has them: each a control, written 1 for on (an enum's

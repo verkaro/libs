@@ -8,7 +8,7 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use a67_send::Packer;
+use aes67_send::Packer;
 
 use crate::audio::{PACKET, PAYLOAD, PAYLOAD_TYPE, Process};
 use crate::pairing::{self, EVERY};

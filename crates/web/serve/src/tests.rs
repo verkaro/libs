@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
-use as_ws::client::{self, Msg};
+use web_ws::client::{self, Msg};
 
 use super::*;
 
@@ -65,7 +65,7 @@ impl Tool for Counter {
         if req.path != "/" {
             return false;
         }
-        as_http::respond(w, req.method == "HEAD", 200, &[("Content-Type", "text/plain")], b"a counter\n");
+        web_http::respond(w, req.method == "HEAD", 200, &[("Content-Type", "text/plain")], b"a counter\n");
         true
     }
 

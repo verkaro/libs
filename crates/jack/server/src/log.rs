@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use as_localtime::Local;
+use core_time::Local;
 
 use crate::find::{find, process_start};
 

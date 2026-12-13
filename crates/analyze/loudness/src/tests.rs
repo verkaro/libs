@@ -16,7 +16,7 @@ fn k_weighting_is_bs1770s_at_48k() {
     let x: Vec<f64> = std::iter::once(1.0).chain(std::iter::repeat_n(0.0, 99)).collect();
     let mut want = x.clone();
     for [b0, b1, b2, a1, a2] in K48 {
-        as_biquad::Biquad { b0, b1, b2, a1, a2 }.run(&mut want);
+        dsp_biquad::Biquad { b0, b1, b2, a1, a2 }.run(&mut want);
     }
     let got = k_weight(&x, 48_000);
     assert!(got.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-12), "{:?} {:?}", &got[..3], &want[..3]);
@@ -137,7 +137,7 @@ fn true_peak_in_pieces_is_the_whole() {
     let r = 48_000;
     let x: Vec<f64> =
         (0..200_000).map(|k| libm::sin(k as f64 * 0.7) * libm::sin(k as f64 * 0.0003)).collect();
-    let whole = as_resample::convert(&x, r, 4 * r).iter().chain(&x).fold(0.0f64, |m, v| m.max(v.abs()));
+    let whole = dsp_resample::convert(&x, r, 4 * r).iter().chain(&x).fold(0.0f64, |m, v| m.max(v.abs()));
     assert_eq!(true_peak(&x, r), whole);
 }
 

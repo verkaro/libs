@@ -13,7 +13,7 @@
 //!   For mono the two are the same. Every channel is weighted 1 (stems carry no layout).
 //! - **Short files:** one under a block (400 ms) is measured as one block, its whole length,
 //!   ungated (A8), so a one-shot hit isn't read as silence.
-//! - **True peak** from the samples at four times 48 kHz or more, through `as-resample`.
+//! - **True peak** from the samples at four times 48 kHz or more, through `dsp-resample`.
 //!
 //! Everything goes through `libm` and plain arithmetic in a fixed order, so the numbers are
 //! the same on every machine.
@@ -21,7 +21,7 @@
 //! ```
 //! // A full-scale 1 kHz sine reads −3.01 LUFS.
 //! let x: Vec<f64> = (0..48_000).map(|k| libm::sin(std::f64::consts::TAU * 1000.0 * k as f64 / 48_000.0)).collect();
-//! let l = as_loudness::integrated(&[&x], 48_000);
+//! let l = analyze_loudness::integrated(&[&x], 48_000);
 //! assert!((l.mean.unwrap() + 3.01).abs() < 0.01);
 //! ```
 
@@ -102,7 +102,7 @@ pub fn group_from(files: &[&[Meter]]) -> Option<f64> {
 /// [`integrated`] and [`group`] measure of it whole, bit for bit.
 #[derive(Clone, Debug)]
 pub struct Meter {
-    k: [as_biquad::Biquad; 2],
+    k: [dsp_biquad::Biquad; 2],
     state: [[f64; 4]; 2],
     /// Samples a step (100 ms) and a block (400 ms).
     step: usize,
@@ -186,7 +186,7 @@ impl Meter {
 /// (added 2026-11-01).
 pub struct PeakMeter {
     up: usize,
-    c: Option<as_resample::Converter>,
+    c: Option<dsp_resample::Converter>,
     reach: usize,
     /// What's held of the input, from sample `held0` on.
     held: Vec<f64>,
@@ -203,7 +203,7 @@ const PEAK_PIECE: usize = 1 << 16;
 impl PeakMeter {
     pub fn new(rate: u32) -> PeakMeter {
         let up = (192_000u32).div_ceil(rate).max(1) as usize;
-        let c = (up > 1).then(|| as_resample::Converter::new(rate, rate * up as u32));
+        let c = (up > 1).then(|| dsp_resample::Converter::new(rate, rate * up as u32));
         let reach = c.as_ref().map_or(0, |c| c.reach());
         PeakMeter { up, c, reach, held: vec![], held0: 0, a: 0, n: 0, most: 0.0 }
     }
@@ -247,7 +247,7 @@ impl PeakMeter {
 
 /// The true peak of a channel at `rate` Hz, as a level (1.0 full scale): the largest magnitude
 /// of its samples at four times 48 kHz or more. Converted a piece at a time, each with the
-/// converter's reach either side (`as-resample`, `Converter::reach`), so a long file needs no
+/// converter's reach either side (`dsp-resample`, `Converter::reach`), so a long file needs no
 /// more memory than a piece.
 pub fn true_peak(x: &[f64], rate: u32) -> f64 {
     let mut m = PeakMeter::new(rate);
@@ -307,9 +307,9 @@ const K48: [[f64; 5]; 2] = [
 /// analog filter it's the bilinear transform of, and brought forward again at `rate`. At 48
 /// kHz that's the standard's own; at the other rates the response follows it to within a few
 /// thousandths of a dB at 1 kHz (the transform's warping, which differs by rate).
-fn k_sections(rate: u32) -> [as_biquad::Biquad; 2] {
+fn k_sections(rate: u32) -> [dsp_biquad::Biquad; 2] {
     let (c, d) = (2.0 * 48_000.0, 2.0 * rate as f64);
-    let section = |k: [f64; 5]| -> as_biquad::Biquad {
+    let section = |k: [f64; 5]| -> dsp_biquad::Biquad {
         // H(s), from s = c(1 − z⁻¹)/(1 + z⁻¹): numerator and denominator as s², s, 1.
         let analog = |p0: f64, p1: f64, p2: f64| [p0 - p1 + p2, 2.0 * c * (p0 - p2), c * c * (p0 + p1 + p2)];
         let (n, m) = (analog(k[0], k[1], k[2]), analog(1.0, k[3], k[4]));
@@ -318,7 +318,7 @@ fn k_sections(rate: u32) -> [as_biquad::Biquad; 2] {
             [q[0] * d * d + q[1] * d + q[2], 2.0 * (q[2] - q[0] * d * d), q[0] * d * d - q[1] * d + q[2]]
         };
         let (b, a) = (digital(n), digital(m));
-        as_biquad::Biquad {
+        dsp_biquad::Biquad {
             b0: b[0] / a[0],
             b1: b[1] / a[0],
             b2: b[2] / a[0],

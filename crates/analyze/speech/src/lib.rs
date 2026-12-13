@@ -1,6 +1,6 @@
-//! Where a voice is speaking, from its band powers (`as-bands`): which frames are voiced, and
+//! Where a voice is speaking, from its band powers (`analyze-bands`): which frames are voiced, and
 //! the phrases they make, judged against the stem's own noise floor so that room tone doesn't
-//! count as speech. Written for the suite, 2026-11-02, for ducky; it builds on `as-bands`.
+//! count as speech. Written for the suite, 2026-11-02, for ducky; it builds on `analyze-bands`.
 //!
 //! 1. **Feature.** Each frame's power in the bands whose centres lie in a speech range
 //!    (300–4000 Hz in ducky), in dB, clamped below at −120.
@@ -14,7 +14,7 @@
 //!
 //! The arithmetic is `f64` through `libm`, in a fixed order.
 
-use as_bands::Layout;
+use analyze_bands::Layout;
 
 /// The detector's settings.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,7 +51,7 @@ fn feature_db(p: f64) -> f64 {
 }
 
 /// Finds the voiced frames and phrases in `bands`, `layout.bands()` powers a frame, frame after
-/// frame (as `as_bands::analyze` gives them). Panics if `bands` isn't a whole number of frames.
+/// frame (as `analyze_bands::analyze` gives them). Panics if `bands` isn't a whole number of frames.
 pub fn detect(bands: &[f32], layout: &Layout, p: &Params) -> Speech {
     let nb = layout.bands();
     assert!(

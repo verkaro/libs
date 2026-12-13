@@ -1,10 +1,10 @@
-//! [`run`](crate::run) in a Wayland window: the console's loop, with `lp-wayland`'s window for the
+//! [`run`](crate::run) in a Wayland window: the console's loop, with `ui-wayland`'s window for the
 //! screen and its keys and pointer for evdev's. What a panel is called with, and when, is the same.
 
 use crate::{Ctl, Options, Panel, TICK, Wake, cursor_px, quit, quitting};
-use lp_paint::Image;
-use lp_wayland::{Event, Window};
 use std::time::{Duration, Instant};
+use ui_paint::Image;
+use ui_wayland::{Event, Window};
 
 pub(crate) fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), String> {
     let name = o.name;

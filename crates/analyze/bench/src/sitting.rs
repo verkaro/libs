@@ -160,11 +160,11 @@ impl Sitting {
         ceiling_db: f64,
     ) -> io::Result<Sitting> {
         let list = List::from_toml(list_text).map_err(io::Error::other)?;
-        let folder = as_keep::Folder::new(&parent, "sitting")?;
-        as_keep::create_new(folder.path().join(LIST))?.write_all(list_text.as_bytes())?;
+        let folder = core_keep::Folder::new(&parent, "sitting")?;
+        core_keep::create_new(folder.path().join(LIST))?.write_all(list_text.as_bytes())?;
         let manifest = Manifest { rate, ceiling_db: ceiling_db.min(0.0), takes: vec![] };
         let text = toml::to_string(&manifest).map_err(io::Error::other)?;
-        as_keep::create_new(folder.path().join(MANIFEST))?.write_all(text.as_bytes())?;
+        core_keep::create_new(folder.path().join(MANIFEST))?.write_all(text.as_bytes())?;
         let dir = folder.finish()?;
         Ok(Sitting { dir, list, manifest })
     }
@@ -216,13 +216,13 @@ impl Sitting {
         knobs: &str,
     ) -> io::Result<PathBuf> {
         let name = self.list.captures[i].name.clone();
-        let (path, file) = as_keep::numbered(&self.dir, &name, "wav")?;
+        let (path, file) = core_keep::numbered(&self.dir, &name, "wav")?;
         let len = inputs.iter().map(|c| c.samples.len()).max().unwrap_or(0);
-        let mut w = as_wav::Writer::with_chunks(
+        let mut w = file_wav::Writer::with_chunks(
             file,
             path.clone(),
             self.manifest.rate,
-            as_wav::Format::F32,
+            file_wav::Format::F32,
             inputs.len() as u16,
             &[],
         )?;
@@ -243,13 +243,13 @@ impl Sitting {
             knobs: knobs.to_string(),
         });
         let text = toml::to_string(&self.manifest).map_err(io::Error::other)?;
-        as_keep::save(self.dir.join(MANIFEST), text.as_bytes())?;
+        core_keep::save(self.dir.join(MANIFEST), text.as_bytes())?;
         Ok(path)
     }
 
     /// A take's inputs read back, xruns 0 (a take with any failed its check and isn't used).
     pub fn read(&self, t: &Take) -> io::Result<Vec<Capture>> {
-        let mut r = as_wav::Reader::open_any(self.dir.join(&t.file))?;
+        let mut r = file_wav::Reader::open_any(self.dir.join(&t.file))?;
         let rate = self.manifest.rate;
         Ok(r.read_channels_f64()?.into_iter().map(|samples| Capture { rate, samples, xruns: 0 }).collect())
     }

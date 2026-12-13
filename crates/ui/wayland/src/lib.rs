@@ -1,14 +1,14 @@
 //! A panel in a Wayland window, for running under a compositor (sway) as well as on a whole
-//! screen (Warren, 2026-11-25: a compatibility, KMS staying the first target). What `lp-kms`
-//! and `lp-keys` are on the console, this is in a window: two shared-memory buffers to copy a
-//! frame into, and the keys and pointer as `lp-keys` gives them. `lp-panel`'s `run` uses it
+//! screen (Warren, 2026-11-25: a compatibility, KMS staying the first target). What `ui-kms`
+//! and `ui-keys` are on the console, this is in a window: two shared-memory buffers to copy a
+//! frame into, and the keys and pointer as `ui-keys` gives them. `ui-panel`'s `run` uses it
 //! through its `wayland` feature; a panel never calls it itself.
 //!
 //! By `wayland-client` alone: no toolkit, no xkb, no libwayland linked. `wl_keyboard` sends the
-//! kernel's key codes, the ones `lp-keys` reads from evdev, so a [`Key`] is made by
-//! [`lp_keys::Held`] as on the console, on the US layout as there. The compositor sends no
+//! kernel's key codes, the ones `ui-keys` reads from evdev, so a [`Key`] is made by
+//! [`ui_keys::Held`] as on the console, on the US layout as there. The compositor sends no
 //! repeats: they're made here, from its `repeat_info`. The compositor's cursor is hidden and the
-//! caller draws `lp-paint`'s, as on the console. Wheel clicks come by `axis_discrete`; a
+//! caller draws `ui-paint`'s, as on the console. Wheel clicks come by `axis_discrete`; a
 //! touchpad's smooth scrolling is left out. Buffer scale 1: not tried on HiDPI.
 //!
 //! Tried headless, on a sway of its own with a virtual pointer and keyboard, by `../sway-try`'s
@@ -17,8 +17,8 @@
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::time::{Duration, Instant};
 
-use lp_keys::{Button, Held, Key, Pointer, State};
-use lp_paint::Surface;
+use ui_keys::{Button, Held, Key, Pointer, State};
+use ui_paint::Surface;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{
     wl_buffer::{self, WlBuffer},
@@ -48,7 +48,7 @@ pub fn available() -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Key(Key),
-    /// In the window's pixels, as `lp-keys`' pointers give them on a screen.
+    /// In the window's pixels, as `ui-keys`' pointers give them on a screen.
     Pointer(Pointer),
     /// "keyboard plugged in", as the console's loop says it.
     Plugged(String),
@@ -118,7 +118,7 @@ impl Bufs {
         (0..2).find(|&i| !self.busy[i])
     }
 
-    /// Buffer `i`, the same layout as `lp-kms`'s: XRGB8888, `w` to a row.
+    /// Buffer `i`, the same layout as `ui-kms`'s: XRGB8888, `w` to a row.
     fn surface(&mut self, i: usize) -> Surface<'_> {
         let n = self.w * self.h;
         // SAFETY: buffer i is n u32s at i*n inside the mapping, and the compositor isn't
@@ -168,7 +168,7 @@ impl Inner {
         let k = self.held.key(c, state);
         self.events.push(Event::Key(k));
         match state {
-            State::Press if !lp_keys::is_modifier(c) && self.repeat_rate > 0 => {
+            State::Press if !ui_keys::is_modifier(c) && self.repeat_rate > 0 => {
                 self.repeat = Some(Repeat { code: c, next: Instant::now() + self.repeat_delay });
             }
             State::Release if self.repeat.as_ref().is_some_and(|r| r.code == c) => self.repeat = None,
@@ -190,7 +190,7 @@ impl Inner {
 
 impl Window {
     /// Opens a window called `title` (its app id too). `pointer`: take the pointer, else keys
-    /// only, as `lp-panel`'s option. An error when there's no compositor, or it lacks what's
+    /// only, as `ui-panel`'s option. An error when there's no compositor, or it lacks what's
     /// needed (`wl_compositor`, `wl_shm`, `xdg_wm_base`).
     pub fn open(title: &str, pointer: bool) -> Result<Window, String> {
         let conn = Connection::connect_to_env().map_err(|e| format!("no Wayland: {e}"))?;
@@ -310,7 +310,7 @@ impl Window {
         let mut sf = b.surface(i);
         sf.copy_from(frame);
         if let Some((x, y)) = st.cursor {
-            lp_paint::cursor(&mut sf, x, y, cursor_px);
+            ui_paint::cursor(&mut sf, x, y, cursor_px);
         }
         b.busy[i] = true;
         st.surface.attach(Some(&b.buf[i]), 0, 0);
@@ -471,7 +471,7 @@ impl Dispatch<WlKeyboard, ()> for Inner {
         _: &QueueHandle<Self>,
     ) {
         match e {
-            // The keymap is xkb's; the codes are evdev's, which is what lp-keys reads. Dropped.
+            // The keymap is xkb's; the codes are evdev's, which is what ui-keys reads. Dropped.
             wl_keyboard::Event::Keymap { fd, .. } => drop(fd),
             // Keys already down count as held, as on the console.
             wl_keyboard::Event::Enter { keys, .. } => {
@@ -522,7 +522,7 @@ impl Dispatch<WlPointer, ()> for Inner {
         };
         match e {
             wl_pointer::Event::Enter { serial, surface_x, surface_y, .. } => {
-                // No cursor of the compositor's: the caller draws lp-paint's, as on the console.
+                // No cursor of the compositor's: the caller draws ui-paint's, as on the console.
                 ptr.set_cursor(serial, None, 0, 0);
                 let (x, y) = at(surface_x, surface_y);
                 moved(st, x, y);
@@ -546,7 +546,7 @@ impl Dispatch<WlPointer, ()> for Inner {
                 };
                 st.events.push(Event::Pointer(p));
             }
-            // A wheel's clicks; Wayland's down is positive, lp-keys' up.
+            // A wheel's clicks; Wayland's down is positive, ui-keys' up.
             wl_pointer::Event::AxisDiscrete {
                 axis: WEnum::Value(wl_pointer::Axis::VerticalScroll),
                 discrete,

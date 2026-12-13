@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::rigs::{self, level, same};
-use as_envelope::corpus::{phrases, speech};
-use as_envelope::signal::sine;
+use analyze_testkit::corpus::{phrases, speech};
+use analyze_testkit::signal::sine;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 
@@ -80,7 +80,7 @@ fn attack_on_dc(rate: u32, s: &Settings, over: f64) -> f64 {
 
 #[test]
 fn the_controls_pass_the_check() {
-    as_control::check(controls()).unwrap();
+    dsp_control::check(controls()).unwrap();
     let mut s = Settings::default();
     for c in controls() {
         assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);
@@ -88,13 +88,13 @@ fn the_controls_pass_the_check() {
     }
     assert!(!s.on, "out by default");
     assert_eq!(s.position().ratio, 4.0);
-    let reduce = as_control::find(controls(), "reduce").unwrap();
+    let reduce = dsp_control::find(controls(), "reduce").unwrap();
     assert_eq!(reduce.format(40.0), "40 (−18.9 dBFS)");
     assert_eq!((threshold(0.0), threshold(100.0)), (10.0, -40.0));
     for r in [0.0, 13.0, 40.0, 77.0, 100.0] {
         assert!((reduce_for(threshold(r)) - r).abs() < 1e-9);
     }
-    let ratio = as_control::find(controls(), "ratio").unwrap();
+    let ratio = dsp_control::find(controls(), "ratio").unwrap();
     assert_eq!((ratio.format(0.0), ratio.format(5.0)), ("2A".to_string(), "20:1".to_string()));
     s.set_by_id("ratio", 9.0);
     assert_eq!(s.position().ratio, 20.0);

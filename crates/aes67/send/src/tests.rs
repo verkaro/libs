@@ -1,15 +1,15 @@
-//! No socket is opened here: what is made is read back by `a67-wire`.
+//! No socket is opened here: what is made is read back by `aes67-wire`.
 
 use std::net::Ipv4Addr;
 
-use a67_wire::{Clock, Lane, Out, Stream, header};
+use aes67_wire::{Clock, Lane, Out, Stream, header};
 
 use crate::{HIGHEST, LOWEST, Packer, Session, l24};
 
 #[test]
 fn every_24_bit_sample_comes_back() {
     for v in LOWEST..=HIGHEST {
-        assert_eq!(a67_wire::l24(l24(v)), v as f32 / 8_388_608.0, "{v}");
+        assert_eq!(aes67_wire::l24(l24(v)), v as f32 / 8_388_608.0, "{v}");
     }
 }
 
@@ -92,7 +92,7 @@ fn session() -> Session {
 fn an_announcement_is_read_back() {
     for (packet, deleted) in [(session().announcement(), false), (session().deletion(), true)] {
         let packet = packet.unwrap();
-        let a = a67_wire::announcement(&packet).unwrap();
+        let a = aes67_wire::announcement(&packet).unwrap();
         assert_eq!((a.name.as_str(), a.deleted), ("a pair", deleted));
         assert_eq!(a.origin, Some(Ipv4Addr::new(192, 0, 2, 1)));
         assert_eq!((a.group, a.port), (Some(Ipv4Addr::new(192, 0, 2, 2)), Some(5104)));

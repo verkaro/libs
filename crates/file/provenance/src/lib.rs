@@ -2,13 +2,13 @@
 //! line in BWF's CodingHistory saying what was done, a suffix on the filename saying the same
 //! in brief, a sidecar log beside the file, and a check that refuses a file the tool has
 //! already processed. Written for the suite, 2026-11-01. The `bext` chunk itself is
-//! `as-wav`'s.
+//! `file-wav`'s.
 //!
 //! ```
-//! let tag = as_provenance::line("dexter-tape", "0.1.0", &[("snapshot", "house@358b8865"), ("trim", "+3.2dB")]);
+//! let tag = file_provenance::line("dexter-tape", "0.1.0", &[("snapshot", "house@358b8865"), ("trim", "+3.2dB")]);
 //! assert_eq!(tag, "T=dexter-tape/0.1.0;snapshot=house@358b8865;trim=+3.2dB");
-//! assert!(as_provenance::tagged(&[tag], "dexter-tape").is_some());
-//! assert_eq!(as_provenance::sanitize("warm 15 ips!", 32), "warm-15-ips-");
+//! assert!(file_provenance::tagged(&[tag], "dexter-tape").is_some());
+//! assert_eq!(file_provenance::sanitize("warm 15 ips!", 32), "warm-15-ips-");
 //! ```
 
 use std::io::{self, Write};
@@ -45,7 +45,7 @@ pub fn sanitize(name: &str, most: usize) -> String {
 }
 
 /// An output's name before its number: `<input stem>__<word>-<name>-<id>`, e.g.
-/// `dx_take3__tape-warm15-3f9a12c4`; the number is `as-keep`'s `numbered`.
+/// `dx_take3__tape-warm15-3f9a12c4`; the number is `core-keep`'s `numbered`.
 pub fn output_stem(input: &Path, word: &str, name: &str, id: &str) -> String {
     let stem = input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     format!("{stem}__{word}-{name}-{id}")
@@ -59,7 +59,7 @@ pub fn sidecar(output: &Path) -> PathBuf {
 /// Writes an output's sidecar log, created new, never over anything.
 pub fn write_sidecar(output: &Path, json: &str) -> io::Result<PathBuf> {
     let path = sidecar(output);
-    let mut f = as_keep::create_new(&path)?;
+    let mut f = core_keep::create_new(&path)?;
     f.write_all(json.as_bytes())?;
     f.sync_all()?;
     Ok(path)

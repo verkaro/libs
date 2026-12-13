@@ -12,8 +12,8 @@ use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use a67_send::Session;
-use a67_wire::{Announcement, announcement};
+use aes67_send::Session;
+use aes67_wire::{Announcement, announcement};
 
 use crate::audio::{CHANNELS, PAYLOAD_TYPE, RATE};
 

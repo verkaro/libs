@@ -1,5 +1,5 @@
 //! The family's two meters, drawn from LED counts a tool has already given its ballistics
-//! (`as-meter`, Dexter's `meter`): how many LEDs are lit, and the held peak's LED.
+//! (`ui-meter`, Dexter's `meter`): how many LEDs are lit, and the held peak's LED.
 //!
 //! - The **ladder**: a column of LEDs, bottom up, green, then amber, then red.
 //! - The **disc**: one LED a track, for when there's no room for a ladder (Dexter's remote, on a

@@ -1,23 +1,23 @@
 //! Every part a panel is made of, drawn once to a PNG, for whoever changes one to look at:
 //!
 //! ```sh
-//! cargo run -p lp-panel --example parts -- /tmp/parts.png [1920x1080] [seventies]
+//! cargo run -p ui-panel --example parts -- /tmp/parts.png [1920x1080] [seventies]
 //! ```
 //!
 //! The last names the skin (`dark` by default). `tests/skin.rs` draws the same in 70s.
 //!
 //! A picture proves the drawing, not a screen.
 
-use lp_keys::common::{Declared, KEYS};
-use lp_paint::{
+use ui_keys::common::{Declared, KEYS};
+use ui_paint::{
     Align, Cell, Column, Dial, Disc, Field, FieldState, Fonts, Hits, Image, KeyLook, List, ListLook, Marker,
     Pen, Prose, ProseBlock, ProseLook, ProseSpan, Rect, Scale, Skin, Surface, View, Wave, Whole, Window,
     knob_pos, set_skin, skin, write_png,
 };
-use lp_panel::bar::{Bar, Opt};
-use lp_panel::keys::keys_over;
-use lp_panel::sheet::{Line, Lists, Picker, Word};
-use lp_panel::snapshot::keys_of;
+use ui_panel::bar::{Bar, Opt};
+use ui_panel::keys::keys_over;
+use ui_panel::sheet::{Line, Lists, Picker, Word};
+use ui_panel::snapshot::keys_of;
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);

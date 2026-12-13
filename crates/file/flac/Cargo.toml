@@ -1,5 +1,5 @@
 [package]
-name = "as-flac"
+name = "file-flac"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true

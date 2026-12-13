@@ -6,8 +6,8 @@
 #[path = "../examples/parts.rs"]
 mod parts;
 
-use lp_paint::{Fonts, Image, Skin, set_skin};
 use std::collections::HashSet;
+use ui_paint::{Fonts, Image, Skin, set_skin};
 
 /// Every pixel's colour, the parts drawn in `s`, with the keys over them or not.
 fn drawn(s: &'static Skin, keys: bool, name: &str) -> HashSet<u32> {
@@ -17,7 +17,7 @@ fn drawn(s: &'static Skin, keys: bool, name: &str) -> HashSet<u32> {
     let mut sf = img.surface();
     parts::draw(&mut sf, &fonts, keys).unwrap();
     if let Some(d) = std::env::var_os("PARTS_PNG") {
-        lp_paint::write_png(&std::path::Path::new(&d).join(format!("parts-{name}.png")), &sf).unwrap();
+        ui_paint::write_png(&std::path::Path::new(&d).join(format!("parts-{name}.png")), &sf).unwrap();
     }
     img.px.iter().copied().collect()
 }
@@ -34,7 +34,7 @@ fn no_part_draws_dark_in_seventies() {
         .chain(d.unlit.map(|c| ("an unlit LED", c)))
         .filter(|(_, c)| !theirs.contains(c))
         // A disc LED's hot red is its own light, the remote's, in every skin; it's dark's red too.
-        .filter(|(_, c)| *c != lp_paint::hex("#ff4b3e"))
+        .filter(|(_, c)| *c != ui_paint::hex("#ff4b3e"))
         .collect();
     let dark = drawn(d, false, "dark");
     let seventies = drawn(s, false, "seventies");

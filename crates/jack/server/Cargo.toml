@@ -1,5 +1,5 @@
 [package]
-name = "as-jackd"
+name = "jack-server"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -7,8 +7,8 @@ rust-version.workspace = true
 description = "The JACK server itself: jackd started from settings, found, watched and stopped, and a dummy server for tests"
 
 [dependencies]
-as-interfaces.workspace = true
-as-localtime.workspace = true
+hw-interfaces.workspace = true
+core-time.workspace = true
 jack.workspace = true
 libc.workspace = true
 

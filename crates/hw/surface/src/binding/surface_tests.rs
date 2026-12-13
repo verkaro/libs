@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::desk::{Cmd, Desk, Level};
 use crate::testbed::Testbed;
-use as_mcu::{FADERPORT_V2, STANDARD};
+use hw_mcu::{FADERPORT_V2, STANDARD};
 
 use super::*;
 

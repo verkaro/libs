@@ -1,8 +1,8 @@
-# Spec: `as-eq`, and `as-biquad`'s matched designs
+# Spec: `dsp-eq`, and `dsp-biquad`'s matched designs
 
 From the suite's session, 2026-11-12. Read `specs/shared.md` first: its rules hold here and
 aren't repeated. The shape is `RFC-eq.md` (settled 2026-11-12); this chooses what it left to the
-spec. Moved here from `specs/eq.md` when the crate was made (step 3, 2026-11-12); the `as-biquad`
+spec. Moved here from `specs/eq.md` when the crate was made (step 3, 2026-11-12); the `dsp-biquad`
 part came with it as the record of why those designs were added. "As built", at the end, says what
 the builder chose and where it differs.
 
@@ -41,9 +41,9 @@ these are what to expect.
    and the prototype's best is 2.4 dB off near 20 kHz. Below a corner of 10 kHz it's within 0.3 dB.
    The tests say both. Warren's ear judges the top shelf at sonorack's gate.
 
-## `as-biquad`: what's added
+## `dsp-biquad`: what's added
 
-With a `CHANGES.md` line ("added; nothing for the tools to do"), tests in `as-biquad`'s own file.
+With a `CHANGES.md` line ("added; nothing for the tools to do"), tests in `dsp-biquad`'s own file.
 
 - **`Biquad::matched(b, a, f0, rate, match_hz)`** (the name is the builder's): any analog
   second-order section, its poles by impulse invariance (as `lowpass_matched` already places them),
@@ -96,7 +96,7 @@ three digits on a 40 Hz bell (2e-9 dB off at 44.1 kHz, 1.2e-8 at 96). It's compu
 the poles one at a time, with `1 − r` kept apart (`expm1`), as `(want − (r0·φ0 − r1·φ1)²)/(4φ0φ1)`.
 `lowpass_matched` shares the pole placement and gives the same bits as before.
 
-## `as-eq`
+## `dsp-eq`
 
 ### The layout
 
@@ -133,7 +133,7 @@ crate's README; a few percent off is no harm, since it's the style's. The HPF's 
 rack's own (the console's is narrower), kept as settled. Q to 4 on the mids is the rack's own, for
 notching a ring (Warren, 2026-11-12).
 
-**The HPF:** `as-biquad`'s Butterworth sections (`butterworth`, `Biquad::highpass`,
+**The HPF:** `dsp-biquad`'s Butterworth sections (`butterworth`, `Biquad::highpass`,
 `First::highpass`), bilinear, which is exact enough at 400 Hz and below. Its frequency is its
 −3 dB point.
 
@@ -205,9 +205,9 @@ At 44.1, 48 and 96 kHz unless said:
   reads its gain at its centre (bell), the dial at DC (LF shelf) and at Nyquist where the corner is
   at or below rate/8 (HF shelf), half its gain at the corner (LF shelf), and −3 dB at its corner
   (HPF), each within 0.1 dB, by `response` and by a sine through the unit
-  (`as_envelope::measure::tone`). The HF shelf, matched below its corner, reads half its gain at
+  (`analyze_testkit::measure::tone`). The HF shelf, matched below its corner, reads half its gain at
   the corner within 0.25 dB where the corner is at or below rate/8.
-- **The top:** the RFC's 16 kHz bell test is `as-biquad`'s (above), since no band here has a Q to
+- **The top:** the RFC's 16 kHz bell test is `dsp-biquad`'s (above), since no band here has a Q to
   set at 16 kHz. Here, the HF band in bell mode at 16 kHz, ±15 dB, at 44.1 kHz, within 1.8 dB of the
   analog bell of its Q_eff from 20 Hz to 20 kHz.
 - **Flat is a null:** every band at 0 dB or out, trim 0 dB: the output is the input to the bit.

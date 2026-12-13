@@ -3,11 +3,11 @@
 //! `ESC [[A` to `ESC [[E`, Home and End `ESC [1~` and `ESC [4~`. An xterm's own differ, and come
 //! with `TERM=xterm-256color`.
 //!
-//! Ctrl and a letter is its control byte; Alt sends ESC first. US layout only, as `lp-keys` is.
+//! Ctrl and a letter is its control byte; Alt sends ESC first. US layout only, as `ui-keys` is.
 //! The keypad types its digits and signs, as with Num Lock on: `linux` has no `smkx`, so no
 //! program asks for its application keys.
 
-use lp_keys::{Key, State, code, us_char};
+use ui_keys::{Key, State, code, us_char};
 
 use crate::Modes;
 
@@ -106,7 +106,7 @@ fn control(c: char) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lp_keys::Mods;
+    use ui_keys::Mods;
 
     fn press(code: u16, shift: bool, ctrl: bool, alt: bool) -> Key {
         let mods = Mods { shift, ctrl, alt, meta: false };
