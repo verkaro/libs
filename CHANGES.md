@@ -6,6 +6,8 @@ the git log.
 
 ## 2026-12-13
 
+- `ui-wayland`: after `hide_cursor` (a key pressed), clicks and the wheel are still heard where
+  the pointer was; they were dropped until it moved. Nothing for a tool to do.
 - `ui-panel`: on a bar too narrow to type in beside them (under 20 characters), `Bar` draws no
   DONE or CANCEL and gives the line their room; Enter and Esc are as they were. Wider bars are
   unchanged, so nothing for a tool to do.

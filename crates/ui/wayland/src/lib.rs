@@ -160,7 +160,9 @@ struct Inner {
     repeat_rate: i32,
     repeat_delay: Duration,
     repeat: Option<Repeat>,
+    /// Where the pointer is while it's over the window, and whether its arrow is hidden.
     cursor: Option<(i32, i32)>,
+    hidden: bool,
     events: Vec<Event>,
 }
 
@@ -229,6 +231,7 @@ impl Window {
             repeat_delay: Duration::from_millis(600),
             repeat: None,
             cursor: None,
+            hidden: false,
             events: Vec::new(),
         };
         Ok(Window { _conn: conn, queue, st })
@@ -277,12 +280,13 @@ impl Window {
 
     /// Where the pointer is in the window, while it's over it and not hidden.
     pub fn cursor(&self) -> Option<(i32, i32)> {
-        self.st.cursor
+        self.st.cursor.filter(|_| !self.st.hidden)
     }
 
     /// Hides the cursor until the pointer next moves, as typing does on the console.
+    /// Clicks and scrolling are still heard, where it was.
     pub fn hide_cursor(&mut self) {
-        self.st.cursor = None;
+        self.st.hidden = true;
     }
 
     /// Whether a frame can be shown now: the size known, the last frame taken, a buffer free.
@@ -312,7 +316,7 @@ impl Window {
         let i = b.free().unwrap();
         let mut sf = b.surface(i);
         sf.copy_from(frame);
-        if let Some((x, y)) = st.cursor {
+        if let Some((x, y)) = st.cursor.filter(|_| !st.hidden) {
             ui_paint::cursor(&mut sf, x, y, cursor_px);
         }
         b.busy[i] = true;
@@ -521,6 +525,7 @@ impl Dispatch<WlPointer, ()> for Inner {
         let at = |sx: f64, sy: f64| (sx.floor() as i32, sy.floor() as i32);
         let moved = |st: &mut Self, x: i32, y: i32| {
             st.cursor = Some((x, y));
+            st.hidden = false;
             st.events.push(Event::Pointer(Pointer::Move { x, y }));
         };
         match e {
