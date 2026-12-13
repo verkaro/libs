@@ -54,16 +54,26 @@ as-transport = { path = "crates/jack/transport" }
 as-wav = { path = "crates/file/wav" }
 as-wave = { path = "crates/analyze/wave" }
 as-ws = { path = "crates/web/ws" }
+lp-keys = { path = "crates/ui/keys" }
+lp-kms = { path = "crates/ui/kms" }
+lp-paint = { path = "crates/ui/paint" }
+lp-panel = { path = "crates/ui/panel" }
+lp-term = { path = "crates/ui/term" }
+lp-wayland = { path = "crates/ui/wayland" }
 claxon = "0.4.3"
 jack = "0.13"
 libc = "0.2"
 # Transcendentals the same on every machine (Tape's determinism rules, RFC section 9).
 libm = "0.2"
+miniz_oxide = "0.8"
 realfft = "3.5"
 rtrb = "0.3"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 toml = "1"
+# lp-wayland's alone, and lp-panel's through its `wayland` feature (Warren, 2026-11-25).
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
 
 # FLAC written and read, and rates converted, are arithmetic a sample at a time: unoptimised, the
 # tests crawl.
