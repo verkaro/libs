@@ -404,7 +404,9 @@ mod tests {
     }
 
     /// The same design from two packages: where both are installed, the PCF faces draw ASCII
-    /// as the console's do, and filled from those lack nothing they have.
+    /// as the console's do, and filled from those lack nothing they have. The grave accent is
+    /// left out: Terminus 4.49 redrew it from 18 px up, and a system may have that in one
+    /// package and 4.48 in the other (Ubuntu 26.04).
     #[test]
     fn the_pcf_terminus_agrees_with_the_consoles() {
         if !Path::new(X11_FONTS).join("ter-u16n_unicode.pcf.gz").exists()
@@ -419,7 +421,7 @@ mod tests {
                 let (regular, b) = pcf.sized(console.height).unwrap();
                 let f = if bold { b.unwrap() } else { regular };
                 assert_eq!(f.width, console.width, "{}", console.height);
-                for c in ' '..='~' {
+                for c in (' '..='~').filter(|&c| c != '`') {
                     assert_eq!(f.glyph(c), console.glyph(c), "{c:?} at {} {bold}", console.height);
                 }
             }
