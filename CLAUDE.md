@@ -87,4 +87,5 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   Run the affected tools' tests too, or note the change for their next pin bump. In the audio
   family: `brr`, `dexter-tape`, `dexter-ducky` and `dexter`, whose `crates/panel` is `dexter-kms`
   (all under `../dexter-family/`). In the office family, which no check here or there runs:
-  `tally` (quoin), `webber` and `grr`, with `sash` planned (all under `../office-family/`).
+  `tally` (quoin), `webber`, `grr`, and `folio`, `debi`, `callboard` and `lattice` (moving from the
+  audio family, 2026-12-13), with `sash` planned (all under `../office-family/`).

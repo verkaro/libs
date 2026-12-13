@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-13
 
+- The servers' contract (`RFC-serve-contract.md`, "Amended 2026-12-13"): a tool one person works
+  at takes no `oldest` or `speaks`, and its panel says when the server speaks another version. No
+  crate changes.
 - `ui-panel`: a panel can size itself by how dense the screen is. `Panel` has two new methods
   with defaults, so nothing for a tool to do: one that returns true from `scales` is told
   `scale(n)` before its first draw and when it changes, and on a scaled output its window has the

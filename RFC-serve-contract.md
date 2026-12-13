@@ -36,8 +36,9 @@ the whole state; no passwords, a trusted LAN, not for the internet.
 ## The contract
 
 Every server in the family holds to this. A tool one person works at (the deck, BRR, Tape, ducky,
-irma) takes 1, 9 and 10 and the common rules, and the rest only when a second person is wanted at
-it. Message names below are the protocol's; a tool's own fields go beside them.
+irma, like110) takes 10 and the common rules, its first message carries `version`, and its panel
+says when the server speaks another. It takes the rest only when a second person, or a second
+machine, is wanted at it (Warren, 2026-12-13; "Amended", at the end). Message names below are the protocol's; a tool's own fields go beside them.
 
 ### 1. The first message
 
@@ -344,3 +345,16 @@ line. Each is text; no code waits on it.
 6. **folio, debi and callboard each have an uncommitted `Cargo.lock`**: the family check built
    them against this folder, where `as-serve` now takes `as-localtime`. Their pins haven't moved.
    Each tool's next session keeps it with its pin bump, or `git checkout Cargo.lock` sets it back.
+
+## Amended 2026-12-13 (Warren)
+
+From the family's survey of the contract against what each tool does
+(`../dexter-family/SURVEY-2026-12-13.md`):
+
+- A tool one person works at takes no `oldest`, and no `who` with `speaks`. Its server and panel
+  are on one machine, and the panel checking `version` itself (9's last sentence) is enough.
+- jackbay and sonorack are wanted from another machine, so they take 1 to 3 and 9. Their
+  controls are live, the last one winning: declared never stale (4).
+- Dexter's `--controller` stands for 3 until its server moves onto `web-serve`.
+
+No crate changes.
