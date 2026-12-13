@@ -52,6 +52,20 @@ pub trait Panel {
     fn tick(&mut self) -> bool {
         false
     }
+    /// Whether the panel sizes what it draws by how dense the screen is. Such a panel is told
+    /// [`Panel::scale`], and on a scaled output its window has the screen's own pixels, not
+    /// stretched ones.
+    fn scales(&self) -> bool {
+        false
+    }
+    /// How much bigger than usual things want to be on this screen, 1 on most: said before the
+    /// first draw, and when it changes (a window moved to another output). On the console it's by
+    /// the screen's pixels to the inch ([`ui_kms::scale_for`]); in a window it's the compositor's.
+    /// Whether anything changed that shows.
+    fn scale(&mut self, scale: f32) -> bool {
+        let _ = scale;
+        false
+    }
     /// The whole screen, drawn into memory.
     fn draw(&mut self, s: &mut Surface);
 }
@@ -254,6 +268,12 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
     }
     let (w, h) = scr.size();
     eprintln!("{name}: {} at {w}×{h} @ {} Hz", scr.output(), scr.mode().vrefresh);
+    let scale = scr.scale();
+    if panel.scales() {
+        let (mm_w, mm_h) = scr.mm();
+        eprintln!("{name}: the screen is {mm_w}×{mm_h} mm: scale {scale}");
+        panel.scale(scale);
+    }
     let mut ptr = if !o.pointer {
         None
     } else {
@@ -270,7 +290,7 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
             }
         }
     };
-    let cursor_px = cursor_px(h);
+    let cursor_px = if panel.scales() { cursor_px(h).max(scale.round() as i32) } else { cursor_px(h) };
     if keys.is_empty() {
         eprintln!("{name}: no keyboard yet: plug one in");
     }

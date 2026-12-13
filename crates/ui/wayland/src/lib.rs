@@ -9,8 +9,11 @@
 //! [`ui_keys::Held`] as on the console, on the US layout as there. The compositor sends no
 //! repeats: they're made here, from its `repeat_info`. The compositor's cursor is hidden and the
 //! caller draws `ui-paint`'s, as on the console. Wheel clicks come by `axis_discrete`, and a
-//! touchpad's smooth scrolling by `axis`, given as `Pointer::Scroll`. Buffer scale 1: not tried
-//! on HiDPI.
+//! touchpad's smooth scrolling by `axis`, given as `Pointer::Scroll`.
+//!
+//! On a scaled output the compositor stretches a window, unless its caller asks for the screen's
+//! own pixels ([`Window::own_pixels`]): then the buffers are those (by fractional-scale and
+//! viewporter, at buffer scale 1), and the size, pointer positions and scrolling are all in them.
 //!
 //! Tried headless, on a sway of its own with a virtual pointer and keyboard, by `../sway-try`'s
 //! `headless.sh`: a window's pixels are the panel's in memory exactly.
@@ -35,6 +38,11 @@ use wayland_client::protocol::{
     wl_surface::WlSurface,
 };
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum, delegate_noop};
+use wayland_protocols::wp::fractional_scale::v1::client::{
+    wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1,
+    wp_fractional_scale_v1::{self, WpFractionalScaleV1},
+};
+use wayland_protocols::wp::viewporter::client::{wp_viewport::WpViewport, wp_viewporter::WpViewporter};
 use wayland_protocols::xdg::shell::client::{
     xdg_surface::{self, XdgSurface},
     xdg_toplevel::{self, XdgToplevel},
@@ -172,6 +180,14 @@ impl Smooth {
     }
 }
 
+/// A scale of 1, as fractional-scale counts: in 120ths.
+const ONE: u32 = 120;
+
+/// `logical` of the compositor's units in pixels at `scale` 120ths, rounded as the protocol asks.
+fn pixels(logical: usize, scale: u32) -> usize {
+    ((logical as u64 * u64::from(scale) + u64::from(ONE / 2)) / u64::from(ONE)) as usize
+}
+
 // The dispatch state: wayland-client hands it to each object's events.
 struct Inner {
     qh: QueueHandle<Inner>,
@@ -181,7 +197,13 @@ struct Inner {
     keyboard: Option<WlKeyboard>,
     pointer: Option<WlPointer>,
     asked: (usize, usize),
+    /// The window's size in the compositor's units.
     size: Option<(usize, usize)>,
+    /// What a window needs to have the screen's own pixels, where the compositor has it.
+    scaling: Option<(WpFractionalScaleManagerV1, WpViewporter)>,
+    /// Set once they're asked for: the buffer is shown at the window's size.
+    viewport: Option<WpViewport>,
+    scale: u32,
     bufs: Option<Bufs>,
     frame_pending: bool,
     held: Held,
@@ -196,6 +218,20 @@ struct Inner {
 }
 
 impl Inner {
+    fn size_px(&self) -> Option<(usize, usize)> {
+        self.size.map(|(w, h)| (pixels(w, self.scale), pixels(h, self.scale)))
+    }
+
+    fn rescale(&mut self, scale: u32) {
+        if scale == 0 || scale == self.scale {
+            return;
+        }
+        let by = |v: i32| (i64::from(v) * i64::from(scale) / i64::from(self.scale)) as i32;
+        self.cursor = self.cursor.map(|(x, y)| (by(x), by(y)));
+        self.scale = scale;
+        self.events.push(Event::Resized);
+    }
+
     fn key(&mut self, c: u16, state: State) {
         let k = self.held.key(c, state);
         self.events.push(Event::Key(k));
@@ -238,6 +274,8 @@ impl Window {
         if globals.bind::<WlSeat, _, _>(&qh, 5..=7, ()).is_err() {
             eprintln!("{title}: no seat: no keys or pointer");
         }
+        let fractional = globals.bind::<WpFractionalScaleManagerV1, _, _>(&qh, 1..=1, ()).ok();
+        let viewporter = globals.bind::<WpViewporter, _, _>(&qh, 1..=1, ()).ok();
         let surface = compositor.create_surface(&qh, ());
         let xs = wm.get_xdg_surface(&surface, &qh, ());
         let top = xs.get_toplevel(&qh, ());
@@ -253,6 +291,9 @@ impl Window {
             pointer: None,
             asked: (0, 0),
             size: None,
+            scaling: fractional.zip(viewporter),
+            viewport: None,
+            scale: ONE,
             bufs: None,
             frame_pending: false,
             held: Held::default(),
@@ -303,9 +344,29 @@ impl Window {
         Ok(std::mem::take(&mut self.st.events))
     }
 
-    /// The window's size in pixels, once the compositor has said it.
+    /// The window's size in pixels, once the compositor has said it: the screen's own after
+    /// [`own_pixels`](Self::own_pixels), else what a scaled output stretches.
     pub fn size(&self) -> Option<(usize, usize)> {
-        self.st.size
+        self.st.size_px()
+    }
+
+    /// Asks for the screen's own pixels on a scaled output, for a caller that sizes what it draws
+    /// by [`scale`](Self::scale). Nothing changes where the compositor can't say (no
+    /// fractional-scale or viewporter). Once is enough.
+    pub fn own_pixels(&mut self) {
+        let st = &mut self.st;
+        if st.viewport.is_none()
+            && let Some((fractional, viewporter)) = &st.scaling
+        {
+            fractional.get_fractional_scale(&st.surface, &st.qh, ());
+            st.viewport = Some(viewporter.get_viewport(&st.surface, &st.qh, ()));
+        }
+    }
+
+    /// The output's scale the window's pixels are at: 1 until the compositor says otherwise,
+    /// which it can do at any time, with [`Event::Resized`].
+    pub fn scale(&self) -> f32 {
+        self.st.scale as f32 / ONE as f32
     }
 
     /// Where the pointer is in the window, while it's over it and not hidden.
@@ -322,7 +383,7 @@ impl Window {
     /// Whether a frame can be shown now: the size known, the last frame taken, a buffer free.
     pub fn ready(&self) -> bool {
         let st = &self.st;
-        let Some(size) = st.size else { return false };
+        let Some(size) = st.size_px() else { return false };
         !st.frame_pending && st.bufs.as_ref().is_none_or(|b| (b.w, b.h) != size || b.free().is_some())
     }
 
@@ -334,7 +395,7 @@ impl Window {
             return Ok(false);
         }
         let st = &mut self.st;
-        let (w, h) = st.size.unwrap();
+        let (w, h) = st.size_px().unwrap();
         if (frame.w, frame.h) != (w, h) {
             return Ok(false);
         }
@@ -350,6 +411,9 @@ impl Window {
             ui_paint::cursor(&mut sf, x, y, cursor_px);
         }
         b.busy[i] = true;
+        if let (Some(viewport), Some((w, h))) = (&st.viewport, st.size) {
+            viewport.set_destination(w as i32, h as i32);
+        }
         st.surface.attach(Some(&b.buf[i]), 0, 0);
         st.surface.damage_buffer(0, 0, w as i32, h as i32);
         st.surface.frame(&st.qh, ());
@@ -375,6 +439,24 @@ delegate_noop!(Inner: ignore WlCompositor);
 delegate_noop!(Inner: ignore WlShm);
 delegate_noop!(Inner: ignore WlShmPool);
 delegate_noop!(Inner: ignore WlSurface);
+delegate_noop!(Inner: ignore WpFractionalScaleManagerV1);
+delegate_noop!(Inner: ignore WpViewporter);
+delegate_noop!(Inner: ignore WpViewport);
+
+impl Dispatch<WpFractionalScaleV1, ()> for Inner {
+    fn event(
+        st: &mut Self,
+        _: &WpFractionalScaleV1,
+        e: wp_fractional_scale_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wp_fractional_scale_v1::Event::PreferredScale { scale } = e {
+            st.rescale(scale);
+        }
+    }
+}
 
 impl Dispatch<WlBuffer, usize> for Inner {
     fn event(
@@ -552,7 +634,9 @@ impl Dispatch<WlPointer, ()> for Inner {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let at = |sx: f64, sy: f64| (sx.floor() as i32, sy.floor() as i32);
+        // Positions come in the compositor's units.
+        let k = f64::from(st.scale) / f64::from(ONE);
+        let at = |sx: f64, sy: f64| ((sx * k).floor() as i32, (sy * k).floor() as i32);
         let moved = |st: &mut Self, x: i32, y: i32| {
             st.cursor = Some((x, y));
             st.hidden = false;
@@ -598,8 +682,8 @@ impl Dispatch<WlPointer, ()> for Inner {
                 st.smooth.finger = matches!(source, Finger | Continuous);
             }
             wl_pointer::Event::Axis { axis: WEnum::Value(axis), value, .. } => match axis {
-                wl_pointer::Axis::VerticalScroll => st.smooth.down += value,
-                wl_pointer::Axis::HorizontalScroll => st.smooth.right += value,
+                wl_pointer::Axis::VerticalScroll => st.smooth.down += value * k,
+                wl_pointer::Axis::HorizontalScroll => st.smooth.right += value * k,
                 _ => {}
             },
             wl_pointer::Event::Frame => {
@@ -617,6 +701,13 @@ impl Dispatch<WlPointer, ()> for Inner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scaled_size_is_rounded_as_the_protocol_asks() {
+        assert_eq!((pixels(1280, ONE), pixels(1280, 180), pixels(720, 180)), (1280, 1920, 1080));
+        // 1279.5, 1598.75 and 1066.25.
+        assert_eq!((pixels(853, 180), pixels(1279, 150), pixels(853, 150)), (1280, 1599, 1066));
+    }
 
     fn frame(s: &mut Smooth, finger: bool, clicks: bool, down: f64) -> Option<(i32, i32)> {
         (s.finger, s.clicks, s.down) = (finger, clicks, down);

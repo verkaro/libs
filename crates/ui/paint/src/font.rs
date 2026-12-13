@@ -225,6 +225,25 @@ fn add_utf8(b: &[u8], g: usize, map: &mut HashMap<char, usize>) {
     }
 }
 
+impl Font {
+    /// Every pixel of every letter made two by two: a size past the largest there is, as sharp.
+    pub fn doubled(&self) -> Font {
+        let (width, row_bytes) = (self.width * 2, (self.width * 2).div_ceil(8));
+        let mut glyphs = Vec::with_capacity(self.count * row_bytes * self.height * 2);
+        for row in self.glyphs.chunks(self.row_bytes).take(self.count * self.height) {
+            let mut wide = vec![0u8; row_bytes];
+            for x in 0..width {
+                if row[x / 16] & (0x80 >> (x / 2 % 8)) != 0 {
+                    wide[x / 8] |= 0x80 >> (x % 8);
+                }
+            }
+            glyphs.extend_from_slice(&wide);
+            glyphs.extend_from_slice(&wide);
+        }
+        Font { width, height: self.height * 2, row_bytes, glyphs, map: self.map.clone(), count: self.count }
+    }
+}
+
 /// A family of one font in several sizes, regular and bold, to pick from by pixel height.
 pub struct Fonts {
     regular: Vec<Font>,
@@ -310,6 +329,18 @@ impl Fonts {
         self
     }
 
+    /// With each size doubled that comes out past the largest, so that a dense screen has sizes
+    /// to choose among: Terminus's 32 goes on to 36, 40, 44, 48, 56 and 64.
+    pub fn with_doubled(mut self) -> Fonts {
+        for set in [&mut self.regular, &mut self.bold] {
+            let largest = set.iter().map(|f| f.height).max().unwrap_or(0);
+            let more: Vec<Font> = set.iter().filter(|f| f.height * 2 > largest).map(Font::doubled).collect();
+            set.extend(more);
+            set.sort_by_key(|f| f.height);
+        }
+        self
+    }
+
     fn by_height(mut regular: Vec<Font>, mut bold: Vec<Font>) -> Fonts {
         regular.sort_by_key(|f| f.height);
         bold.sort_by_key(|f| f.height);
@@ -353,6 +384,23 @@ impl Fonts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_doubled_face_has_each_pixel_four_times() {
+        // Two glyphs ten wide and two tall, so a row is two bytes and doubled is three.
+        let mut map = HashMap::new();
+        map.insert('a', 0);
+        map.insert('b', 1);
+        let glyphs = vec![0x80, 0x40, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00];
+        let f = Font { width: 10, height: 2, row_bytes: 2, glyphs, map, count: 2 };
+        let d = f.doubled();
+        assert_eq!((d.width, d.height, d.row_bytes), (20, 4, 3));
+        assert_eq!(d.glyph('a').unwrap(), [0xc0, 0, 0x30, 0xc0, 0, 0x30, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(d.glyph('b').unwrap(), [0, 0, 0, 0, 0, 0, 0x30, 0, 0, 0x30, 0, 0]);
+        // Past the largest only, each once.
+        let sizes = Fonts::by_height(vec![f.doubled(), f], Vec::new()).with_doubled();
+        assert_eq!(sizes.regular.iter().map(|f| f.height).collect::<Vec<_>>(), [2, 4, 8]);
+    }
 
     #[test]
     fn pcf_faces_are_found_by_name_and_read_gzipped_or_not() {

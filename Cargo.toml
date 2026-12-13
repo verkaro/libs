@@ -75,7 +75,7 @@ sha2 = "0.11"
 toml = "1"
 # ui-wayland's alone, and ui-panel's through its `wayland` feature (Warren, 2026-11-25).
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 # FLAC written and read, and rates converted, are arithmetic a sample at a time: unoptimised, the
 # tests crawl.

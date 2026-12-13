@@ -11,6 +11,11 @@ pub(crate) fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Resul
     let name = o.name;
     let mut win = Window::open(name, o.pointer)?;
     eprintln!("{name}: in a Wayland window");
+    let mut scale = 1.0;
+    if panel.scales() {
+        win.own_pixels();
+        panel.scale(scale);
+    }
     let tick = Duration::from_millis(TICK as u64);
     let mut canvas = Image::new(0, 0);
     let mut dirty = true;
@@ -22,6 +27,12 @@ pub(crate) fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Resul
         let events = win.poll(&mut fds, tick.saturating_sub(last_tick.elapsed()))?;
         wake.drain();
         dirty |= panel.take();
+        // Before the events, whose places are in the new pixels.
+        if win.scale() != scale {
+            scale = win.scale();
+            panel.scale(scale);
+            dirty = true;
+        }
         let (w, h) = win.size().unwrap_or((0, 0));
         for e in events {
             match e {
@@ -61,7 +72,7 @@ pub(crate) fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Resul
                 panel.draw(&mut canvas.surface());
                 dirty = false;
             }
-            win.present(&canvas.surface(), cursor_px(h))?;
+            win.present(&canvas.surface(), cursor_px(h).max(scale.round() as i32))?;
             shown_cursor = cursor;
         }
     }

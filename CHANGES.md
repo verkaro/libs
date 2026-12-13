@@ -6,6 +6,13 @@ the git log.
 
 ## 2026-12-13
 
+- `ui-panel`: a panel can size itself by how dense the screen is. `Panel` has two new methods
+  with defaults, so nothing for a tool to do: one that returns true from `scales` is told
+  `scale(n)` before its first draw and when it changes, and on a scaled output its window has the
+  screen's own pixels. `ui-kms` has `scale_for` and `Screen::{mm, scale}` (the console's, from
+  the screen's millimetres), `ui-wayland` `Window::{own_pixels, scale}` (the compositor's), and
+  `ui-paint` `Fonts::with_doubled` (sizes past 32). On the console, `run` says the screen's
+  millimetres and scale at start for a panel that scales. `ui-wayland` now takes `wayland-protocols`' `staging` feature.
 - `ui-keys`, `ui-wayland`: two fingers on a touchpad scroll. `Pointer` has a new variant,
   `Scroll { x, y, right, down }`, in pixels, so a tool that matches `Pointer` without a `_` arm
   adds one, and one that should scroll by touchpad takes it. On the console two fingers no

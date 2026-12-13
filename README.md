@@ -289,11 +289,12 @@ command) is its words for a person, a `String`, or a type of its own that implem
   connected output at its preferred mode, two dumb buffers (XRGB8888) flipped on the vertical
   blank, and what was showing put back on exit. `Console` puts the VT in graphics mode, and
   takes VT switches by signal (`VT_PROCESS`) so the card is given up and taken back politely.
-  `outputs()` lists a card's outputs without being its master. Only `libc`: the ioctls are
+  `outputs()` lists a card's outputs without being its master. `scale_for` says how much bigger
+  than usual type wants to be, by a screen's pixels and millimetres. Only `libc`: the ioctls are
   declared here and checked against the kernel's headers.
 - `ui-paint`: drawing into pixels: rectangles, rounded ones, discs, rings and arcs (a dial's
   sweep) with smoothed edges, lines, glows, text in Terminus bitmap fonts read at run time (the console's PSF from
-  `/usr/share/consolefonts`, or the fuller PCF of `xfonts-terminus`, which `Fonts::filled_from` fills out from the console's), the family's dark skin (`dark`: the colours `page-kit.js` gives
+  `/usr/share/consolefonts`, or the fuller PCF of `xfonts-terminus`, which `Fonts::filled_from` fills out from the console's; `Fonts::with_doubled` adds sizes past 32), the family's dark skin (`dark`: the colours `page-kit.js` gives
   the page, checked against `ui-page`'s script), a `Pen` that places
   rectangles and text in a box on a logical canvas, a `View` that fits a logical canvas (Dexter's 960 × 540) to the
   screen and takes a click back to it, the pointer's arrow (nothing else draws one), a PNG writer for snapshots, and the family's two meters:
@@ -304,7 +305,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `ui-panel`: the loop a panel runs on `ui-kms`, `ui-keys` and `ui-paint`. A tool's panel is a `Panel` (what it
   takes from its own threads, its keys, the pointer, a tick, its drawing), and `run` does the
   rest: the console in graphics mode, the screen, the keys and pointers grabbed, VTs switched
-  by signal with the card and keys given up and taken back, devices plugged in, one `poll`
+  by signal with the card and keys given up and taken back, devices plugged in, the screen's
+  scale told to a panel that sizes itself by it (`Panel::scales`), one `poll`
   woken by a `Wake` pipe the panel's threads write to, a frame drawn only when something
   changed, and everything put back on the way out. Under muntin, its shared key quits
   (`Options::frame_key`). `snapshot` runs the same panel with no screen, for its tests: the
@@ -327,7 +329,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   says. `ui_paint::grid` draws the rows at the screen's own pixels.
 - `ui-wayland`: a panel in a Wayland window (Warren, 2026-11-25), for running under sway as
   well as on the console. `ui-panel`'s `run` takes it, with the `wayland` feature, when started
-  under a compositor and not under muntin. The same panel, called the same way.
+  under a compositor and not under muntin. The same panel, called the same way. On a scaled
+  output it can have the screen's own pixels (`Window::own_pixels`).
   `cargo run -p ui-panel --example term` is a terminal standing alone on a screen.
   Needs only `libc` and `ui-keys`.
 

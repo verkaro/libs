@@ -241,6 +241,7 @@ pub struct Output {
     pub modes: Vec<ModeInfo>,
     pub encoder: u32,
     pub encoders: Vec<u32>,
+    /// The screen's size in millimetres, across and down, as it says; 0 if it doesn't.
     pub mm: (u32, u32),
 }
 
@@ -326,6 +327,26 @@ pub fn find_card() -> Option<std::path::PathBuf> {
     cards.into_iter().find(|p| outputs(p).is_ok_and(|o| o.iter().any(|o| o.connected)))
 }
 
+// ---------- how dense it is ----------
+
+/// The pixels to the inch at which things are the usual size.
+const USUAL_DPI: f64 = 110.0;
+
+/// How much bigger than usual type wants to be on a screen of `px` pixels that measures `mm`:
+/// by its pixels to the inch, in quarters, from 1 (never smaller) to 4. It's 1 where the
+/// screen's size can't be had: many projectors and televisions give none, or their picture's
+/// shape in its place.
+pub fn scale_for(px: (usize, usize), mm: (u32, u32)) -> f32 {
+    const SHAPES: [(u32, u32); 4] = [(160, 90), (160, 100), (40, 30), (50, 40)];
+    let across = |(w, h): (f64, f64)| w.hypot(h);
+    let inches = across((mm.0.into(), mm.1.into())) / 25.4;
+    let dpi = across((px.0 as f64, px.1 as f64)) / inches;
+    if mm.0 == 0 || mm.1 == 0 || SHAPES.contains(&mm) || !(50.0..=500.0).contains(&dpi) {
+        return 1.0;
+    }
+    (((dpi / USUAL_DPI) * 4.0).round() / 4.0).clamp(1.0, 4.0) as f32
+}
+
 // ---------- the screen ----------
 
 struct Buffer {
@@ -344,6 +365,7 @@ pub struct Screen {
     connector: u32,
     mode: ModeInfo,
     output: String,
+    mm: (u32, u32),
     bufs: [Buffer; 2],
     front: usize,
     flip_pending: bool,
@@ -411,6 +433,7 @@ impl Screen {
             connector: out.id,
             mode,
             output: out.name.clone(),
+            mm: out.mm,
             bufs: [b0, b1],
             front: 0,
             flip_pending: false,
@@ -444,6 +467,14 @@ impl Screen {
     }
     pub fn output(&self) -> &str {
         &self.output
+    }
+    /// The screen's size in millimetres, as [`Output::mm`].
+    pub fn mm(&self) -> (u32, u32) {
+        self.mm
+    }
+    /// [`scale_for`] this screen as it's set.
+    pub fn scale(&self) -> f32 {
+        scale_for(self.size(), self.mm)
     }
     /// For poll: readable when a flip has completed.
     pub fn fd(&self) -> RawFd {
@@ -835,5 +866,29 @@ mod tests {
         let mut c = Console { fd: None, process: false, signals: (0, 0), found: KD_TEXT, parent: 0 };
         c.reclaim();
         assert!(c.is_foreground());
+    }
+
+    #[test]
+    fn a_dense_screen_wants_bigger_type() {
+        // A 21 inch desktop monitor and a 27 inch one: as usual.
+        assert_eq!(scale_for((1920, 1080), (458, 258)), 1.0);
+        assert_eq!(scale_for((2560, 1440), (597, 336)), 1.0);
+        // A 14 inch laptop at 1920×1080, and a 13 inch at 2560×1600.
+        assert_eq!(scale_for((1920, 1080), (309, 174)), 1.5);
+        assert_eq!(scale_for((2560, 1600), (286, 179)), 2.0);
+        // A 15 inch at 3840×2160.
+        assert_eq!(scale_for((3840, 2160), (344, 194)), 2.5);
+    }
+
+    #[test]
+    fn a_big_coarse_screen_is_left_as_usual() {
+        assert_eq!(scale_for((1920, 1080), (886, 498)), 1.0);
+    }
+
+    #[test]
+    fn a_size_that_cant_be_one_is_passed_over() {
+        for mm in [(0, 0), (160, 90), (160, 100), (40, 30), (16, 9), (1, 1), (9000, 5000)] {
+            assert_eq!(scale_for((1920, 1080), mm), 1.0, "{mm:?}");
+        }
     }
 }
