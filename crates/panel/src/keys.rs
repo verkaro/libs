@@ -35,17 +35,30 @@ pub fn keys_over(pen: &mut Pen, list: &[Declared], screens: &[&str], r: Rect) {
         true => d.does.clone(),
         false => format!("{} · {}", d.does, d.note),
     };
-    // Lines enough for all of it, if what's long goes on to the next?
-    let needed: usize = screens
-        .iter()
-        .map(|screen| {
-            let here = list.iter().filter(|d| d.screen == *screen);
-            let lines: usize = here.map(|d| wrap(pen, &does(d), room).len()).sum();
-            if lines == 0 { 0 } else { lines + 2 }
-        })
-        .sum();
-    let in_a_column = ((r.bottom() - 10 - top) / LINE).max(1) as usize;
-    let wraps = needed <= in_a_column * cols as usize;
+    // Is there room for all of it, what's long going on to the next line? Laid out as it will
+    // be below, for the column the last line would be in.
+    let per = ((r.bottom() - 10 - top) / LINE).max(1) as usize;
+    let (mut at, mut furthest) = ((0, 0), 0);
+    for screen in screens {
+        let here = list.iter().filter(|d| d.screen == *screen);
+        let lines: Vec<usize> = here.map(|d| wrap(pen, &does(d), room).len()).collect();
+        if lines.is_empty() {
+            continue;
+        }
+        // The heading, each key's lines kept together, then one left blank.
+        let drawn = std::iter::once(1).chain(lines).map(|n| (n, true));
+        for (n, drawn) in drawn.chain([(1, false)]) {
+            let (mut column, mut line) = at;
+            if drawn && line != 0 && line + n > per {
+                (column, line) = (column + 1, 0);
+            }
+            if drawn {
+                furthest = column + (line + n - 1) / per;
+            }
+            at = (column + (line + n) / per, (line + n) % per);
+        }
+    }
+    let wraps = furthest < cols as usize;
     let next = |x: &mut i32, y: &mut i32| {
         *y += LINE;
         if *y + LINE > r.bottom() - 10 {
@@ -172,5 +185,24 @@ mod tests {
                 .count()
         };
         assert!(dim(1) > 0 && dim(2) > 0, "{} {}", dim(1), dim(2));
+    }
+
+    /// Lines left over at the foot of a column, where a key's lines didn't fit, are counted:
+    /// nothing goes off into a column the box hasn't got.
+    #[test]
+    fn a_sheet_that_would_not_quite_fit_wrapped_stays_in_its_box() {
+        let Ok(fs) = Fonts::terminus(None) else { return };
+        let mut img = Image::new(700, 160);
+        img.px.fill(dark::PANEL);
+        let mut sf = img.surface();
+        let mut p = Pen { sf: &mut sf, fonts: &fs, v: View::fit(700, 160, 700, 160) };
+        // Three columns of five lines; a heading and four keys of three lines each is 14.
+        let list: Vec<_> =
+            (0..4).map(|_| entry("w", "aaaaaaaaaaaa bbbbbbbbbbbb cccccccccccc", "", "tags")).collect();
+        keys_over(&mut p, &list, &["tags"], Rect::new(0, 0, 520, 142));
+        let outside = (0..160).flat_map(|y| (520..700).map(move |x| (x, y)));
+        let drawn =
+            outside.filter(|(x, y)| img.px[y * 700 + x] == dark::DIM || img.px[y * 700 + x] == dark::TEXT);
+        assert_eq!(drawn.count(), 0);
     }
 }
