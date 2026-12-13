@@ -214,7 +214,7 @@ fn the_pages_window_and_waveform() {
     ];
     let script = root.join("steps.json");
     fs::write(&script, format!("[{}]", steps.join(","))).unwrap();
-    let cdp = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/cdp.py");
+    let cdp = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tools/cdp.py");
     let out = Command::new("timeout")
         .args(["60", "python3", "-I", cdp, &port.to_string()])
         .arg(&script)

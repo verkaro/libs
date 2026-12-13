@@ -5,7 +5,7 @@
 //! whoever draws it chooses straight or dB. For looking, never for playing.
 //!
 //! `picture` is dexter-irma's `core/src/wave.rs` at `4fc58b4`, moved in 2026-11-25
-//! (`../../RFC-waveform.md`, w1; `../../VENDORED.md`); the rest is written here. It's drawn by
+//! (`../../../RFC-waveform.md`, w1; `../../../VENDORED.md`); the rest is written here. It's drawn by
 //! `lp-paint`'s waveform on a panel and by `as-page-kit`'s `kitWave` on a page.
 //!
 //! # The message

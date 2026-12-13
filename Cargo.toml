@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*/*"]
 
 [workspace.package]
 edition = "2024"
@@ -9,51 +9,51 @@ license = "MIT"
 repository = "https://github.com/verkaro/suite-audio-libs"
 
 [workspace.dependencies]
-as-bands = { path = "crates/bands" }
-as-bay = { path = "crates/bay" }
-as-bay-jack = { path = "crates/bay-jack" }
-as-bench = { path = "crates/bench" }
-as-biquad = { path = "crates/biquad" }
-as-control = { path = "crates/control" }
-as-conv = { path = "crates/conv" }
-as-defects = { path = "crates/defects" }
-as-draw = { path = "crates/draw" }
-as-dynamics = { path = "crates/dynamics" }
-as-envelope = { path = "crates/envelope" }
-as-eq = { path = "crates/eq" }
-as-flac = { path = "crates/flac" }
-as-focusrite = { path = "crates/focusrite" }
-as-http = { path = "crates/http" }
-as-interfaces = { path = "crates/interfaces" }
-as-ir = { path = "crates/ir" }
-as-jackd = { path = "crates/jackd" }
-as-jack-keeper = { path = "crates/jack-keeper" }
-as-jack-capture = { path = "crates/jack-capture" }
-as-jack-client = { path = "crates/jack-client" }
-as-keep = { path = "crates/keep" }
-as-localtime = { path = "crates/localtime" }
-as-loudness = { path = "crates/loudness" }
-as-mcu = { path = "crates/mcu" }
-as-measure = { path = "crates/measure" }
-as-meter = { path = "crates/meter" }
-as-opening = { path = "crates/opening" }
-as-pitch = { path = "crates/pitch" }
-as-rawmidi = { path = "crates/rawmidi" }
-as-page-kit = { path = "crates/page-kit" }
-as-provenance = { path = "crates/provenance" }
-as-resample = { path = "crates/resample" }
-as-tar = { path = "crates/tar" }
-as-seam = { path = "crates/seam" }
-as-sfz = { path = "crates/sfz" }
-as-snapshot = { path = "crates/snapshot" }
-as-surface = { path = "crates/surface" }
-as-serve = { path = "crates/serve" }
-as-speech = { path = "crates/speech" }
-as-tilt = { path = "crates/tilt" }
-as-transport = { path = "crates/transport" }
-as-wav = { path = "crates/wav" }
-as-wave = { path = "crates/wave" }
-as-ws = { path = "crates/ws" }
+as-bands = { path = "crates/analyze/bands" }
+as-bay = { path = "crates/jack/bay" }
+as-bay-jack = { path = "crates/jack/bay-jack" }
+as-bench = { path = "crates/analyze/bench" }
+as-biquad = { path = "crates/dsp/biquad" }
+as-control = { path = "crates/dsp/control" }
+as-conv = { path = "crates/dsp/conv" }
+as-defects = { path = "crates/analyze/defects" }
+as-draw = { path = "crates/core/rng" }
+as-dynamics = { path = "crates/dsp/dynamics" }
+as-envelope = { path = "crates/analyze/testkit" }
+as-eq = { path = "crates/dsp/eq" }
+as-flac = { path = "crates/file/flac" }
+as-focusrite = { path = "crates/hw/focusrite" }
+as-http = { path = "crates/web/http" }
+as-interfaces = { path = "crates/hw/interfaces" }
+as-ir = { path = "crates/room/ir" }
+as-jackd = { path = "crates/jack/server" }
+as-jack-keeper = { path = "crates/jack/play" }
+as-jack-capture = { path = "crates/jack/record" }
+as-jack-client = { path = "crates/jack/client" }
+as-keep = { path = "crates/core/keep" }
+as-localtime = { path = "crates/core/time" }
+as-loudness = { path = "crates/analyze/loudness" }
+as-mcu = { path = "crates/hw/mcu" }
+as-measure = { path = "crates/room/sweep" }
+as-meter = { path = "crates/ui/meter" }
+as-opening = { path = "crates/room/opening" }
+as-pitch = { path = "crates/analyze/pitch" }
+as-rawmidi = { path = "crates/hw/midi" }
+as-page-kit = { path = "crates/ui/page" }
+as-provenance = { path = "crates/file/provenance" }
+as-resample = { path = "crates/dsp/resample" }
+as-tar = { path = "crates/file/tar" }
+as-seam = { path = "crates/dsp/seam" }
+as-sfz = { path = "crates/file/sfz" }
+as-snapshot = { path = "crates/core/settings" }
+as-surface = { path = "crates/hw/surface" }
+as-serve = { path = "crates/web/serve" }
+as-speech = { path = "crates/analyze/speech" }
+as-tilt = { path = "crates/dsp/tilt" }
+as-transport = { path = "crates/jack/transport" }
+as-wav = { path = "crates/file/wav" }
+as-wave = { path = "crates/analyze/wave" }
+as-ws = { path = "crates/web/ws" }
 claxon = "0.4.3"
 jack = "0.13"
 libc = "0.2"

@@ -4,7 +4,7 @@
 //! silent desk to try them on; and [`lock`], so one program at a time is the surface. A tool
 //! brings its adapter, a [`desk::Desk`]. Dexter's `crates/surface` less its adapter, at
 //! `e98d44f`, itself from dexter-surface at `87ea53a`, moved 2026-11-25
-//! (`../../RFC-as-surface.md`, `../../VENDORED.md`). The rules are described in Dexter's
+//! (`../../../RFC-as-surface.md`, `../../../VENDORED.md`). The rules are described in Dexter's
 //! `docs/faderport.md`.
 
 pub mod binding;

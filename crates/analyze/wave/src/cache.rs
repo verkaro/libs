@@ -1,4 +1,4 @@
-//! A long file's overview, kept in a tool's own state folder (`../../RFC-waveform.md`,
+//! A long file's overview, kept in a tool's own state folder (`../../../RFC-waveform.md`,
 //! question 2): keyed by the file's path, size and time, made the first time it's looked at, and
 //! deletable with nothing lost. Never beside its source, and never over another file.
 
