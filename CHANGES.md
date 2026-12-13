@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-13
 
+- `ui-panel`: on a bar too narrow to type in beside them (under 20 characters), `Bar` draws no
+  DONE or CANCEL and gives the line their room; Enter and Esc are as they were. Wider bars are
+  unchanged, so nothing for a tool to do.
 - `ui-paint` reads PCF fonts: `Font::load` and `Font::parse` take either kind,
   `Fonts::terminus_pcf` loads `xfonts-terminus`'s Unicode faces (about 1,300 characters each) and
   `Fonts::filled_from` adds what they lack from the console's, which hold some they don't.

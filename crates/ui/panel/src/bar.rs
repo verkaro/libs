@@ -431,7 +431,8 @@ impl Bar {
     }
 
     /// The bar along `r`, the footer. Closed, it says `idle`, faint: a hint, or nothing. Open,
-    /// its edge is amber, and what can be clicked is put in `hits` as `bar:…`.
+    /// its edge is amber, and what can be clicked is put in `hits` as `bar:…`. Typing on a narrow
+    /// bar, the line has all of it: DONE and CANCEL, which Enter and Esc do, give way.
     pub fn draw(&self, pen: &mut Pen, hits: &mut Hits, r: Rect, idle: &str) {
         const SIZE: f32 = 13.0;
         pen.rrect(r, 3.0, skin().well, if self.s.is_some() { skin().amber } else { skin().rule });
@@ -461,9 +462,13 @@ impl Bar {
             }
             Use::Type { said, line, wrong, .. } => {
                 say(pen, hits, &mut x, &format!("{said}  "), skin().dim, "");
-                let keys = 146;
-                let room = end - keys as f32 - x;
+                // DONE and CANCEL, for a pointer, take the end of the bar, unless that would
+                // leave too little of it to type in.
+                const KEYS: f32 = 146.0;
+                const LEAST: f32 = 20.0; // characters
                 let each = pen.width("M", SIZE, true).max(1.0);
+                let keys = end - KEYS - x >= LEAST * each;
+                let room = if keys { end - KEYS - x } else { end - x };
                 let text: Vec<char> = line.text().chars().collect();
                 // As much as fits around the caret.
                 let fit = ((room / each) as usize).max(2);
@@ -484,11 +489,13 @@ impl Bar {
                 } else if line.full() {
                     say(pen, hits, &mut x, "   no longer than this", skin().faint, "");
                 }
-                let done = Rect::new(r.right() - 142, r.y + 2, 70, r.h - 4);
-                let cancel = Rect::new(r.right() - 68, r.y + 2, 64, r.h - 4);
-                let off = KeyLook { off_bar: true, ..KeyLook::default() };
-                pen.key(hits, done, "DONE", "bar:done", off);
-                pen.key(hits, cancel, "CANCEL", "bar:esc", off);
+                if keys {
+                    let done = Rect::new(r.right() - 142, r.y + 2, 70, r.h - 4);
+                    let cancel = Rect::new(r.right() - 68, r.y + 2, 64, r.h - 4);
+                    let off = KeyLook { off_bar: true, ..KeyLook::default() };
+                    pen.key(hits, done, "DONE", "bar:done", off);
+                    pen.key(hits, cancel, "CANCEL", "bar:esc", off);
+                }
             }
             Use::Choose(c) => {
                 let path =
@@ -790,6 +797,33 @@ mod tests {
 
     fn has(img: &Image, c: u32) -> bool {
         img.px.contains(&c)
+    }
+
+    #[test]
+    fn on_a_narrow_bar_the_line_typed_has_the_keys_room() {
+        let Ok(fs) = Fonts::terminus(None) else { return };
+        // What a bar `w` wide offers to click, and how far along it the line typed reaches.
+        let at = |w: i32, said: &str| {
+            let mut b = Bar::new();
+            b.type_in(said, &"m".repeat(200), 0, "name");
+            let mut hits = Hits::new();
+            let mut img = Image::new(w as usize, 26);
+            let mut sf = img.surface();
+            let mut p = Pen { sf: &mut sf, fonts: &fs, v: View::fit(w, 26, w as usize, 26) };
+            b.draw(&mut p, &mut hits, Rect::new(0, 0, w, 26), "");
+            // Inside the bar's edge, which is amber as the line typed is.
+            let inside = img.px.chunks(w as usize).skip(4).take(18).map(|row| &row[..w as usize - 4]);
+            let typed = inside.filter_map(|row| row.iter().rposition(|&c| c == dark::READOUT));
+            let reach = typed.max().unwrap() as i32;
+            (hits.find("bar:done").is_some() && hits.find("bar:esc").is_some(), reach)
+        };
+        let (keys, reach) = at(900, "go to");
+        assert!(keys && reach < 900 - 146, "{reach}");
+        let (keys, reach) = at(240, "go to");
+        assert!(!keys && reach > 240 - 30, "{reach}");
+        // What's said ahead of the line counts too.
+        assert!(at(400, "go to").0);
+        assert!(!at(400, "no page here, go to").0);
     }
 
     #[test]
