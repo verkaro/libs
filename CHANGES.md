@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-13
 
+- `ui-keys`, `ui-wayland`: two fingers on a touchpad scroll. `Pointer` has a new variant,
+  `Scroll { x, y, right, down }`, in pixels, so a tool that matches `Pointer` without a `_` arm
+  adds one, and one that should scroll by touchpad takes it. On the console two fingers no
+  longer move the cursor, and a two-finger tap whose fingers land at once is a right click (it
+  was a left one).
 - `ui-wayland`: after `hide_cursor` (a key pressed), clicks and the wheel are still heard where
   the pointer was; they were dropped until it moved. Nothing for a tool to do.
 - `ui-panel`: on a bar too narrow to type in beside them (under 20 characters), `Bar` draws no

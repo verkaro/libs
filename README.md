@@ -278,8 +278,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   reach the panel alone. Press, repeat and release, the modifiers, and the character on a US
   layout. A keyboard is grabbed only once no key is down on it: grabbed between a press and its
   release, the console never sees the release and is left thinking Ctrl or Alt is held.
-  `Pointers`: the mice, touchpads (a tap clicks), touchscreens and absolute pointers (a tablet,
-  a virtual machine's), as one position on the screen, with clicks and the wheel. `Hotplug`:
+  `Pointers`: the mice, touchpads (a tap clicks, two fingers scroll), touchscreens and absolute pointers (a tablet,
+  a virtual machine's), as one position on the screen, with clicks, the wheel and two fingers' travel. `Hotplug`:
   `/dev/input` watched with inotify (no udev), so a keyboard or pointer plugged in later is
   taken (`Keyboards::add`, `Pointers::add`) once udev has given it to the `input` group; one
   unplugged is dropped when reading it fails. `common`: the family's common keys, held by

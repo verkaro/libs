@@ -1,8 +1,8 @@
 //! The pointers: mice, touchpads, touchscreens, and the absolute pointers of a tablet or a
 //! virtual machine, read from evdev like the keys, as one position on the screen.
 //!
-//! A mouse moves it by its counts, a touchpad by the finger's travel (a tap clicks), a
-//! touchscreen puts it where it's touched. The program draws the pointer itself (nothing else
+//! A mouse moves it by its counts, a touchpad by the finger's travel (a tap clicks, two fingers
+//! scroll), a touchscreen puts it where it's touched. The program draws the pointer itself (nothing else
 //! will, without a display server): [`Pointers::cursor`] says where, and whether to, which a
 //! touchscreen's touch turns off and a mouse turns on again.
 
@@ -29,11 +29,14 @@ const BTN_MIDDLE: u16 = 0x112;
 const BTN_TOOL_FINGER: u16 = 0x145;
 const BTN_TOUCH: u16 = 0x14a;
 const BTN_TOOL_DOUBLETAP: u16 = 0x14d;
+const BTN_TOOL_TRIPLETAP: u16 = 0x14e;
 const INPUT_PROP_POINTER: usize = 0;
 const INPUT_PROP_DIRECT: usize = 1;
 
 /// A touch shorter than this, that hardly moved, is a tap: a click.
 const TAP: Duration = Duration::from_millis(180);
+/// What two fingers scroll, of what one would move the cursor.
+const SCROLL: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -65,6 +68,15 @@ pub enum Pointer {
         y: i32,
         notches: i32,
     },
+    /// Two fingers' travel on a touchpad: the pixels to take the view right and down (left and
+    /// up are negative), the cursor staying at (x, y). Fingers moving down take the view down,
+    /// as without "natural scrolling"; a window gets it the way the compositor is set.
+    Scroll {
+        x: i32,
+        y: i32,
+        right: i32,
+        down: i32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +92,8 @@ pub enum PointerKind {
 struct Axis {
     min: i32,
     max: i32,
+    /// Where it was when the device was opened.
+    at: i32,
 }
 
 impl Axis {
@@ -89,7 +103,7 @@ impl Axis {
         // EVIOCGABS(abs)
         // SAFETY: the kernel writes the 24 bytes of an input_absinfo.
         unsafe { libc::ioctl(fd, crate::ior(0x40 + abs as u64, 24) as _, a.as_mut_ptr()) };
-        Axis { min: a[1], max: a[2] }
+        Axis { min: a[1], max: a[2], at: a[0] }
     }
     fn range(&self) -> f32 {
         (self.max - self.min).max(1) as f32
@@ -114,8 +128,15 @@ struct Device {
     abs: (Option<i32>, Option<i32>),
     buttons: Vec<(Button, bool)>,
     touch: Option<bool>,
+    // A touchpad's finger, the oldest down, and whether the number down has just changed, which
+    // may make it another finger.
+    pos: (i32, i32),
+    recount: bool,
+    // Two fingers down now, and what they've scrolled that isn't yet a whole pixel.
+    pair: bool,
+    rest: (f32, f32),
     // A touch under way: where it was last, when it began, how far it went (pixels), and
-    // whether two fingers were down.
+    // whether two fingers were ever down.
     last: Option<(i32, i32)>,
     began: Option<Instant>,
     travel: f32,
@@ -172,11 +193,16 @@ impl Device {
             (Axis::of(fd, ABS_X), Axis::of(fd, ABS_Y))
         };
         let grabbed = grab_it && grab(fd, true);
-        Some(Device {
+        Some(Device { grabbed, ..Device::unread(path, file, kind, ax, ay) })
+    }
+
+    /// A device with nothing read from it yet.
+    fn unread(path: PathBuf, file: File, kind: PointerKind, ax: Axis, ay: Axis) -> Device {
+        Device {
             file,
             path,
             kind,
-            grabbed,
+            grabbed: false,
             ax,
             ay,
             dx: 0,
@@ -185,11 +211,15 @@ impl Device {
             abs: (None, None),
             buttons: Vec::new(),
             touch: None,
+            pos: (ax.at, ay.at),
+            recount: false,
+            pair: false,
+            rest: (0.0, 0.0),
             last: None,
             began: None,
             travel: 0.0,
             two: false,
-        })
+        }
     }
 }
 
@@ -277,27 +307,43 @@ impl Pointers {
             let mut evs = Vec::new();
             let ok = read_events(&mut d.file, &mut evs).is_ok();
             for (kind, c, v) in evs {
-                match (kind, c) {
-                    (EV_REL, REL_X) => d.dx += v,
-                    (EV_REL, REL_Y) => d.dy += v,
-                    (EV_REL, REL_WHEEL) => d.wheel += v,
-                    (EV_ABS, ABS_X) => d.abs.0 = Some(v),
-                    (EV_ABS, ABS_Y) => d.abs.1 = Some(v),
-                    (EV_KEY, BTN_TOUCH) => d.touch = Some(v != 0),
-                    (EV_KEY, BTN_TOOL_DOUBLETAP) if v != 0 => d.two = true,
-                    (EV_KEY, c) => {
-                        if let Some(b) = button(c) {
-                            d.buttons.push((b, v != 0));
-                        }
-                    }
-                    (EV_SYN, SYN_REPORT) => self.report(d, &mut out),
-                    _ => {}
-                }
+                self.event(d, kind, c, v, &mut out);
             }
             ok
         });
         self.devs = devs;
         out
+    }
+
+    /// One event of a device's: noted, until the report that ends its set.
+    fn event(&mut self, d: &mut Device, kind: u16, c: u16, v: i32, out: &mut Vec<Pointer>) {
+        match (kind, c) {
+            (EV_REL, REL_X) => d.dx += v,
+            (EV_REL, REL_Y) => d.dy += v,
+            (EV_REL, REL_WHEEL) => d.wheel += v,
+            (EV_ABS, ABS_X) => {
+                d.abs.0 = Some(v);
+                d.pos.0 = v;
+            }
+            (EV_ABS, ABS_Y) => {
+                d.abs.1 = Some(v);
+                d.pos.1 = v;
+            }
+            (EV_KEY, BTN_TOUCH) => d.touch = Some(v != 0),
+            (EV_KEY, BTN_TOOL_FINGER | BTN_TOOL_TRIPLETAP) => d.recount = true,
+            (EV_KEY, BTN_TOOL_DOUBLETAP) => {
+                d.recount = true;
+                d.pair = v != 0;
+                d.two |= d.pair;
+            }
+            (EV_KEY, c) => {
+                if let Some(b) = button(c) {
+                    d.buttons.push((b, v != 0));
+                }
+            }
+            (EV_SYN, SYN_REPORT) => self.report(d, out),
+            _ => {}
+        }
     }
 
     /// One device's report, its changes since the last, as what the pointer did.
@@ -320,24 +366,31 @@ impl Pointers {
                 if d.touch == Some(true) {
                     d.began = Some(Instant::now());
                     d.travel = 0.0;
-                    d.last = None;
-                    d.two = false;
+                    // Both fingers may land in one report.
+                    d.two = d.pair;
                 }
-                let nx = d.abs.0.or(d.last.map(|l| l.0));
-                let ny = d.abs.1.or(d.last.map(|l| l.1));
-                if d.began.is_some()
-                    && let (Some(nx), Some(ny)) = (nx, ny)
-                {
+                // The pad gives one finger's place. Another finger's may be far off.
+                if d.touch == Some(true) || d.recount {
+                    d.last = None;
+                    d.rest = (0.0, 0.0);
+                }
+                if d.began.is_some() {
+                    let (nx, ny) = d.pos;
                     if let Some((lx, ly)) = d.last {
                         // The pad's width across about 1.2 screens, the same scale both ways.
                         let k = self.w as f32 * 1.2 / d.ax.range();
                         let (mx, my) = ((nx - lx) as f32 * k, (ny - ly) as f32 * k);
-                        self.x += mx;
-                        self.y += my;
+                        if d.pair {
+                            d.rest.0 += mx * SCROLL;
+                            d.rest.1 += my * SCROLL;
+                        } else {
+                            self.x += mx;
+                            self.y += my;
+                        }
                         d.travel += mx.abs() + my.abs();
                     }
                     d.last = Some((nx, ny));
-                    self.show = true;
+                    self.show |= !d.pair;
                 }
                 if d.touch == Some(false) {
                     if let Some(t) = d.began.take()
@@ -379,11 +432,18 @@ impl Pointers {
         if d.wheel != 0 {
             out.push(Pointer::Wheel { x, y, notches: d.wheel });
         }
+        let (right, down) = (d.rest.0 as i32, d.rest.1 as i32);
+        if (right, down) != (0, 0) {
+            d.rest.0 -= right as f32;
+            d.rest.1 -= down as f32;
+            out.push(Pointer::Scroll { x, y, right, down });
+        }
         d.dx = 0;
         d.dy = 0;
         d.wheel = 0;
         d.abs = (None, None);
         d.touch = None;
+        d.recount = false;
     }
 }
 
@@ -401,11 +461,107 @@ mod tests {
 
     #[test]
     fn an_axis_maps_onto_the_screen() {
-        let a = Axis { min: 0, max: 32767 };
+        let a = Axis { min: 0, max: 32767, at: 0 };
         assert_eq!(a.map(0, 1920), 0.0);
         assert_eq!(a.map(32767, 1920), 1919.0);
-        let a = Axis { min: 100, max: 100 };
+        let a = Axis { min: 100, max: 100, at: 100 };
         assert!(a.map(100, 800).is_finite());
+    }
+
+    /// A touchpad 1000 units each way on a screen 1000 wide, so a unit moves the cursor 1.2
+    /// pixels and two fingers scroll 0.6.
+    struct Pad {
+        all: Pointers,
+        dev: Device,
+    }
+
+    impl Pad {
+        fn new() -> Pad {
+            let all =
+                Pointers { devs: Vec::new(), w: 1000, h: 800, x: 500.0, y: 400.0, show: false, want: false };
+            let axis = Axis { min: 0, max: 1000, at: 500 };
+            let file = File::open("/dev/null").unwrap();
+            let dev = Device::unread(PathBuf::new(), file, PointerKind::Touchpad, axis, axis);
+            Pad { all, dev }
+        }
+
+        /// One report, as the kernel sends it: the keys that changed, then where the finger is.
+        fn report(&mut self, keys: &[(u16, i32)], at: (i32, i32)) -> Vec<Pointer> {
+            let mut out = Vec::new();
+            for &(c, v) in keys {
+                self.all.event(&mut self.dev, EV_KEY, c, v, &mut out);
+            }
+            self.all.event(&mut self.dev, EV_ABS, ABS_X, at.0, &mut out);
+            self.all.event(&mut self.dev, EV_ABS, ABS_Y, at.1, &mut out);
+            self.all.event(&mut self.dev, EV_SYN, SYN_REPORT, 0, &mut out);
+            out
+        }
+    }
+
+    const ONE_DOWN: [(u16, i32); 2] = [(BTN_TOUCH, 1), (BTN_TOOL_FINGER, 1)];
+    const ONE_UP: [(u16, i32); 2] = [(BTN_TOUCH, 0), (BTN_TOOL_FINGER, 0)];
+    const TWO_DOWN: [(u16, i32); 2] = [(BTN_TOUCH, 1), (BTN_TOOL_DOUBLETAP, 1)];
+    const TWO_UP: [(u16, i32); 2] = [(BTN_TOUCH, 0), (BTN_TOOL_DOUBLETAP, 0)];
+
+    fn scrolled(events: &[Pointer]) -> (i32, i32) {
+        events.iter().fold((0, 0), |sum, e| match e {
+            Pointer::Scroll { right, down, .. } => (sum.0 + right, sum.1 + down),
+            _ => sum,
+        })
+    }
+
+    #[test]
+    fn one_finger_moves_the_cursor() {
+        let mut p = Pad::new();
+        assert_eq!(p.report(&ONE_DOWN, (100, 100)), []);
+        assert_eq!(p.report(&[], (110, 120)), [Pointer::Move { x: 512, y: 424 }]);
+    }
+
+    #[test]
+    fn two_fingers_scroll_and_leave_the_cursor() {
+        let mut p = Pad::new();
+        assert_eq!(p.report(&TWO_DOWN, (100, 100)), []);
+        assert_eq!(p.report(&[], (150, 200)), [Pointer::Scroll { x: 500, y: 400, right: 30, down: 60 }]);
+        assert_eq!(p.report(&[], (150, 100)), [Pointer::Scroll { x: 500, y: 400, right: 0, down: -60 }]);
+        assert_eq!(p.report(&TWO_UP, (150, 100)), [], "and lifting isn't a click");
+    }
+
+    #[test]
+    fn small_steps_add_up() {
+        let mut p = Pad::new();
+        p.report(&TWO_DOWN, (100, 100));
+        let all: Vec<Pointer> = (1..=100).flat_map(|i| p.report(&[], (100, 100 + i))).collect();
+        let (right, down) = scrolled(&all);
+        assert!(right == 0 && (59..=60).contains(&down), "{right} {down}");
+    }
+
+    #[test]
+    fn two_fingers_landing_together_and_lifting_at_once_is_a_right_click() {
+        let mut p = Pad::new();
+        p.report(&TWO_DOWN, (100, 100));
+        let out = p.report(&TWO_UP, (100, 100));
+        let button = Button::Right;
+        assert_eq!(
+            out,
+            [Pointer::Press { x: 500, y: 400, button }, Pointer::Release { x: 500, y: 400, button }]
+        );
+    }
+
+    #[test]
+    fn a_change_of_fingers_jumps_nothing() {
+        let mut p = Pad::new();
+        p.report(&ONE_DOWN, (100, 100));
+        // A second lands: the first is still the one reported.
+        assert_eq!(p.report(&[(BTN_TOOL_FINGER, 0), (BTN_TOOL_DOUBLETAP, 1)], (100, 100)), []);
+        assert_eq!(scrolled(&p.report(&[], (100, 200))), (0, 60));
+        // The first lifts, and the place given is the other's, far off.
+        let left = [(BTN_TOOL_DOUBLETAP, 0), (BTN_TOOL_FINGER, 1)];
+        assert_eq!(p.report(&left, (900, 900)), []);
+        assert_eq!(p.report(&[], (910, 900)), [Pointer::Move { x: 512, y: 400 }]);
+        assert_eq!(p.report(&ONE_UP, (910, 900)), []);
+        // Down again where one axis is as it was, which the kernel doesn't send again.
+        p.report(&ONE_DOWN, (910, 300));
+        assert_eq!(p.report(&[], (910, 310)), [Pointer::Move { x: 512, y: 412 }]);
     }
 
     #[test]

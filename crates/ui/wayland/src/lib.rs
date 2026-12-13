@@ -8,8 +8,9 @@
 //! kernel's key codes, the ones `ui-keys` reads from evdev, so a [`Key`] is made by
 //! [`ui_keys::Held`] as on the console, on the US layout as there. The compositor sends no
 //! repeats: they're made here, from its `repeat_info`. The compositor's cursor is hidden and the
-//! caller draws `ui-paint`'s, as on the console. Wheel clicks come by `axis_discrete`; a
-//! touchpad's smooth scrolling is left out. Buffer scale 1: not tried on HiDPI.
+//! caller draws `ui-paint`'s, as on the console. Wheel clicks come by `axis_discrete`, and a
+//! touchpad's smooth scrolling by `axis`, given as `Pointer::Scroll`. Buffer scale 1: not tried
+//! on HiDPI.
 //!
 //! Tried headless, on a sway of its own with a virtual pointer and keyboard, by `../sway-try`'s
 //! `headless.sh`: a window's pixels are the panel's in memory exactly.
@@ -144,6 +145,33 @@ struct Repeat {
     next: Instant,
 }
 
+/// The smooth scrolling of one frame of pointer events. A wheel sends `axis` too, beside its
+/// clicks, so it counts only from a finger or what's like one.
+#[derive(Default)]
+struct Smooth {
+    finger: bool,
+    clicks: bool,
+    right: f64,
+    down: f64,
+    /// Scrolled, and not yet a whole pixel.
+    rest: (f64, f64),
+}
+
+impl Smooth {
+    /// The frame's end: the pixels to take the view right and down, if any.
+    fn frame(&mut self) -> Option<(i32, i32)> {
+        if self.finger && !self.clicks {
+            self.rest.0 += self.right;
+            self.rest.1 += self.down;
+        }
+        (self.finger, self.clicks, self.right, self.down) = (false, false, 0.0, 0.0);
+        let (right, down) = (self.rest.0 as i32, self.rest.1 as i32);
+        self.rest.0 -= f64::from(right);
+        self.rest.1 -= f64::from(down);
+        ((right, down) != (0, 0)).then_some((right, down))
+    }
+}
+
 // The dispatch state: wayland-client hands it to each object's events.
 struct Inner {
     qh: QueueHandle<Inner>,
@@ -163,6 +191,7 @@ struct Inner {
     /// Where the pointer is while it's over the window, and whether its arrow is hidden.
     cursor: Option<(i32, i32)>,
     hidden: bool,
+    smooth: Smooth,
     events: Vec<Event>,
 }
 
@@ -232,6 +261,7 @@ impl Window {
             repeat: None,
             cursor: None,
             hidden: false,
+            smooth: Smooth::default(),
             events: Vec::new(),
         };
         Ok(Window { _conn: conn, queue, st })
@@ -554,15 +584,58 @@ impl Dispatch<WlPointer, ()> for Inner {
                 };
                 st.events.push(Event::Pointer(p));
             }
-            // A wheel's clicks; Wayland's down is positive, ui-keys' up.
-            wl_pointer::Event::AxisDiscrete {
-                axis: WEnum::Value(wl_pointer::Axis::VerticalScroll),
-                discrete,
-            } => {
+            // A wheel's clicks; Wayland's down is positive, a `Wheel`'s up.
+            wl_pointer::Event::AxisDiscrete { axis, discrete } => {
+                st.smooth.clicks = true;
                 let Some((x, y)) = st.cursor else { return };
-                st.events.push(Event::Pointer(Pointer::Wheel { x, y, notches: -discrete }));
+                if axis == WEnum::Value(wl_pointer::Axis::VerticalScroll) {
+                    st.events.push(Event::Pointer(Pointer::Wheel { x, y, notches: -discrete }));
+                }
+            }
+            // The rest of a frame comes in no set order, so it's weighed at its end.
+            wl_pointer::Event::AxisSource { axis_source: WEnum::Value(source) } => {
+                use wl_pointer::AxisSource::{Continuous, Finger};
+                st.smooth.finger = matches!(source, Finger | Continuous);
+            }
+            wl_pointer::Event::Axis { axis: WEnum::Value(axis), value, .. } => match axis {
+                wl_pointer::Axis::VerticalScroll => st.smooth.down += value,
+                wl_pointer::Axis::HorizontalScroll => st.smooth.right += value,
+                _ => {}
+            },
+            wl_pointer::Event::Frame => {
+                if let Some((right, down)) = st.smooth.frame()
+                    && let Some((x, y)) = st.cursor
+                {
+                    st.events.push(Event::Pointer(Pointer::Scroll { x, y, right, down }));
+                }
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(s: &mut Smooth, finger: bool, clicks: bool, down: f64) -> Option<(i32, i32)> {
+        (s.finger, s.clicks, s.down) = (finger, clicks, down);
+        s.frame()
+    }
+
+    #[test]
+    fn a_fingers_scrolling_adds_up_to_whole_pixels() {
+        let mut s = Smooth::default();
+        assert_eq!(frame(&mut s, true, false, 0.75), None);
+        assert_eq!(frame(&mut s, true, false, 0.75), Some((0, 1)));
+        assert_eq!(frame(&mut s, true, false, -10.5), Some((0, -10)));
+    }
+
+    #[test]
+    fn a_wheels_axis_beside_its_clicks_is_not_scrolled_twice() {
+        let mut s = Smooth::default();
+        assert_eq!(frame(&mut s, false, true, 15.0), None);
+        // Nor what says nothing of where it came from.
+        assert_eq!(frame(&mut s, false, false, 15.0), None);
     }
 }
