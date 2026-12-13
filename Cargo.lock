@@ -3,6 +3,29 @@
 version = 4
 
 [[package]]
+name = "a67-return"
+version = "0.1.0"
+dependencies = [
+ "a67-send",
+ "a67-wire",
+ "libc",
+]
+
+[[package]]
+name = "a67-send"
+version = "0.1.0"
+dependencies = [
+ "a67-wire",
+]
+
+[[package]]
+name = "a67-wire"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -54,6 +54,8 @@ as-transport = { path = "crates/jack/transport" }
 as-wav = { path = "crates/file/wav" }
 as-wave = { path = "crates/analyze/wave" }
 as-ws = { path = "crates/web/ws" }
+a67-send = { path = "crates/aes67/send" }
+a67-wire = { path = "crates/aes67/wire" }
 lp-keys = { path = "crates/ui/keys" }
 lp-kms = { path = "crates/ui/kms" }
 lp-paint = { path = "crates/ui/paint" }
