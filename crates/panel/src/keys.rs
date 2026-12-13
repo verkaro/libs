@@ -7,8 +7,9 @@ use lp_keys::common::{Declared, shown};
 use lp_paint::{Align, Pen, Rect, skin};
 
 /// The keys in `list` for the screens named, in that order, in the box `r`, the rest of the
-/// canvas shaded. Three columns, a screen's name over its keys. The panel closes it: Esc, `?`
-/// or a click is the usual way.
+/// canvas shaded. Up to three columns, fewer in a narrow box, a screen's name over its keys.
+/// What a key does takes more lines than one if all still fits, and is cut short if not. The
+/// panel closes it: Esc, `?` or a click is the usual way.
 pub fn keys_over(pen: &mut Pen, list: &[Declared], screens: &[&str], r: Rect) {
     let area = pen.v.area();
     pen.sf.shade(area, skin().page, 0.6);
@@ -16,7 +17,8 @@ pub fn keys_over(pen: &mut Pen, list: &[Declared], screens: &[&str], r: Rect) {
     let head = Rect::new(r.x + 16, r.y + 10, r.w - 32, 20);
     pen.text(head, "THE KEYS", 13.0, true, skin().text, Align::Left);
     pen.text(head, "Esc or ? closes", 10.0, false, skin().faint, Align::Right);
-    let col = (r.w - 32) / 3;
+    let cols = ((r.w - 32) / 160).clamp(1, 3);
+    let col = (r.w - 32) / cols;
     const LINE: i32 = 18;
     let top = r.y + 42;
     let (mut x, mut y) = (r.x + 16, top);
@@ -27,7 +29,23 @@ pub fn keys_over(pen: &mut Pen, list: &[Declared], screens: &[&str], r: Rect) {
         .map(|d| pen.width(shown(&d.key), 11.0, true).ceil() as i32)
         .max()
         .unwrap_or(0);
-    let kw = widest.clamp(44, col / 2);
+    let kw = widest.clamp(44, (col / 2).max(44));
+    let room = col - kw - 12;
+    let does = |d: &Declared| match d.note.is_empty() {
+        true => d.does.clone(),
+        false => format!("{} · {}", d.does, d.note),
+    };
+    // Lines enough for all of it, if what's long goes on to the next?
+    let needed: usize = screens
+        .iter()
+        .map(|screen| {
+            let here = list.iter().filter(|d| d.screen == *screen);
+            let lines: usize = here.map(|d| wrap(pen, &does(d), room).len()).sum();
+            if lines == 0 { 0 } else { lines + 2 }
+        })
+        .sum();
+    let in_a_column = ((r.bottom() - 10 - top) / LINE).max(1) as usize;
+    let wraps = needed <= in_a_column * cols as usize;
     let next = |x: &mut i32, y: &mut i32| {
         *y += LINE;
         if *y + LINE > r.bottom() - 10 {
@@ -50,20 +68,36 @@ pub fn keys_over(pen: &mut Pen, list: &[Declared], screens: &[&str], r: Rect) {
         );
         next(&mut x, &mut y);
         for d in here {
+            let lines = if wraps { wrap(pen, &does(d), room) } else { vec![does(d)] };
+            // A key's lines aren't split between two columns.
+            if y != top && y + LINE * lines.len() as i32 > r.bottom() - 10 {
+                (x, y) = (x + col, top);
+            }
             pen.text(Rect::new(x, y, kw, LINE), shown(&d.key), 11.0, true, skin().text, Align::Left);
-            let does = if d.note.is_empty() { d.does.clone() } else { format!("{} · {}", d.does, d.note) };
-            pen.text(
-                Rect::new(x + kw + 4, y, col - kw - 12, LINE),
-                &does,
-                11.0,
-                false,
-                skin().dim,
-                Align::Left,
-            );
-            next(&mut x, &mut y);
+            for line in &lines {
+                pen.text(Rect::new(x + kw + 4, y, room, LINE), line, 11.0, false, skin().dim, Align::Left);
+                next(&mut x, &mut y);
+            }
         }
         next(&mut x, &mut y);
     }
+}
+
+/// `text` in lines no wider than `room` at the size a key's meaning is set, broken at spaces.
+/// A word wider than that is left whole, to be cut where it's drawn.
+fn wrap(pen: &Pen, text: &str, room: i32) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let longer = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+        if !line.is_empty() && pen.width(&longer, 11.0, false) > room as f32 {
+            lines.push(std::mem::replace(&mut line, word.to_string()));
+        } else {
+            line = longer;
+        }
+    }
+    lines.push(line);
+    lines
 }
 
 #[cfg(test)]
@@ -115,5 +149,28 @@ mod tests {
         assert!(count(second, dark::DIM) > 0, "what doesn't fit goes on in the next column");
         assert_eq!(count(third, dark::DIM), 0);
         assert!(count(Rect::new(56, 30, 200, 20), dark::TEXT) > 0, "its title");
+    }
+
+    /// A narrow sheet has fewer columns, and what a key does goes on to the next line rather
+    /// than being cut.
+    #[test]
+    fn a_narrow_sheet_wraps_what_a_key_does() {
+        let Ok(fs) = Fonts::terminus(None) else { return };
+        let mut img = Image::new(280, 200);
+        img.px.fill(dark::PANEL);
+        let mut sf = img.surface();
+        let mut p = Pen { sf: &mut sf, fonts: &fs, v: View::fit(280, 200, 280, 200) };
+        let long = "take the statement's ticked rows and write them, then say which are left";
+        let list = [entry("w", long, "", "tags"), entry("x", "gone", "", "tags")];
+        keys_over(&mut p, &list, &["tags"], Rect::new(0, 0, 280, 200));
+        // The lines: the screen's name, then the first key's, then what it goes on to.
+        let dim = |line: i32| {
+            let y = 42 + 18 * line;
+            (y..y + 18)
+                .flat_map(|y| (16..264).map(move |x| (x, y)))
+                .filter(|(x, y)| img.px[(*y * 280 + *x) as usize] == dark::DIM)
+                .count()
+        };
+        assert!(dim(1) > 0 && dim(2) > 0, "{} {}", dim(1), dim(2));
     }
 }

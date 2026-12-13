@@ -4,6 +4,15 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-12
+
+- `lp-panel`: **`?` fits a narrow box** (made in Quoin's session, for a panel in half a Sway
+  screen). `keys_over` has two columns, or one, where three would be under 160 wide each, and what
+  a key does goes on to the next line where it was cut before, when all of it still fits. A box
+  under about 300 wide no longer panics. **A tool:** nothing to compile; look at your `?` if its
+  descriptions were long, as they now wrap. `../family.sh` wasn't on the machine this was made on,
+  so the panels patched to this folder haven't been run against it.
+
 ## 2026-12-03
 
 - `lp-paint`: **a third skin, `Skin::BLUES2`** (Warren, 2026-12-03, asked in muntin's session):
