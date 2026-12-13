@@ -12,7 +12,12 @@ describes every crate, its naming scheme, and what each used to be called. `PLAN
 plan: which tool is on which crate, which tools still keep their own
 copies, and how a tool moves in. `Dexter.md` is Dexter's path onto the suite. `CHANGES.md` lists
 what changed, for tools moving their pins. `VENDORED.md` records where each crate came from.
-The family's rules are `../CLAUDE.md`.
+The family's rules are `../dexter-family/CLAUDE.md`.
+
+This folder is beside the two families that use it (2026-12-13): the audio family,
+`../dexter-family/`, and the office family, `../office-family/`. Older text here and in the other
+documents that says `../CLAUDE.md`, `../STYLE.md`, `../family.sh`, or a `../` note or tool of the
+audio family (`../Brr.md`, `../dexter`) means the files in `../dexter-family/`.
 
 Tools depend on this repository by git address, pinned to a commit. While working, each tool
 has a `.cargo/config.toml`, kept out of git, that patches that address to this folder. A change
@@ -65,18 +70,18 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
 - **One of each thing** (Warren, 2026-11-11): within the suite there is one copy of anything. A
   second found is fixed in the session that finds it, with a `CHANGES.md` line, never invited to
   move "when it wants". A crate's tests use the suite's own harness (`jack_server::Dummy` for JACK).
-- **A session here ends with `../family.sh check suite-audio-libs`** (Warren, 2026-11-11): the
-  tools patched to this folder are run before it's pushed. (`family.sh` still knows this folder
-  by its old name until the tools move to `libs`.)
+- **A session here ends with `../dexter-family/family.sh check libs`** (Warren, 2026-11-11): the
+  audio family's tools patched to this folder are run before it's pushed.
 - **Moving a tool in:** first bring anything the tool's copy has that the suite lacks into the
   suite, with a test. The tool's reference files must still match byte for byte (see
-  `PLAN.md`, "Moving a tool in"). Update `PLAN.md`'s "Where each tool stands" when a tool moves (its numbers are `../family.sh pins` and `copies`).
+  `PLAN.md`, "Moving a tool in"). Update `PLAN.md`'s "Where each tool stands" when a tool moves (its numbers are `../dexter-family/family.sh pins` and `copies`).
 - **`CHANGES.md`:** a change to an interface or a behaviour gets a line there in the same
   commit, newest first, naming the crate and what a tool has to do about it.
 - **Pushing:** to GitHub only (soft-serve retired, 2026-11-07), before any tool whose pin moves
   to it, so a fresh clone of the tool builds. Cargo fetches the pinned commit before applying
   the local patch.
 - **Watch for breakage:** changing a public interface breaks every tool patched to this folder.
-  Run the affected tools' tests too (`../brr`, `../dexter-tape`, `../dexter-ducky` and
-  `../dexter`, whose `crates/panel` is `dexter-kms`), or note the change for their next pin
-  bump.
+  Run the affected tools' tests too, or note the change for their next pin bump. In the audio
+  family: `brr`, `dexter-tape`, `dexter-ducky` and `dexter`, whose `crates/panel` is `dexter-kms`
+  (all under `../dexter-family/`). In the office family, which no check here or there runs:
+  `tally` (quoin), `webber` and `grr`, with `sash` planned (all under `../office-family/`).
