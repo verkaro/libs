@@ -10,6 +10,7 @@
 //! 2026-11-25: the cards come from `hw_midi::cards`, where this had a reader of its own.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use hw_midi::Card;
@@ -175,13 +176,18 @@ fn rates(text: &str) -> Vec<u32> {
 
 /// The card the interface called id is now, for `hw:N`; an error that says so if it isn't
 /// there (unplugged, or switched off).
-pub fn resolve(root: &Path, id: &str) -> Result<u32, String> {
+pub fn resolve(root: &Path, id: &str) -> io::Result<u32> {
     if id.contains('/') || id.starts_with('.') {
-        return Err(format!("{id:?} isn't an interface's name"));
+        return Err(io::Error::other(format!("{id:?} isn't an interface's name")));
     }
     link_card(root, &format!("dev/snd/by-id/{id}"))
         .or_else(|| link_card(root, &format!("dev/snd/by-path/{id}")))
-        .ok_or_else(|| format!("the interface {id} isn't there: is it plugged in and switched on?"))
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("the interface {id} isn't there: is it plugged in and switched on?"),
+            )
+        })
 }
 
 /// The interface an ALSA device names (`hw:USB`, `hw:1`, `hw:CARD=USB,DEV=0`), as `~/.jackdrc`
@@ -291,9 +297,11 @@ mod tests {
         assert_eq!(c.inputs_at(96000), 8);
         assert_eq!(v[1].modes.iter().map(|m| m.rate).collect::<Vec<_>>(), [44100, 48000, 88200, 96000]);
 
-        assert_eq!(resolve(&r, "usb-Focusrite_Clarett_2Pre_USB_00099999-00"), Ok(3));
-        assert_eq!(resolve(&r, "pci-0000:06:00.1"), Ok(1));
-        assert!(resolve(&r, "usb-Other_1-00").unwrap_err().contains("isn't there: is it plugged in"));
+        assert_eq!(resolve(&r, "usb-Focusrite_Clarett_2Pre_USB_00099999-00").unwrap(), 3);
+        assert_eq!(resolve(&r, "pci-0000:06:00.1").unwrap(), 1);
+        let e = resolve(&r, "usb-Other_1-00").unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::NotFound);
+        assert!(e.to_string().contains("isn't there: is it plugged in"));
         assert!(resolve(&r, "../../etc").is_err());
         assert_eq!(by_device(&r, "hw:USB").map(|i| i.card), Some(0));
         assert_eq!(by_device(&r, "hw:3").map(|i| i.card), Some(3));

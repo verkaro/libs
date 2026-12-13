@@ -6,6 +6,16 @@ the git log.
 
 ## 2026-12-13
 
+- **One rule for errors** (`CLAUDE.md`, "Errors"): what fails because of the system is now a
+  `std::io::Error`. These returned `Result<_, String>` and now return `io::Result`:
+  `jack_client::open` and `Graph::connect`, `jack_server::{probe, start, stop}` and
+  `Monitor::open`, `jack_record::sources`, `analyze_bench::jack::Bench::open`,
+  `aes67_wire::{join, listen_sap}`, `hw_interfaces::resolve` (a `NotFound` when it isn't
+  plugged in), `ui_panel::run`, and `ui_wayland::Window::{open, poll, present}`. The words are
+  the same. A tool whose own function returns `Result<_, String>` and uses `?` on one of these
+  adds `.map_err(|e| e.to_string())`, or moves that function to `io::Result`. A tool's own
+  `Graph` (a simulation) returns `io::Result<()>` from `connect`. What's refused for what
+  someone wrote (bay's patch lines, settings, a server's refusals) is as it was.
 - `core-units`, new: `db_to_gain`, `gain_to_db`, `db_to_power`, `power_to_db`, the `_floored`
   pair (never below `FLOOR_DB`, −300). The crates that had their own dB helpers call it. The
   public ones stay under their old names as re-exports (`analyze_loudness::db`,

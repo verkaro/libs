@@ -14,6 +14,7 @@
 //! Tried headless, on a sway of its own with a virtual pointer and keyboard, by `../sway-try`'s
 //! `headless.sh`: a window's pixels are the panel's in memory exactly.
 
+use std::io;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::time::{Duration, Instant};
 
@@ -76,19 +77,19 @@ struct Bufs {
 }
 
 impl Bufs {
-    fn new(shm: &WlShm, qh: &QueueHandle<Inner>, w: usize, h: usize) -> Result<Bufs, String> {
+    fn new(shm: &WlShm, qh: &QueueHandle<Inner>, w: usize, h: usize) -> io::Result<Bufs> {
         let one = w * h * 4;
         let len = one * 2;
         // SAFETY: a name and flags; a new fd or -1.
         let fd = unsafe { libc::memfd_create(c"lp-wayland".as_ptr(), libc::MFD_CLOEXEC) };
         if fd < 0 {
-            return Err(format!("memfd: {}", std::io::Error::last_os_error()));
+            return Err(io::Error::other(format!("memfd: {}", std::io::Error::last_os_error())));
         }
         // SAFETY: the fd was just made and is ours alone.
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
         // SAFETY: an fd we own and a length.
         if unsafe { libc::ftruncate(fd.as_raw_fd(), len as _) } < 0 {
-            return Err(format!("ftruncate: {}", std::io::Error::last_os_error()));
+            return Err(io::Error::other(format!("ftruncate: {}", std::io::Error::last_os_error())));
         }
         // SAFETY: a shared mapping of the whole of a file of `len` bytes.
         let map = unsafe {
@@ -102,7 +103,7 @@ impl Bufs {
             )
         };
         if map == libc::MAP_FAILED {
-            return Err(format!("mmap: {}", std::io::Error::last_os_error()));
+            return Err(io::Error::other(format!("mmap: {}", std::io::Error::last_os_error())));
         }
         let pool = shm.create_pool(fd.as_fd(), len as i32, qh, ());
         let mk = |i: usize| {
@@ -192,14 +193,16 @@ impl Window {
     /// Opens a window called `title` (its app id too). `pointer`: take the pointer, else keys
     /// only, as `ui-panel`'s option. An error when there's no compositor, or it lacks what's
     /// needed (`wl_compositor`, `wl_shm`, `xdg_wm_base`).
-    pub fn open(title: &str, pointer: bool) -> Result<Window, String> {
-        let conn = Connection::connect_to_env().map_err(|e| format!("no Wayland: {e}"))?;
-        let (globals, queue) = registry_queue_init::<Inner>(&conn).map_err(|e| e.to_string())?;
+    pub fn open(title: &str, pointer: bool) -> io::Result<Window> {
+        let conn = Connection::connect_to_env().map_err(|e| io::Error::other(format!("no Wayland: {e}")))?;
+        let (globals, queue) = registry_queue_init::<Inner>(&conn).map_err(io::Error::other)?;
         let qh = queue.handle();
         let compositor: WlCompositor =
-            globals.bind(&qh, 4..=6, ()).map_err(|e| format!("wl_compositor: {e}"))?;
-        let shm: WlShm = globals.bind(&qh, 1..=1, ()).map_err(|e| format!("wl_shm: {e}"))?;
-        let wm: XdgWmBase = globals.bind(&qh, 1..=5, ()).map_err(|e| format!("xdg_wm_base: {e}"))?;
+            globals.bind(&qh, 4..=6, ()).map_err(|e| io::Error::other(format!("wl_compositor: {e}")))?;
+        let shm: WlShm =
+            globals.bind(&qh, 1..=1, ()).map_err(|e| io::Error::other(format!("wl_shm: {e}")))?;
+        let wm: XdgWmBase =
+            globals.bind(&qh, 1..=5, ()).map_err(|e| io::Error::other(format!("xdg_wm_base: {e}")))?;
         // Up to 7: axis_discrete, which 8 replaces.
         if globals.bind::<WlSeat, _, _>(&qh, 5..=7, ()).is_err() {
             eprintln!("{title}: no seat: no keys or pointer");
@@ -233,8 +236,8 @@ impl Window {
 
     /// Waits up to `timeout` (less if a key's repeat is due) for the compositor or any of
     /// `others`, whose `revents` it fills in as `poll` does, and gives what happened.
-    pub fn poll(&mut self, others: &mut [libc::pollfd], timeout: Duration) -> Result<Vec<Event>, String> {
-        let err = |e: &dyn std::fmt::Display| e.to_string();
+    pub fn poll(&mut self, others: &mut [libc::pollfd], timeout: Duration) -> io::Result<Vec<Event>> {
+        let err = |e: &dyn std::fmt::Display| io::Error::other(e.to_string());
         self.queue.dispatch_pending(&mut self.st).map_err(|e| err(&e))?;
         self.queue.flush().map_err(|e| err(&e))?;
         let mut wait = timeout;
@@ -292,7 +295,7 @@ impl Window {
     /// Shows `frame`, the window's size, with the cursor's arrow on top at `cursor_px` a pixel
     /// (as the console's loop draws it). False when it isn't [`ready`](Self::ready) or `frame`
     /// is another size, and nothing was shown.
-    pub fn present(&mut self, frame: &Surface, cursor_px: i32) -> Result<bool, String> {
+    pub fn present(&mut self, frame: &Surface, cursor_px: i32) -> io::Result<bool> {
         if !self.ready() {
             return Ok(false);
         }

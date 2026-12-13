@@ -4,6 +4,7 @@
 //! for the tests. place's (`VENDORED.md`).
 
 use std::collections::BTreeSet;
+use std::io;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -39,7 +40,7 @@ impl Graph for SimGraph {
         self.links.contains(&(from.to_string(), to.to_string()))
     }
 
-    fn connect(&mut self, from: &str, to: &str) -> Result<(), String> {
+    fn connect(&mut self, from: &str, to: &str) -> io::Result<()> {
         self.links.insert((from.to_string(), to.to_string()));
         Ok(())
     }

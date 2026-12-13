@@ -1,6 +1,7 @@
 //! The JACK client: opening it (never starting jackd), the callback, the graph as the keeper
 //! sees it, and noticing JACK going away. place's (`VENDORED.md`), its player generic.
 
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -43,10 +44,13 @@ struct Session<P: Player> {
 }
 
 impl<P: Player> Session<P> {
-    fn open(k: &mut Keeper<P>) -> Result<Session<P>, String> {
+    fn open(k: &mut Keeper<P>) -> io::Result<Session<P>> {
         let client = jack_client::open(&k.name)?;
-        let reg =
-            |name: &str| client.register_port(name, AudioOut::default()).map_err(|e| format!("{name}: {e}"));
+        let reg = |name: &str| {
+            client
+                .register_port(name, AudioOut::default())
+                .map_err(|e| io::Error::other(format!("{name}: {e}")))
+        };
         let out = [reg(OUT[0])?, reg(OUT[1])?];
         let player = (k.make)(client.sample_rate());
         let lost = player.when_lost();
@@ -57,7 +61,7 @@ impl<P: Player> Session<P> {
         let (rate, period) = (client.sample_rate(), client.buffer_size());
         let active = client
             .activate_async(Notify(notices.clone()), handler)
-            .map_err(|e| format!("can't activate the client: {e}"))?;
+            .map_err(|e| io::Error::other(format!("can't activate the client: {e}")))?;
         k.status.rate.store(rate, Ordering::Relaxed);
         k.status.period.store(period, Ordering::Relaxed);
         k.status.attached.store(true, Ordering::Release);

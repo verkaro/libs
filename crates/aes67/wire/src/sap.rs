@@ -5,6 +5,7 @@
 //! Moved here from vkro's `takeup` (`probe.rs`), 2026-12-04.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 
@@ -91,7 +92,7 @@ pub fn listen_sap(
     local: Ipv4Addr,
     long: Duration,
     want: &[&str],
-) -> Result<Vec<Announcement>, String> {
+) -> io::Result<Vec<Announcement>> {
     let socket = join(at.0, at.1, local)?;
     let mut heard: BTreeMap<(String, Option<Ipv4Addr>), Announcement> = BTreeMap::new();
     let start = Instant::now();

@@ -2,11 +2,12 @@
 //! screen and its keys and pointer for evdev's. What a panel is called with, and when, is the same.
 
 use crate::{Ctl, Options, Panel, TICK, Wake, cursor_px, quit, quitting};
+use std::io;
 use std::time::{Duration, Instant};
 use ui_paint::Image;
 use ui_wayland::{Event, Window};
 
-pub(crate) fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), String> {
+pub(crate) fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
     let name = o.name;
     let mut win = Window::open(name, o.pointer)?;
     eprintln!("{name}: in a Wayland window");

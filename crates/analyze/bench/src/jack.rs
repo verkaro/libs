@@ -10,6 +10,7 @@
 //! the box comes back through a second ring, to be kept off JACK's thread. Nothing there
 //! allocates, locks, blocks or makes a syscall. Between captures the outputs are silent.
 
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -62,11 +63,15 @@ pub struct Bench {
 impl Bench {
     /// Opens the client `name` with its four ports, connected nowhere. `note` hears what's worth
     /// saying (memory that couldn't be locked).
-    pub fn open(name: &str, note: impl FnOnce(&str)) -> Result<Bench, String> {
+    pub fn open(name: &str, note: impl FnOnce(&str)) -> io::Result<Bench> {
         let client = jack_client::open(name)?;
-        let reg_out = |n: &str| client.register_port(n, AudioOut::default()).map_err(|e| format!("{n}: {e}"));
+        let reg_out = |n: &str| {
+            client.register_port(n, AudioOut::default()).map_err(|e| io::Error::other(format!("{n}: {e}")))
+        };
         let out = [reg_out(OUT[0])?, reg_out(OUT[1])?];
-        let reg_in = |n: &str| client.register_port(n, AudioIn::default()).map_err(|e| format!("{n}: {e}"));
+        let reg_in = |n: &str| {
+            client.register_port(n, AudioIn::default()).map_err(|e| io::Error::other(format!("{n}: {e}")))
+        };
         let ins = [reg_in(IN[0])?, reg_in(IN[1])?];
         let (jobs, take) = rtrb::RingBuffer::new(1);
         let (give, done) = rtrb::RingBuffer::new(1);
@@ -77,7 +82,7 @@ impl Bench {
         let handler = Handler { out, ins, take, give, job: None };
         let active = client
             .activate_async(Notify(notices.clone()), handler)
-            .map_err(|e| format!("can't activate the client: {e}"))?;
+            .map_err(|e| io::Error::other(format!("can't activate the client: {e}")))?;
         Ok(Bench { active: Some(active), notices, jobs, done, rate, seq: 0 })
     }
 

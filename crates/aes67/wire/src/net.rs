@@ -2,6 +2,7 @@
 //!
 //! Moved here from vkro's `takeup` (`probe.rs`), 2026-12-04.
 
+use std::io;
 use std::net::{Ipv4Addr, UdpSocket};
 use std::os::fd::FromRawFd;
 use std::sync::{Arc, Mutex};
@@ -24,12 +25,12 @@ pub struct Stream {
 
 /// A UDP socket that receives what is sent to `group`:`port`, sharing the port with any other
 /// socket that allows it (PipeWire's own, if it does), joined on the interface with `local`.
-pub fn join(group: Ipv4Addr, port: u16, local: Ipv4Addr) -> Result<UdpSocket, String> {
+pub fn join(group: Ipv4Addr, port: u16, local: Ipv4Addr) -> io::Result<UdpSocket> {
     // SAFETY: plain socket calls on a descriptor owned here, handed to a UdpSocket at the end.
     unsafe {
         let fd = libc::socket(libc::AF_INET, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, 0);
         if fd < 0 {
-            return Err(format!("socket: {}", std::io::Error::last_os_error()));
+            return Err(io::Error::other(format!("socket: {}", std::io::Error::last_os_error())));
         }
         let socket = UdpSocket::from_raw_fd(fd);
         let one: libc::c_int = 1;
@@ -64,14 +65,19 @@ pub fn join(group: Ipv4Addr, port: u16, local: Ipv4Addr) -> Result<UdpSocket, St
         ) < 0
         {
             let e = std::io::Error::last_os_error();
-            return Err(if e.raw_os_error() == Some(libc::EADDRINUSE) {
-                format!("{group}:{port} is held by another program that doesn't share it")
-            } else {
-                format!("{group}:{port}: {e}")
-            });
+            return Err(io::Error::new(
+                e.kind(),
+                if e.raw_os_error() == Some(libc::EADDRINUSE) {
+                    format!("{group}:{port} is held by another program that doesn't share it")
+                } else {
+                    format!("{group}:{port}: {e}")
+                },
+            ));
         }
-        socket.join_multicast_v4(&group, &local).map_err(|e| format!("joining {group}: {e}"))?;
-        socket.set_read_timeout(Some(Duration::from_millis(200))).map_err(|e| e.to_string())?;
+        socket
+            .join_multicast_v4(&group, &local)
+            .map_err(|e| io::Error::other(format!("joining {group}: {e}")))?;
+        socket.set_read_timeout(Some(Duration::from_millis(200)))?;
         Ok(socket)
     }
 }
@@ -107,7 +113,7 @@ impl Probe {
                     });
                     refused.push(None);
                 }
-                Err(e) => refused.push(Some(e)),
+                Err(e) => refused.push(Some(e.to_string())),
             }
             counts.push(count);
         }

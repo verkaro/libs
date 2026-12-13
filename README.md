@@ -101,6 +101,14 @@ What a JACK client calls itself, the names of temporary files and the `a67-retur
 their old names, so nothing on a running machine changes.
 
 
+## Errors
+
+What fails because of the system (a file, a device, a socket, the kernel, the JACK server, the
+compositor) is a `std::io::Error`, with the system's own kind kept where there is one. What's
+refused because of what someone wrote or sent (a settings file, a patch line, a client's
+command) is its words for a person, a `String`, or a type of its own that implements
+`std::error::Error` when a caller needs to know where it went wrong.
+
 ## The crates
 
 ### core: the basics every tool uses: safe writes, a seeded random draw, settings, local time

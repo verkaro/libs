@@ -1,5 +1,6 @@
 //! A client that only watches the server: its xruns, its graph changing, and its going away.
 
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -59,13 +60,13 @@ pub struct Monitor {
 
 impl Monitor {
     /// Connects to the running server under name (never starting one), with no ports.
-    pub fn open(name: &str) -> Result<Monitor, String> {
+    pub fn open(name: &str) -> io::Result<Monitor> {
         let c = crate::probe(name)?;
         let (rate, period) = (c.sample_rate(), c.buffer_size());
         let seen = Arc::new(Seen::default());
         let client = c
             .activate_async(Notices(seen.clone()), ())
-            .map_err(|e| format!("can't activate the JACK client: {e}"))?;
+            .map_err(|e| io::Error::other(format!("can't activate the JACK client: {e}")))?;
         Ok(Monitor { client: Some(client), seen, rate, period })
     }
 

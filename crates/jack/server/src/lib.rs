@@ -13,6 +13,7 @@
 //! not passed. Nothing here opens a sound card: jackd does.
 
 use std::fs::{self, OpenOptions};
+use std::io;
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
@@ -36,10 +37,10 @@ use find::gone;
 
 /// A client of the running server, never starting one, under name (or a name like it, if it's
 /// taken).
-pub fn probe(name: &str) -> Result<jack::Client, String> {
+pub fn probe(name: &str) -> io::Result<jack::Client> {
     jack::Client::new(name, jack::ClientOptions::NO_START_SERVER)
         .map(|(c, _)| c)
-        .map_err(|e| format!("can't connect to JACK ({e}); is jackd running?"))
+        .map_err(|e| io::Error::other(format!("can't connect to JACK ({e}); is jackd running?")))
 }
 
 /// The clients with ports, apart from the hardware (`system`), by name.
@@ -67,7 +68,7 @@ pub fn holder(probe_name: &str, names: &[&str]) -> Option<String> {
 /// it running. It returns once the server answers probe_name's client, with the offset in log
 /// where this run's output begins. A jackd that stops at once, or doesn't answer within 10 s
 /// (then it's sent SIGTERM), is an error with the log's tail.
-pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -> Result<u64, String> {
+pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -> io::Result<u64> {
     if start.settings.realtime {
         let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
         // SAFETY: getrlimit only writes the struct it's given.
@@ -94,13 +95,13 @@ pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -
     }
 
     if let Some(dir) = log.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        fs::create_dir_all(dir).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", dir.display())))?;
     }
     let mut logf = OpenOptions::new()
         .append(true)
         .create(true)
         .open(log)
-        .map_err(|e| format!("{}: {e}", log.display()))?;
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", log.display())))?;
     let from = logf.metadata().map(|m| m.len()).unwrap_or(0);
     // The interface, wherever it's plugged in now.
     let mut settings = start.settings.clone();
@@ -115,7 +116,7 @@ pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -
 
     let mut cmd = Command::new(&args[0]);
     cmd.args(&args[1..]).stdin(Stdio::null());
-    cmd.stdout(logf.try_clone().map_err(|e| e.to_string())?).stderr(logf);
+    cmd.stdout(logf.try_clone()?).stderr(logf);
     // SAFETY: setsid is async-signal-safe: a session of its own, so no hangup from this terminal.
     unsafe {
         cmd.pre_exec(|| {
@@ -123,12 +124,12 @@ pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -
             Ok(())
         });
     }
-    let mut child = cmd.spawn().map_err(|e| format!("{}: {e}", args[0]))?;
+    let mut child = cmd.spawn().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", args[0])))?;
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         thread::sleep(Duration::from_millis(200));
         if let Ok(Some(_)) = child.try_wait() {
-            return Err(format!("jackd stopped straight away:\n{}", tail(log, from)));
+            return Err(io::Error::other(format!("jackd stopped straight away:\n{}", tail(log, from))));
         }
         if probe(probe_name).is_ok() {
             let _ = writeln!(out, "JACK is running (pid {}), log in {}", child.id(), log.display());
@@ -141,21 +142,24 @@ pub fn start(start: &Start, probe_name: &str, log: &Path, out: &mut dyn Write) -
         if Instant::now() > deadline {
             // SAFETY: a signal to the jackd just started, by its pid.
             unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
-            return Err(format!("JACK didn't come up within 10 s:\n{}", tail(log, from)));
+            return Err(io::Error::other(format!("JACK didn't come up within 10 s:\n{}", tail(log, from))));
         }
     }
 }
 
 /// Stops the running jackd with SIGTERM, by the pid found, and waits up to 5 s for it to go. It
 /// refuses while any client in refuse is attached, unless force.
-pub fn stop(probe_name: &str, refuse: &[&str], force: bool) -> Result<(), String> {
-    let Some((pid, _)) = find() else { return Err("no jackd is running".into()) };
+pub fn stop(probe_name: &str, refuse: &[&str], force: bool) -> io::Result<()> {
+    let Some((pid, _)) = find() else { return Err(io::Error::other("no jackd is running")) };
     if !force && let Some(c) = holder(probe_name, refuse) {
-        return Err(format!("{c} is attached to JACK; stop it first"));
+        return Err(io::Error::other(format!("{c} is attached to JACK; stop it first")));
     }
     // SAFETY: a signal to the jackd found by its name, by its pid.
     if unsafe { libc::kill(pid, libc::SIGTERM) } != 0 {
-        return Err(format!("can't stop jackd (pid {pid}): {}", std::io::Error::last_os_error()));
+        return Err(io::Error::other(format!(
+            "can't stop jackd (pid {pid}): {}",
+            std::io::Error::last_os_error()
+        )));
     }
     for _ in 0..50 {
         if gone(pid) {
@@ -163,5 +167,5 @@ pub fn stop(probe_name: &str, refuse: &[&str], force: bool) -> Result<(), String
         }
         thread::sleep(Duration::from_millis(100));
     }
-    Err(format!("jackd (pid {pid}) is still running 5 s after being asked to stop"))
+    Err(io::Error::other(format!("jackd (pid {pid}) is still running 5 s after being asked to stop")))
 }

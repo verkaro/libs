@@ -52,7 +52,7 @@ fn on_a_dummy_server() {
         ..Start::default()
     };
     let mut out = Vec::new();
-    let e = jack_server::start(&bad, "asjackd-probe", &log, &mut out).unwrap_err();
+    let e = jack_server::start(&bad, "asjackd-probe", &log, &mut out).unwrap_err().to_string();
     assert!(e.contains("jackd stopped straight away"), "{e}");
     assert!(find().is_none());
 
@@ -90,7 +90,7 @@ fn on_a_dummy_server() {
     assert_eq!(holder("asjackd-ask", &["dexter"]), None);
 
     // Refused while a named client is attached; stopped once it's gone.
-    let e = jack_server::stop("asjackd-stop", &["visitor"], false).unwrap_err();
+    let e = jack_server::stop("asjackd-stop", &["visitor"], false).unwrap_err().to_string();
     assert!(e.contains("visitor is attached"), "{e}");
     assert!(find().is_some(), "still running");
     drop(_port);
@@ -100,7 +100,7 @@ fn on_a_dummy_server() {
     assert!(find().is_none(), "gone");
     assert!(eventually(secs(5), || m.shut_down()), "the monitor saw it go");
     drop(m);
-    assert_eq!(jack_server::stop("asjackd-stop", &[], false).unwrap_err(), "no jackd is running");
+    assert_eq!(jack_server::stop("asjackd-stop", &[], false).unwrap_err().to_string(), "no jackd is running");
 
     // The tests' own server, stopped by its pid when dropped.
     let d = Dummy::start("asjackd");

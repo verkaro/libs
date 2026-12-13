@@ -1,6 +1,7 @@
 //! Without JACK: connections reconciled. Moved from `jack-play`'s tests.
 
 use super::*;
+use std::io;
 
 struct Fake(BTreeSet<String>, BTreeSet<(String, String)>);
 
@@ -11,7 +12,7 @@ impl Graph for Fake {
     fn connected(&self, a: &str, b: &str) -> bool {
         self.1.contains(&(a.into(), b.into()))
     }
-    fn connect(&mut self, a: &str, b: &str) -> Result<(), String> {
+    fn connect(&mut self, a: &str, b: &str) -> io::Result<()> {
         self.1.insert((a.into(), b.into()));
         Ok(())
     }

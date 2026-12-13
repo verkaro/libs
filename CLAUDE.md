@@ -49,6 +49,16 @@ fonts (`console-setup-linux`).
   - an entry in `VENDORED.md` ("Written here, not moved" if it is new)
   - a line in `[workspace.dependencies]`
   - tests
+- **Errors** (2026-12-13, when the library became `libs`): one rule for every crate.
+  - What fails because of the system (a file, a device, a socket, the kernel, the JACK server,
+    the compositor) returns `std::io::Result`. Keep the system's own error where there is one,
+    with words added by `io::Error::new(e.kind(), …)`; otherwise `io::Error::other(…)`.
+  - What's refused because of what someone wrote or sent (a settings file, a patch line, a
+    client's command, a control list checked) returns its words for a person, as
+    `Result<_, String>`, or a type of its own when a caller needs to know where (bay's
+    `CompileError`, `core_settings::Error`). A type of its own implements `Display` and
+    `std::error::Error`.
+  - Never `unwrap` a failure a person could cause, and never a `String` for the system's.
 - **Third-party dependencies:** check `[workspace.dependencies]` first and reuse what is
   there. Otherwise vendor it and record it in `VENDORED.md`.
 - **Fixes:** a fix that a tool needs is made here, never in a tool's copy.

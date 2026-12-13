@@ -5,6 +5,7 @@
 //! `jack-play` and `jack-record` each had.
 
 use std::collections::BTreeSet;
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -15,11 +16,11 @@ mod tests;
 
 /// The client `name`, exactly, on the running server, never starting one. `Err` says why in
 /// words: no jackd, another client of the name, or JACK's own reason.
-pub fn open(name: &str) -> Result<jack::Client, String> {
+pub fn open(name: &str) -> io::Result<jack::Client> {
     let opts = ClientOptions::NO_START_SERVER | ClientOptions::USE_EXACT_NAME;
     match jack::Client::new(name, opts) {
         Ok((c, _)) => Ok(c),
-        Err(e) => Err(why_not(name, &e.to_string())),
+        Err(e) => Err(io::Error::other(why_not(name, &e.to_string()))),
     }
 }
 
@@ -116,7 +117,7 @@ impl<S: Counts> jack::NotificationHandler for Notify<S> {
 pub trait Graph {
     fn exists(&self, port: &str) -> bool;
     fn connected(&self, from: &str, to: &str) -> bool;
-    fn connect(&mut self, from: &str, to: &str) -> Result<(), String>;
+    fn connect(&mut self, from: &str, to: &str) -> io::Result<()>;
     fn disconnect(&mut self, from: &str, to: &str);
 }
 
@@ -132,8 +133,8 @@ impl Graph for JackGraph<'_> {
         self.0.port_by_name(from).is_some_and(|p| p.is_connected_to(to).unwrap_or(false))
     }
 
-    fn connect(&mut self, from: &str, to: &str) -> Result<(), String> {
-        self.0.connect_ports_by_name(from, to).map_err(|e| e.to_string())
+    fn connect(&mut self, from: &str, to: &str) -> io::Result<()> {
+        self.0.connect_ports_by_name(from, to).map_err(io::Error::other)
     }
 
     fn disconnect(&mut self, from: &str, to: &str) {

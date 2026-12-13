@@ -233,7 +233,7 @@ const TICK: i32 = 250;
 /// muntin, it runs in a window instead: the same panel, the same calls, the window's size for
 /// the screen's (Warren, 2026-11-25). `card`, `output` and `grab` mean nothing there, nor do
 /// muntin's keys, which are the compositor's.
-pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), String> {
+pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
     install_signals();
     #[cfg(feature = "wayland")]
     if ui_wayland::available() && !ui_keys::under_frame() {
@@ -245,8 +245,8 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), Strin
     let mut console = ui_kms::Console::graphics();
     let vt_ok = console.switch_by_signal(libc::SIGUSR1, libc::SIGUSR2);
     let opts = ui_kms::Options { card: o.card, output: o.output };
-    let mut scr = ui_kms::Screen::open(&opts).map_err(|e| e.to_string())?;
-    let mut keys = Keyboards::open(o.grab).map_err(|e| e.to_string())?;
+    let mut scr = ui_kms::Screen::open(&opts)?;
+    let mut keys = Keyboards::open(o.grab)?;
     if o.grab && !vt_ok {
         // Grabbed keys never reach the kernel, and with no console to switch through, Ctrl+Alt+F*n*
         // can't work: say how out.
@@ -380,13 +380,13 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> Result<(), Strin
             if dirty {
                 panel.draw(&mut canvas.surface());
             }
-            let fr = scr.back().map_err(|e| e.to_string())?;
+            let fr = scr.back()?;
             let mut sf = Surface { w: fr.width, h: fr.height, stride: fr.stride, px: fr.px };
             sf.copy_from(&canvas.surface());
             if let Some((x, y)) = cursor {
                 ui_paint::cursor(&mut sf, x, y, cursor_px);
             }
-            scr.present().map_err(|e| e.to_string())?;
+            scr.present()?;
             dirty = false;
             shown_cursor = cursor;
         }

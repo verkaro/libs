@@ -11,6 +11,7 @@
 //! what was read before (frames lost, or a new ring after JACK came back).
 
 use std::collections::BTreeSet;
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -70,10 +71,10 @@ pub fn links(name: &str, left: &[String], right: &[String]) -> BTreeSet<(String,
 /// The audio ports of the JACK server that give audio out, which the inputs can be connected
 /// to, in the server's order (the sound card's first). A client is opened to look and closed at
 /// once; `Err` says why if JACK isn't there.
-pub fn sources() -> Result<Vec<String>, String> {
+pub fn sources() -> io::Result<Vec<String>> {
     let opts = ClientOptions::NO_START_SERVER;
-    let (c, _) =
-        jack::Client::new("as-jack-capture-ports", opts).map_err(|_| "JACK isn't running".to_string())?;
+    let (c, _) = jack::Client::new("as-jack-capture-ports", opts)
+        .map_err(|_| io::Error::other("JACK isn't running"))?;
     let all = c.ports(None, Some(AUDIO_TYPE), jack::PortFlags::IS_OUTPUT);
     let physical = c.ports(None, Some(AUDIO_TYPE), jack::PortFlags::IS_OUTPUT | jack::PortFlags::IS_PHYSICAL);
     let mut out = physical.clone();
@@ -273,10 +274,13 @@ struct Session {
 }
 
 impl Session {
-    fn open(k: &mut Keeper) -> Result<Session, String> {
+    fn open(k: &mut Keeper) -> io::Result<Session> {
         let client = jack_client::open(&k.name)?;
-        let reg =
-            |name: &str| client.register_port(name, AudioIn::default()).map_err(|e| format!("{name}: {e}"));
+        let reg = |name: &str| {
+            client
+                .register_port(name, AudioIn::default())
+                .map_err(|e| io::Error::other(format!("{name}: {e}")))
+        };
         let ins = [reg(IN[0])?, reg(IN[1])?];
         let rate = client.sample_rate();
         let slots = 2 * (k.seconds * rate as f64).ceil() as usize;
@@ -287,7 +291,7 @@ impl Session {
         let period = client.buffer_size();
         let active = client
             .activate_async(Notify(notices.clone()), handler)
-            .map_err(|e| format!("can't activate the client: {e}"))?;
+            .map_err(|e| io::Error::other(format!("can't activate the client: {e}")))?;
         k.status.rate.store(rate, Ordering::Relaxed);
         k.status.period.store(period, Ordering::Relaxed);
         k.status.session.fetch_add(1, Ordering::Release);
