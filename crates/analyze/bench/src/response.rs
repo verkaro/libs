@@ -127,7 +127,7 @@ pub fn thirds(mag: &[f64], n: usize, rate: u32) -> Vec<(f64, f64)> {
                 s += v * v;
                 c += 1;
             }
-            (f, 10.0 * libm::log10((s / c as f64).max(1e-30)))
+            (f, core_units::power_to_db_floored(s / c as f64))
         })
         .collect()
 }

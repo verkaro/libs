@@ -125,7 +125,7 @@ impl Take {
         let (from, to) = kept(&ir, self.rate, self.onset, self.cut);
         let ms = (self.rate / 1000) as usize;
         let fade_out = ((to - from) / 10).clamp(1, 50 * ms);
-        let gain = 10f64.powf(TRIM_PEAK_DB / 20.0) / loudest(&ir, from, to);
+        let gain = core_units::db_to_gain(TRIM_PEAK_DB) / loudest(&ir, from, to);
         let cut = ir
             .iter()
             .map(|c| {
@@ -138,7 +138,7 @@ impl Take {
                     .collect()
             })
             .collect();
-        Trimmed { ir: cut, from, to, gain: 20.0 * gain.log10() }
+        Trimmed { ir: cut, from, to, gain: core_units::gain_to_db(gain) }
     }
 }
 
@@ -531,7 +531,7 @@ fn take(
                 .zip(&middle)
                 .map(|(a, b)| a.iter().zip(b).map(|(x, y)| x - y).collect())
                 .collect();
-            Some(10.0 * (energy(&diff) / energy(&middle).max(1e-300)).log10())
+            Some(core_units::power_to_db(energy(&diff) / energy(&middle).max(1e-300)))
         })
         .collect();
     // With three or more, only a sweep's spoiled slices are left out (`slices.rs`). A sweep
@@ -577,7 +577,7 @@ fn take(
     let ones: f64 = irs.iter().zip(&used).filter(|(_, u)| **u).map(|(ir, _)| end(ir)).sum();
     let count = used.iter().filter(|u| **u).count();
     let quieter = (irs.len() > 1)
-        .then(|| 10.0 * (ones / count as f64 / end(&kept_heard).max(1e-300)).max(1e-300).log10());
+        .then(|| core_units::power_to_db((ones / count as f64 / end(&kept_heard).max(1e-300)).max(1e-300)));
     let ir = decode(mics, &kept_heard);
     let sound: Vec<Vec<f32>> = ir.iter().map(|c| c.iter().map(|v| *v as f32).collect()).collect();
     let rate = fs as u32;

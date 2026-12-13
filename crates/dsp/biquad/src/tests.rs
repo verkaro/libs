@@ -2,9 +2,7 @@
 
 use super::*;
 
-fn db(v: f64) -> f64 {
-    20.0 * libm::log10(v)
-}
+use core_units::gain_to_db as db;
 
 #[test]
 fn a_shelf_follows_its_analog_curve_and_levels_off() {

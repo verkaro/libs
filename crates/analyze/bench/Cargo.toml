@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Measuring hardware against a model: known signals played and recorded sample-locked over JACK, each capture checked at once, and captures reduced to figures and pictures the same way for the unit and for a model"
 
 [dependencies]
+core-units.workspace = true
 dsp-conv.workspace = true
 analyze-testkit.workspace = true
 jack-client.workspace = true

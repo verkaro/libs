@@ -7,4 +7,5 @@ rust-version.workspace = true
 description = "Finds what was never sound in a recording: clicks, single-sample errors, glitches, by where and how high"
 
 [dependencies]
+core-units.workspace = true
 libm.workspace = true

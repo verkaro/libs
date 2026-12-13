@@ -11,4 +11,5 @@ libm.workspace = true
 realfft.workspace = true
 
 [dev-dependencies]
+core-units.workspace = true
 analyze-testkit.workspace = true

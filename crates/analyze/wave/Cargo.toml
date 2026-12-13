@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "A waveform's numbers: the lowest and highest sample a column, from memory or from a file's span, and a whole file's overview with its cache"
 
 [dependencies]
+core-units.workspace = true
 file-flac.workspace = true
 core-keep.workspace = true
 file-wav.workspace = true

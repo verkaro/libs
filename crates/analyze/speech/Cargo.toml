@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Where a voice is speaking: voiced frames and phrases from a stem's band powers, against its own noise floor"
 
 [dependencies]
+core-units.workspace = true
 analyze-bands.workspace = true
 libm.workspace = true
 

@@ -194,9 +194,7 @@ mod tests {
             .collect()
     }
 
-    fn db(x: f64) -> f64 {
-        20.0 * x.log10()
-    }
+    use core_units::gain_to_db as db;
 
     /// The worst difference from a tone of `hz` at 0.5, away from the ends, in dB of it.
     fn worst(got: &[f32], hz: f64) -> f64 {

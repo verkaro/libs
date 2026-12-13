@@ -109,6 +109,9 @@ their old names, so nothing on a running machine changes.
   appear, write-and-rename.
 - `core-time`: local wall-clock time through the C library, in the formats Dexter's files
   use.
+- `core-units`: decibels to a gain or a power and back, through `libm` so a number is the same on
+  every machine; plain (−∞ for zero) or floored at −300 dB. The family's one copy: the crates
+  that had their own now call it, and keep their old names for it (`analyze_loudness::db`).
 - `core-settings`: detented settings: versioned detent tables with their plain words, strict TOML
   snapshots, and an ID that's the same for any two that sound the same.
 - `core-rng`: variation from a seed, a pure function of the seed, the voice and the pass.

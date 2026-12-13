@@ -9,9 +9,7 @@ fn layout(rate: u32) -> Layout {
     Layout::erb(rate, 24, 50.0, 16_000.0).unwrap()
 }
 
-fn db(p: f64) -> f64 {
-    10.0 * libm::log10(p.max(1e-30))
-}
+use core_units::power_to_db_floored as db;
 
 /// A band's mean power over the frames from `from` on.
 fn mean_band(bands: &[f32], nb: usize, b: usize, from: usize) -> f64 {

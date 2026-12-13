@@ -17,11 +17,7 @@ pub mod measure;
 pub mod signal;
 
 /// A level as dB (1.0 is 0 dB).
-pub fn db(level: f64) -> f64 {
-    20.0 * libm::log10(level)
-}
+pub use core_units::gain_to_db as db;
 
 /// dB as a level.
-pub fn level(db: f64) -> f64 {
-    libm::pow(10.0, db / 20.0)
-}
+pub use core_units::db_to_gain as level;

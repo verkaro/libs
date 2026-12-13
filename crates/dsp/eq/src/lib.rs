@@ -306,9 +306,7 @@ pub struct Readouts {
 }
 
 /// A level in dB, never below −300.
-fn db(v: f64) -> f64 {
-    20.0 * libm::log10(v.max(1e-15))
-}
+use core_units::gain_to_db_floored as db;
 
 /// One band's sections, as run: none when the band is out or flat.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -457,7 +455,7 @@ impl Eq {
     /// ramps over 5 ms. Allocates nothing; may run on the audio thread.
     pub fn set(&mut self, s: &Settings) {
         let s = s.held();
-        let trim = if s.on { libm::pow(10.0, s.trim / 20.0) } else { 1.0 };
+        let trim = if s.on { core_units::db_to_gain(s.trim) } else { 1.0 };
         if trim != self.trim.target() {
             self.trim.retarget(trim);
         }

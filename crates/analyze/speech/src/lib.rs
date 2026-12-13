@@ -47,7 +47,7 @@ pub struct Speech {
 
 /// `10 log10(p)`, `p` floored at 1e-20, then clamped below at −120 dB.
 fn feature_db(p: f64) -> f64 {
-    (10.0 * libm::log10(p.max(1e-20))).max(-120.0)
+    core_units::power_to_db(p.max(1e-20)).max(-120.0)
 }
 
 /// Finds the voiced frames and phrases in `bands`, `layout.bands()` powers a frame, frame after

@@ -3,9 +3,7 @@
 
 use super::*;
 
-fn db_of(x: f64) -> f64 {
-    20.0 * x.log10()
-}
+use core_units::gain_to_db as db_of;
 
 #[test]
 fn the_wall_and_the_opening_never_notch() {

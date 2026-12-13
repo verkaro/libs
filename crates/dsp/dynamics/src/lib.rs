@@ -126,7 +126,7 @@ impl Knee {
 /// A peak level: `20·log10|v|`, never below −300 dB. A sine of peak 1.0 reads 0.
 #[inline]
 pub fn peak_db(v: f64) -> f64 {
-    20.0 * libm::log10(v.abs().max(1e-15))
+    core_units::gain_to_db_floored(v)
 }
 
 /// A mean-square detector: branching one-poles on the square (the attack's when the square is
@@ -164,7 +164,7 @@ impl MeanSquare {
     /// The level, `10·log10(2·ms)`, never below −300 dB.
     #[inline]
     pub fn db(&self) -> f64 {
-        10.0 * libm::log10((2.0 * self.ms).max(1e-30))
+        core_units::power_to_db_floored(2.0 * self.ms)
     }
 
     /// The state, the mean square.
@@ -250,7 +250,7 @@ impl Follower {
 /// A reduction in dB as a gain: `10^(−ρ/20)`, and exactly 1.0 at `ρ == 0`, without a call.
 #[inline]
 pub fn gain(rho: f64) -> f64 {
-    if rho == 0.0 { 1.0 } else { libm::pow(10.0, -rho / 20.0) }
+    if rho == 0.0 { 1.0 } else { core_units::db_to_gain(-rho) }
 }
 
 /// The 10 ms equal-gain crossfade (`specs/shared.md`, "Ramps"): between two states of a unit (In

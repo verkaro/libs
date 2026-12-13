@@ -78,7 +78,7 @@ fn decay(c: &[Vec<f32>], ranges: &[Option<(usize, usize)>], onset: usize) -> Vec
         .map(|r| {
             let (first, _) = (*r)?;
             (first >= onset && whole > 0.0 && left[first] > 0.0)
-                .then(|| (10.0 * (left[first] / whole).log10()) as f32)
+                .then(|| core_units::power_to_db(left[first] / whole) as f32)
         })
         .collect()
 }

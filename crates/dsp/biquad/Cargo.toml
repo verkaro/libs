@@ -7,4 +7,5 @@ rust-version.workspace = true
 description = "Minimum-phase first- and second-order filters in f64: shelves and their exact inverses, peaks, second-order high- and low-passes and shelves by the bilinear transform, Butterworth sections, a matched low-pass, and matched bells and shelves"
 
 [dependencies]
+core-units.workspace = true
 libm.workspace = true

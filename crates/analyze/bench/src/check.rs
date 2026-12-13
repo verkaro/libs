@@ -65,10 +65,10 @@ pub fn aligned<'a>(c: &'a Capture, f: &Found) -> &'a [f64] {
 /// The level of `x`, sine-referenced dBFS: `10·log10(2·mean square)`.
 pub fn power_db(x: &[f64]) -> f64 {
     if x.is_empty() {
-        return -300.0;
+        return core_units::FLOOR_DB;
     }
     let ms = x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64;
-    10.0 * libm::log10((2.0 * ms).max(1e-30))
+    core_units::power_to_db_floored(2.0 * ms)
 }
 
 /// The calibration from the loopback's `silence`, `sweep` and `steps` captures, each with the

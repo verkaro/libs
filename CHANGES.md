@@ -6,6 +6,13 @@ the git log.
 
 ## 2026-12-13
 
+- `core-units`, new: `db_to_gain`, `gain_to_db`, `db_to_power`, `power_to_db`, the `_floored`
+  pair (never below `FLOOR_DB`, −300). The crates that had their own dB helpers call it. The
+  public ones stay under their old names as re-exports (`analyze_loudness::db`,
+  `analyze_testkit::{db, level}`, `dsp_dynamics::rigs::{db, level}`, `room_opening::db`), so
+  nothing for a tool to do; a tool with its own copy can take `core-units` when it next moves.
+  Where a crate used the standard library's `log10` or `powf` it now goes through `libm`, like
+  the rest: every test and reference file still matches.
 - **Every crate renamed, and the suites merged into one repository, `libs`** (Warren,
   2026-12-13). `suite-audio-libs` is now `https://github.com/verkaro/libs` (GitHub forwards the old
   address); `suite-light-panel` and `suite-aes67` are merged in with their history, and stay

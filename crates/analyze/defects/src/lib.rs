@@ -70,7 +70,7 @@ impl Finder {
             channel,
             half: ((AROUND * rate as f64) / 2.0) as usize,
             within: (WITHIN * rate as f64).ceil() as usize,
-            ratio: libm::pow(10.0, ABOVE_DB / 20.0),
+            ratio: core_units::db_to_gain(ABOVE_DB),
             x: vec![],
             sums: vec![0.0],
             base: 0,
@@ -126,8 +126,11 @@ impl Finder {
                 }
                 if b - a <= within {
                     let peak_at = (a..b).max_by(|&i, &j| x(i).abs().total_cmp(&x(j).abs())).unwrap();
-                    let above =
-                        if rms == 0.0 { f64::INFINITY } else { 20.0 * libm::log10(x(peak_at).abs() / rms) };
+                    let above = if rms == 0.0 {
+                        f64::INFINITY
+                    } else {
+                        core_units::gain_to_db(x(peak_at).abs() / rms)
+                    };
                     self.found.push(Defect {
                         channel: self.channel,
                         frame: peak_at,
@@ -207,7 +210,7 @@ mod tests {
             sums.push(sums.last().unwrap() + v * v);
         }
         let energy = |a: usize, b: usize| sums[b] - sums[a];
-        let ratio = libm::pow(10.0, ABOVE_DB / 20.0);
+        let ratio = core_units::db_to_gain(ABOVE_DB);
         let mut found = vec![];
         let mut k = 0;
         while k < n {
@@ -230,8 +233,11 @@ mod tests {
                 }
                 if b - a <= within {
                     let peak_at = (a..b).max_by(|&i, &j| x[i].abs().total_cmp(&x[j].abs())).unwrap();
-                    let above =
-                        if rms == 0.0 { f64::INFINITY } else { 20.0 * libm::log10(x[peak_at].abs() / rms) };
+                    let above = if rms == 0.0 {
+                        f64::INFINITY
+                    } else {
+                        core_units::gain_to_db(x[peak_at].abs() / rms)
+                    };
                     found.push(Defect { channel: 0, frame: peak_at, peak: x[peak_at], above_db: above });
                 }
                 k = b.max(k + 1);

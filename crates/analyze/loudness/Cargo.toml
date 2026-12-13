@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Integrated loudness (ITU-R BS.1770-4, gated), its per-channel mean, true peak, and the trim to a reference"
 
 [dependencies]
+core-units.workspace = true
 dsp-biquad.workspace = true
 dsp-resample.workspace = true
 libm.workspace = true

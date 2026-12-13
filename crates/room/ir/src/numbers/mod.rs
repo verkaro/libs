@@ -73,9 +73,7 @@ pub struct Numbers {
     pub gain: f64,
 }
 
-fn db(x: f64) -> f64 {
-    if x > 0.0 { 10.0 * x.log10() } else { -300.0 }
-}
+use core_units::power_to_db_floored as db;
 
 /// The IR's numbers. `sound` at `rate`, one channel or two.
 pub fn describe(sound: &[Vec<f32>], rate: u32) -> Numbers {
@@ -286,8 +284,8 @@ impl Decay {
         // What's beyond the cut, made up by the line: its energy from the cut on.
         let (beyond, beyond_moment) = match fit {
             Some((a, b)) if cut < n => {
-                let r = 10f64.powf(b / 10.0);
-                let at = 10f64.powf((a + b * cut as f64) / 10.0);
+                let r = core_units::db_to_power(b);
+                let at = core_units::db_to_power(a + b * cut as f64);
                 let k = (cut - onset) as f64;
                 (at / (1.0 - r), at * (k / (1.0 - r) + r / ((1.0 - r) * (1.0 - r))))
             }

@@ -16,9 +16,7 @@ fn worst(got: &[f64], want: &[f64], rate: u32) -> f64 {
     got[edge..got.len() - edge].iter().zip(&want[edge..]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
 }
 
-fn db(x: f64) -> f64 {
-    20.0 * x.log10()
-}
+use core_units::gain_to_db as db;
 
 #[test]
 fn a_sound_converted_is_the_same_sound_at_the_new_rate() {

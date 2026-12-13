@@ -72,7 +72,7 @@ impl Levels {
 }
 
 fn db(g: f32) -> Option<f64> {
-    (g > 0.0).then(|| 20.0 * (g as f64).log10())
+    (g > 0.0).then(|| core_units::gain_to_db(g as f64))
 }
 
 /// Each mono mix the plan uses, with its gain on every mixer input (raw), for levels: the tape

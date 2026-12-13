@@ -8,3 +8,6 @@ description = "Sample-rate conversion for the Dexter tools: an exact polyphase w
 
 [dependencies]
 libm.workspace = true
+
+[dev-dependencies]
+core-units.workspace = true

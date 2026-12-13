@@ -75,6 +75,9 @@ For BRR's step 6, with `git show`:
 
 Written here, not moved:
 
+- `crates/core/units` (`core-units`, 2026-12-13): decibels to gain and power and back, to
+  replace the copies in opening, ir, sweep, focusrite, speech, testkit, wave, loudness, defects,
+  bench, eq, dynamics, biquad and their tests.
 - `as-flac`'s `read` (2026-10-29, at BRR's code review): FLAC read through `claxon`, whole,
   as floats; a stream cut short keeps its whole frames.
 - `crates/ir` (`as-ir`, 2026-10-29): true stereo folded, unit energy, the onset, and the echoes

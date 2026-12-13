@@ -23,6 +23,7 @@ core-keep = { path = "crates/core/keep" }
 core-rng = { path = "crates/core/rng" }
 core-settings = { path = "crates/core/settings" }
 core-time = { path = "crates/core/time" }
+core-units = { path = "crates/core/units" }
 dsp-biquad = { path = "crates/dsp/biquad" }
 dsp-control = { path = "crates/dsp/control" }
 dsp-conv = { path = "crates/dsp/conv" }

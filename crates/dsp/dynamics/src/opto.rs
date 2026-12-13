@@ -369,7 +369,7 @@ impl Opto {
     pub fn set(&mut self, s: &Settings) {
         let s = s.held();
         self.sent = s;
-        let (t, m) = (s.threshold(), libm::pow(10.0, s.rack.gain / 20.0));
+        let (t, m) = (s.threshold(), core_units::db_to_gain(s.rack.gain));
         if self.fresh {
             self.thr.jump(t);
             self.makeup.jump(m);

@@ -258,9 +258,7 @@ pub fn true_peak(x: &[f64], rate: u32) -> f64 {
 }
 
 /// A level as dB (1.0 is 0 dB), −∞ for 0.
-pub fn db(level: f64) -> f64 {
-    20.0 * libm::log10(level)
-}
+pub use core_units::gain_to_db as db;
 
 /// One channel's K-weighted mean square in each block.
 struct Blocks {
@@ -281,7 +279,7 @@ fn joint(chs: &[&Blocks]) -> Vec<f64> {
 }
 
 fn lufs(z: f64) -> f64 {
-    -0.691 + 10.0 * libm::log10(z)
+    -0.691 + core_units::power_to_db(z)
 }
 
 /// The gated loudness of block powers (ungated if `short`), `None` if nothing passes.

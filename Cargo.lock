@@ -36,6 +36,7 @@ name = "analyze-bands"
 version = "0.1.0"
 dependencies = [
  "analyze-testkit",
+ "core-units",
  "libm",
  "realfft",
 ]
@@ -46,6 +47,7 @@ version = "0.1.0"
 dependencies = [
  "analyze-testkit",
  "core-keep",
+ "core-units",
  "dsp-biquad",
  "dsp-conv",
  "file-wav",
@@ -64,6 +66,7 @@ dependencies = [
 name = "analyze-defects"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "libm",
 ]
 
@@ -71,6 +74,7 @@ dependencies = [
 name = "analyze-loudness"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "dsp-biquad",
  "dsp-resample",
  "libm",
@@ -86,6 +90,7 @@ version = "0.1.0"
 dependencies = [
  "analyze-bands",
  "analyze-testkit",
+ "core-units",
  "libm",
 ]
 
@@ -93,6 +98,7 @@ dependencies = [
 name = "analyze-testkit"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "dsp-biquad",
  "libm",
  "realfft",
@@ -105,6 +111,7 @@ version = "0.1.0"
 dependencies = [
  "claxon",
  "core-keep",
+ "core-units",
  "file-flac",
  "file-wav",
  "sha2",
@@ -193,6 +200,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "core-units"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -231,6 +245,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 name = "dsp-biquad"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "libm",
 ]
 
@@ -253,6 +268,7 @@ name = "dsp-dynamics"
 version = "0.1.0"
 dependencies = [
  "analyze-testkit",
+ "core-units",
  "dsp-biquad",
  "dsp-control",
  "libm",
@@ -264,6 +280,7 @@ name = "dsp-eq"
 version = "0.1.0"
 dependencies = [
  "analyze-testkit",
+ "core-units",
  "dsp-biquad",
  "dsp-control",
  "libm",
@@ -273,6 +290,7 @@ dependencies = [
 name = "dsp-resample"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "libm",
 ]
 
@@ -342,6 +360,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 name = "hw-focusrite"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "jack",
  "libc",
  "rtrb",
@@ -615,17 +634,22 @@ dependencies = [
 name = "room-ir"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "realfft",
 ]
 
 [[package]]
 name = "room-opening"
 version = "0.1.0"
+dependencies = [
+ "core-units",
+]
 
 [[package]]
 name = "room-sweep"
 version = "0.1.0"
 dependencies = [
+ "core-units",
  "libm",
  "realfft",
  "room-ir",

@@ -308,7 +308,7 @@ pub fn response(s: &Settings, rate: f64, hz: f64, g: f64) -> f64 {
     let den = dr * dr + di * di;
     let (br, bi) = ((nr * dr + ni * di) / den, (ni * dr - nr * di) / den);
     let (hr, hi) = (1.0 - (1.0 - g) * br, -(1.0 - g) * bi);
-    10.0 * libm::log10((hr * hr + hi * hi).max(1e-30))
+    core_units::power_to_db_floored(hr * hr + hi * hi)
 }
 
 /// The de-esser, one or two channels.

@@ -89,7 +89,7 @@ impl Meter {
         if raw <= 0 || self.max <= 0 {
             return METER_FLOOR_DB;
         }
-        (20.0 * (raw as f64 / self.max as f64).log10()).max(METER_FLOOR_DB)
+        core_units::gain_to_db(raw as f64 / self.max as f64).max(METER_FLOOR_DB)
     }
 
     /// Whether a raw value is full scale: a clip, or as near one as the meter can say.

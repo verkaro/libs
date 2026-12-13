@@ -50,7 +50,7 @@ impl First {
             return First::IDENTITY;
         }
         let wz = 2.0 * PI * zero_hz;
-        let wp = wz * libm::pow(10.0, gain_db / 20.0);
+        let wp = wz * core_units::db_to_gain(gain_db);
         let k = wz / libm::tan(wz / (2.0 * rate));
         let d = 1.0 + k / wp;
         First { b0: (1.0 + k / wz) / d, b1: (1.0 - k / wz) / d, a1: (1.0 - k / wp) / d }

@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "A room measured by a sine sweep: the sweep, the family's one deconvolution, and the IR made from a recording of the sweeps, kept uncut with its numbers"
 
 [dependencies]
+core-units.workspace = true
 room-ir.workspace = true
 libm.workspace = true
 realfft.workspace = true

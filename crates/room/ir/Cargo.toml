@@ -7,4 +7,5 @@ rust-version.workspace = true
 description = "An IR made ready: true stereo folded, its level at unit energy, its onset, its echoes without its direct sound, and its numbers after ISO 3382-1"
 
 [dependencies]
+core-units.workspace = true
 realfft.workspace = true

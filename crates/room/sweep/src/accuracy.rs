@@ -238,7 +238,7 @@ pub fn compare(got: &[f64], lead: usize, h: &[f64], rate: f64) -> Figures {
     let turned: Vec<Complex<f64>> =
         (0..g.len()).map(|k| g[k] * Complex::from_polar(1.0, 2.0 * PI * hz(k) / rate * late)).collect();
     let diff: Vec<Complex<f64>> = turned.iter().zip(&w).map(|(a, b)| a - b).collect();
-    let db = |x: f64| 10.0 * x.max(1e-30).log10();
+    let db = core_units::power_to_db_floored;
     let energy =
         |s: &[Complex<f64>]| (0..s.len()).filter(|k| inside(*k)).map(|k| s[k].norm_sqr()).sum::<f64>();
     let residual = db(energy(&diff) / energy(&w));
@@ -407,7 +407,7 @@ fn survey() {
 /// The same for the trimmed IR, put back where it was cut from and at its level.
 pub fn compare_trimmed(take: &Take, h: &[f64], rate: f64) -> Figures {
     let t = take.trimmed();
-    let gain = 10f64.powf(t.gain / 20.0);
+    let gain = core_units::db_to_gain(t.gain);
     let mut back = vec![0.0; take.heard[0].len()];
     for (i, v) in t.ir[0].iter().enumerate() {
         back[t.from + i] = *v as f64 / gain;
@@ -451,7 +451,7 @@ pub fn spoil(rec: &mut [Vec<f32>], how: &How, what: Spoil, k: u32, into: f64, se
 /// How far `a` is from `b`, against `b`, dB.
 pub fn apart(a: &[f64], b: &[f64]) -> f64 {
     let e: f64 = a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum();
-    10.0 * (e / b.iter().map(|y| y * y).sum::<f64>()).max(1e-30).log10()
+    core_units::power_to_db_floored(e / b.iter().map(|y| y * y).sum::<f64>())
 }
 
 /// Four noisy sweeps of a room, and the take made from them clean.

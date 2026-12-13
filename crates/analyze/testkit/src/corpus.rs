@@ -294,7 +294,7 @@ mod tests {
             })
             .map(|(_, a)| a * a)
             .sum();
-        10.0 * libm::log10(p)
+        core_units::power_to_db(p)
     }
 
     #[test]

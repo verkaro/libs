@@ -469,5 +469,5 @@ impl Fet {
 }
 
 fn db_gain(db: f64) -> f64 {
-    libm::pow(10.0, db / 20.0)
+    core_units::db_to_gain(db)
 }

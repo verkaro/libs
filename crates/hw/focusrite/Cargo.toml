@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "A Focusrite interface's routing and mixer, through the kernel's controls (scarlett2), with a fake card for tests"
 
 [dependencies]
+core-units.workspace = true
 libc.workspace = true
 
 [dev-dependencies]

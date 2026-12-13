@@ -13,13 +13,9 @@ pub trait Unit {
     fn gr_db(&self) -> f64;
 }
 
-pub fn level(db: f64) -> f64 {
-    libm::pow(10.0, db / 20.0)
-}
+pub use core_units::db_to_gain as level;
 
-pub fn db(v: f64) -> f64 {
-    20.0 * libm::log10(v.max(1e-15))
-}
+pub use core_units::gain_to_db_floored as db;
 
 /// One level of the stepped sine: its input in dBFS and where to read it.
 #[derive(Clone, Copy, Debug)]

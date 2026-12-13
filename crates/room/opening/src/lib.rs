@@ -110,7 +110,7 @@ pub fn heard_from(size: f64, distance: f64, side: f64) -> (f64, f64, f64) {
     let d = distance.clamp(0.25, 50.0);
     let angle = 2.0 * (size.max(0.0) / (2.0 * d)).atan();
     let width = (angle / (PI / 4.0)).clamp(0.0, 2.0);
-    (side.clamp(-1.0, 1.0), width, -20.0 * (d / REF_DISTANCE).log10())
+    (side.clamp(-1.0, 1.0), width, -core_units::gain_to_db(d / REF_DISTANCE))
 }
 
 /// Two by two gains, `[[l→L, r→L], [l→R, r→R]]`: a stereo image put on the stage.
@@ -180,15 +180,13 @@ pub fn gains(amount: f64, op: &Opening, win: &Matrix) -> Gains {
 /// past the opening, into the room, each the stops' crossfaded.
 pub fn levels(amount: f64, stops: &Stops) -> [f64; 3] {
     let (a, b, t) = stops.between(amount);
-    let to_db = |g: f64| if g > 1e-6 { 20.0 * g.log10() } else { -120.0 };
+    let to_db = |g: f64| core_units::gain_to_db(g).max(-120.0);
     let mix = |x: Option<f64>, y: Option<f64>| to_db((1.0 - t) * gain(x) + t * gain(y));
     [mix(a.wall, b.wall), mix(a.opening, b.opening), mix(a.room, b.room)]
 }
 
-/// dB to a gain.
-pub fn db(d: f64) -> f64 {
-    10f64.powf(d / 20.0)
-}
+/// dB to a gain (`core_units::db_to_gain`, kept under its old name here).
+pub use core_units::db_to_gain as db;
 
 /// The wall: a first-order low-pass (the bilinear transform of the analogue one, prewarped),
 /// −3 dB at its corner and 6 dB an octave down above it; its phase from 0 to a quarter turn

@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Gain reduction for the family's shaping units: soft-knee gain computers fed forward and back, a feedback loop corrected so its attack is the dial's at any ratio, detectors, ramps and crossfades, the same bits at any block size"
 
 [dependencies]
+core-units.workspace = true
 dsp-biquad.workspace = true
 dsp-control.workspace = true
 libm.workspace = true
