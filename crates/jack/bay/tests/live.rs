@@ -1,6 +1,7 @@
+#![cfg(feature = "jack")]
 //! The JACK backend on a dummy server of its own, never the user's: `jack_server::Dummy`,
 //! `asbaytest-<pid>`, stopped by its own pid with SIGTERM. It runs only with
-//! `SUITE_JACK_TEST=1`: `SUITE_JACK_TEST=1 cargo test -p jack-bay-jack`. With
+//! `SUITE_JACK_TEST=1`: `SUITE_JACK_TEST=1 cargo test -p jack-bay --test live`. With
 //! `JACK_DEFAULT_SERVER` set to that name and no server starting, a client can only reach the
 //! dummy one; if it doesn't come up, the test fails rather than reaching the user's.
 //!
@@ -10,8 +11,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jack::{AudioIn, AudioOut, Client, ClientOptions, MidiOut};
+use jack_bay::jack::{GraphNotices, Jack, run_on, snapshot_of};
 use jack_bay::{Backend, Options, Plan, PortType, Session, Snapshot};
-use jack_bay_jack::{GraphNotices, Jack, run_on, snapshot_of};
 use jack_server::Dummy;
 
 /// Waits until the backend's generation passes `since`.

@@ -1,6 +1,6 @@
 //! What a backend does for bay: report the graph, run plans, and say when the graph may
 //! have changed. The trait does no I/O itself; the fake backend ([`crate::fake`]) and
-//! the JACK one (`jack-bay-jack`) implement it.
+//! the JACK one (the `jack` module) implement it.
 
 use std::fmt;
 

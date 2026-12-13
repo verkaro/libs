@@ -42,7 +42,6 @@ hw-mcu = { path = "crates/hw/mcu" }
 hw-midi = { path = "crates/hw/midi" }
 hw-surface = { path = "crates/hw/surface" }
 jack-bay = { path = "crates/jack/bay" }
-jack-bay-jack = { path = "crates/jack/bay-jack" }
 jack-client = { path = "crates/jack/client" }
 jack-play = { path = "crates/jack/play" }
 jack-record = { path = "crates/jack/record" }

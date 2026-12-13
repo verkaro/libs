@@ -1,5 +1,6 @@
 //! The patch bay's JACK backend, which covers PipeWire through pipewire-jack (bay-rs's
-//! `PLAN.md` §4).
+//! `PLAN.md` §4). It was the crate jack-bay-jack (as-bay-jack before that), and is this
+//! module behind the `jack` feature since libs, 2026-12-13.
 //!
 //! Moved in from Dexter's `bay-jack` at `e98d44f` (2026-11-11), for jackbay (`RFC-as-bay.md`,
 //! b1). It's Warren's bay, bay-rs's `crates/jack` at `af5c0c7`, which Dexter vendored on
@@ -15,9 +16,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use jack::{Client, ClientOptions, ClientStatus, Control, PortFlags, PortId};
-use jack_bay::backend::execute;
-use jack_bay::{Backend, BackendError, Direction, Plan, PortType, Report, Snapshot};
+use crate::backend::execute;
+use crate::{Backend, BackendError, Direction, Plan, PortType, Report, Snapshot};
+use ::jack::{Client, ClientOptions, ClientStatus, Control, PortFlags, PortId};
 
 /// What [`Jack::open`] asks to be called; JACK adds a suffix when it's taken.
 pub const CLIENT_NAME: &str = "bay";
@@ -94,7 +95,7 @@ pub fn run_on(client: &Client, snap: &Snapshot, plan: &Plan) -> Report {
             || client.port_by_name(from).is_some_and(|p| p.get_connections().iter().any(|c| c == to));
         if connect {
             match client.connect_ports_by_name(from, to) {
-                Ok(()) | Err(jack::Error::PortAlreadyConnected(..)) => Ok(()),
+                Ok(()) | Err(::jack::Error::PortAlreadyConnected(..)) => Ok(()),
                 Err(e) => Err(e.to_string()),
             }
         } else {
@@ -111,7 +112,7 @@ pub fn run_on(client: &Client, snap: &Snapshot, plan: &Plan) -> Report {
 /// bay's own backend: a client of its own, named `bay` or as the tool says
 /// ([`Jack::open_as`]), over [`snapshot_of`] and [`run_on`], leaving its own ports out.
 pub struct Jack {
-    client: jack::AsyncClient<Notify, ()>,
+    client: ::jack::AsyncClient<Notify, ()>,
     /// `<our name>:`, to leave our own ports out.
     own: String,
     state: Arc<State>,
@@ -183,7 +184,7 @@ impl Notify {
     }
 }
 
-impl jack::NotificationHandler for Notify {
+impl ::jack::NotificationHandler for Notify {
     unsafe fn shutdown(&mut self, _: ClientStatus, _: &str) {
         self.state.shut_down.store(true, Ordering::Release);
         self.bump();

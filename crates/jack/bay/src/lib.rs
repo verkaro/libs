@@ -14,6 +14,8 @@ pub mod error;
 pub mod fake;
 pub mod fixture;
 pub mod identity;
+#[cfg(feature = "jack")]
+pub mod jack;
 pub mod matrix;
 pub mod model;
 pub mod render;

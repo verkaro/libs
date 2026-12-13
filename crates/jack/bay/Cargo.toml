@@ -4,6 +4,17 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "The patch bay: its model, patch syntax, bundles, compile, render, matrix and session, with no I/O and no audio dependencies"
+description = "The patch bay: its model, patch syntax, bundles, compile, render, matrix and session, and its JACK backend (PipeWire through pipewire-jack) behind the `jack` feature"
+
+# The model has no I/O and no audio dependencies; the JACK backend, once the crate
+# jack-bay-jack, is the `jack` module. Every tool that used the bay used both, so it's on by
+# default: `default-features = false` gives the model alone.
+[features]
+default = ["jack"]
+jack = ["dep:jack"]
 
 [dependencies]
+jack = { workspace = true, optional = true }
+
+[dev-dependencies]
+jack-server.workspace = true

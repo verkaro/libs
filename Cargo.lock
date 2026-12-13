@@ -413,13 +413,8 @@ dependencies = [
 [[package]]
 name = "jack-bay"
 version = "0.1.0"
-
-[[package]]
-name = "jack-bay-jack"
-version = "0.1.0"
 dependencies = [
  "jack",
- "jack-bay",
  "jack-server",
 ]
 
