@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-13
 
+- `ui-paint` reads PCF fonts: `Font::load` and `Font::parse` take either kind,
+  `Fonts::terminus_pcf` loads `xfonts-terminus`'s Unicode faces (about 1,300 characters each) and
+  `Fonts::filled_from` adds what they lack from the console's, which hold some they don't.
+  `Fonts::terminus` is as it was, so nothing for a tool to do unless it wants the more.
 - **One rule for errors** (`CLAUDE.md`, "Errors"): what fails because of the system is now a
   `std::io::Error`. These returned `Result<_, String>` and now return `io::Result`:
   `jack_client::open` and `Graph::connect`, `jack_server::{probe, start, stop}` and

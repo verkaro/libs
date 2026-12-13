@@ -292,8 +292,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   `outputs()` lists a card's outputs without being its master. Only `libc`: the ioctls are
   declared here and checked against the kernel's headers.
 - `ui-paint`: drawing into pixels: rectangles, rounded ones, discs, rings and arcs (a dial's
-  sweep) with smoothed edges, lines, glows, text in the console's own Terminus bitmap fonts (PSF, read at run time from
-  `/usr/share/consolefonts`), the family's dark skin (`dark`: the colours `page-kit.js` gives
+  sweep) with smoothed edges, lines, glows, text in Terminus bitmap fonts read at run time (the console's PSF from
+  `/usr/share/consolefonts`, or the fuller PCF of `xfonts-terminus`, which `Fonts::filled_from` fills out from the console's), the family's dark skin (`dark`: the colours `page-kit.js` gives
   the page, checked against `ui-page`'s script), a `Pen` that places
   rectangles and text in a box on a logical canvas, a `View` that fits a logical canvas (Dexter's 960 × 540) to the
   screen and takes a click back to it, the pointer's arrow (nothing else draws one), a PNG writer for snapshots, and the family's two meters:
@@ -358,5 +358,5 @@ SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave         # in Falkon offscree
 ```
 
 Building needs JACK2's dev package, `libjack-jackd2-dev`. `ui-paint`'s tests need Debian's
-`console-setup-linux` for the Terminus fonts. A panel on the console needs its user in the
+`console-setup-linux` for the Terminus fonts, and check the PCF ones too where `xfonts-terminus` is. A panel on the console needs its user in the
 `video` and `input` groups, and no display server holding the card.

@@ -33,7 +33,7 @@ SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave   # the page's waveform, in 
 ```
 
 Building needs JACK2's dev package (`libjack-jackd2-dev`); `ui-paint`'s tests need the Terminus
-fonts (`console-setup-linux`).
+fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
 
 ## Rules
 

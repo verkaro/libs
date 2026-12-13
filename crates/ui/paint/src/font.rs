@@ -1,6 +1,9 @@
-//! The Linux console's bitmap fonts (PC Screen Font, PSF1 and PSF2, gzipped or not), as Debian's
-//! `console-setup` installs them under `/usr/share/consolefonts`. Read at run time, so none is
-//! carried here. Terminus is the one to want: sharp at every size from 12 to 32 pixels.
+//! Bitmap fonts, read at run time, so none is carried here: the Linux console's (PC Screen
+//! Font, PSF1 and PSF2), as Debian's `console-setup` installs them under
+//! `/usr/share/consolefonts`, and the X server's PCF, as `xfonts-terminus` installs it, gzipped
+//! or not. Terminus is the one to want: sharp at every size from 12 to 32 pixels.
+
+mod pcf;
 
 use crate::{Rgb, Surface};
 use std::collections::HashMap;
@@ -49,6 +52,9 @@ impl Font {
     }
 
     pub fn parse(d: &[u8]) -> Result<Font, String> {
+        if d.starts_with(pcf::MAGIC) {
+            return pcf::parse(d);
+        }
         let u32at = |i: usize| u32::from_le_bytes(d[i..i + 4].try_into().unwrap()) as usize;
         if d.len() >= 32 && d[..4] == [0x72, 0xb5, 0x4a, 0x86] {
             let (hdr, flags, count, size, height, width) =
@@ -124,7 +130,30 @@ impl Font {
             }
             Ok(Font { width: 8, height, row_bytes: 1, glyphs, map, count })
         } else {
-            Err("not a PSF font".into())
+            Err("not a PSF or PCF font".into())
+        }
+    }
+
+    /// Takes `other`'s glyph for each character this font lacks, if their cells are the same.
+    fn fill_from(&mut self, other: &Font) {
+        if (self.width, self.height) != (other.width, other.height) {
+            return;
+        }
+        let size = self.row_bytes * self.height;
+        // Their glyph, and where it now is here: one glyph may draw several characters.
+        let mut taken = HashMap::new();
+        for (&c, &g) in &other.map {
+            if self.map.contains_key(&c) {
+                continue;
+            }
+            let Some(glyph) = other.glyphs.get(g * size..(g + 1) * size) else { continue };
+            let here = *taken.entry(g).or_insert_with(|| {
+                self.glyphs.truncate(self.count * size);
+                self.glyphs.extend_from_slice(glyph);
+                self.count += 1;
+                self.count - 1
+            });
+            self.map.insert(c, here);
         }
     }
 
@@ -205,6 +234,9 @@ pub struct Fonts {
 /// Where Debian keeps the console's fonts.
 pub const CONSOLE_FONTS: &str = "/usr/share/consolefonts";
 
+/// Where Debian's `xfonts-terminus` puts its faces.
+pub const X11_FONTS: &str = "/usr/share/fonts/X11/misc";
+
 impl Fonts {
     /// Terminus from `dir` (default [`CONSOLE_FONTS`]): every `Uni2-Terminus*` and
     /// `Uni2-TerminusBold*` there, the VGA-shaped variants left out.
@@ -227,9 +259,61 @@ impl Fonts {
                 dir.display()
             )));
         }
+        Ok(Fonts::by_height(regular, bold))
+    }
+
+    /// Terminus from `xfonts-terminus`'s PCF files in `dir` (default [`X11_FONTS`]): the Unicode
+    /// faces, `ter-u*n` and `ter-u*b`, which hold far more characters than the console's. An
+    /// error of kind `NotFound` when there are none, for a caller to fall back on
+    /// [`Fonts::terminus`].
+    pub fn terminus_pcf(dir: Option<&Path>) -> io::Result<Fonts> {
+        let dir = dir.map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from(X11_FONTS));
+        let none = || {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("no Terminus PCF fonts in {} (Debian: apt install xfonts-terminus)", dir.display()),
+            )
+        };
+        let mut regular = Vec::new();
+        let mut bold = Vec::new();
+        for e in std::fs::read_dir(&dir)? {
+            let p = e?.path();
+            let Some(n) = p.file_name().and_then(|n| n.to_str()) else { continue };
+            let n = n.strip_suffix(".gz").unwrap_or(n);
+            let Some(face) = n.strip_prefix("ter-u").and_then(|n| n.strip_suffix("_unicode.pcf")) else {
+                continue;
+            };
+            let set = if face.ends_with('n') {
+                &mut regular
+            } else if face.ends_with('b') {
+                &mut bold
+            } else {
+                continue;
+            };
+            set.push(Font::load(&p)?);
+        }
+        if regular.is_empty() && bold.is_empty() {
+            return Err(none());
+        }
+        Ok(Fonts::by_height(regular, bold))
+    }
+
+    /// Each face with the characters it lacks taken from `other`'s of the same size and weight.
+    /// The PCF faces hold hundreds more than the console's, but not all the console's: filled
+    /// from those, they lose none.
+    pub fn filled_from(mut self, other: &Fonts) -> Fonts {
+        for (mine, theirs) in [(&mut self.regular, &other.regular), (&mut self.bold, &other.bold)] {
+            for face in mine {
+                theirs.iter().for_each(|f| face.fill_from(f));
+            }
+        }
+        self
+    }
+
+    fn by_height(mut regular: Vec<Font>, mut bold: Vec<Font>) -> Fonts {
         regular.sort_by_key(|f| f.height);
         bold.sort_by_key(|f| f.height);
-        Ok(Fonts { regular, bold })
+        Fonts { regular, bold }
     }
 
     /// For a terminal's grid on a screen of `w` × `h` pixels: the largest regular Terminus that
@@ -269,6 +353,84 @@ impl Fonts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pcf_faces_are_found_by_name_and_read_gzipped_or_not() {
+        let dir = std::env::temp_dir().join(format!("ui-paint-pcf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let none = Fonts::terminus_pcf(Some(&dir)).err().unwrap();
+        assert_eq!(none.kind(), io::ErrorKind::NotFound);
+        let face = pcf::tests::file(0);
+        // A gzip of one stored block: all that's asked of it is to be unpacked.
+        let mut gz = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 1];
+        gz.extend((face.len() as u16).to_le_bytes());
+        gz.extend((!(face.len() as u16)).to_le_bytes());
+        gz.extend(&face);
+        gz.extend([0; 8]);
+        std::fs::write(dir.join("ter-u16n_unicode.pcf.gz"), &gz).unwrap();
+        std::fs::write(dir.join("ter-u16b_unicode.pcf"), &face).unwrap();
+        std::fs::write(dir.join("ter-u16n_iso-8859-1.pcf.gz"), b"not read").unwrap();
+        let fs = Fonts::terminus_pcf(Some(&dir)).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let (f, b) = fs.sized(4).unwrap();
+        assert!(f.has('é') && b.is_some_and(|b| b.has('é')));
+        assert_eq!((fs.regular.len(), fs.bold.len()), (1, 1));
+    }
+
+    #[test]
+    fn a_face_takes_what_it_lacks_from_one_of_its_size() {
+        // PSF1, 2 high: glyph 0 is 'A' and glyph 1 both 'B' and 'b'.
+        let psf1 = |height: u8, rows: [u8; 2]| {
+            let mut d = vec![0x36, 0x04, 2, height];
+            let mut glyphs = vec![0; 256 * height as usize];
+            glyphs[0] = rows[0];
+            glyphs[height as usize] = rows[1];
+            d.extend(glyphs);
+            for u in [0x41u16, 0xFFFF, 0x42, 0x62, 0xFFFF] {
+                d.extend(u.to_le_bytes());
+            }
+            Font::parse(&d).unwrap()
+        };
+        let mut face = psf1(2, [1, 2]);
+        face.map.remove(&'B');
+        face.map.remove(&'b');
+        face.fill_from(&psf1(3, [7, 8]));
+        assert!(!face.has('B'), "not from another size");
+        face.fill_from(&psf1(2, [3, 4]));
+        assert_eq!(face.glyph('A'), Some(&[1, 0][..]), "its own are kept");
+        assert_eq!(face.glyph('B'), Some(&[4, 0][..]));
+        assert_eq!(face.glyph('b'), face.glyph('B'));
+        assert_eq!(face.count, 257, "a glyph drawing two characters is taken once");
+    }
+
+    /// The same design from two packages: where both are installed, the PCF faces draw ASCII
+    /// as the console's do, and filled from those lack nothing they have.
+    #[test]
+    fn the_pcf_terminus_agrees_with_the_consoles() {
+        if !Path::new(X11_FONTS).join("ter-u16n_unicode.pcf.gz").exists()
+            || !Path::new(CONSOLE_FONTS).join("Uni2-Terminus16.psf.gz").exists()
+        {
+            return;
+        }
+        let psf = Fonts::terminus(None).unwrap();
+        let pcf = Fonts::terminus_pcf(None).unwrap();
+        for (bold, consoles) in [(false, &psf.regular), (true, &psf.bold)] {
+            for console in consoles {
+                let (regular, b) = pcf.sized(console.height).unwrap();
+                let f = if bold { b.unwrap() } else { regular };
+                assert_eq!(f.width, console.width, "{}", console.height);
+                for c in ' '..='~' {
+                    assert_eq!(f.glyph(c), console.glyph(c), "{c:?} at {} {bold}", console.height);
+                }
+            }
+        }
+        let filled = pcf.filled_from(&psf);
+        for console in &psf.regular {
+            let (f, b) = filled.sized(console.height).unwrap();
+            assert!(b.is_some(), "a bold at {}", console.height);
+            assert!(console.map.keys().all(|&c| f.has(c)), "{}", console.height);
+        }
+    }
 
     #[test]
     fn psf2_with_unicode_table() {
