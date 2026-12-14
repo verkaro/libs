@@ -93,7 +93,8 @@ is the one refusal: `parse` returns `None` and the panel says so.
 
 - **The types** are the sketch's: `Control`, `Kind::{Value, Switch}`, `Scale`, `Unit::{Hz, Db, Q,
   Ratio, Plain, Dial(Law)}`. A `Law` is two plain functions, the dial to what it sets and back,
-  and what it shows (`Shows::Seconds` or `Shows::Dbfs`). The optical's Reduce is a dial in dBFS:
+  and what it shows (`Shows::Seconds`, `Shows::Dbfs` or,
+  from 2026-12-14, `Shows::Hz`). The optical's Reduce is a dial in dBFS:
   `40 (−18.9 dBFS)`. A ratio switch is a `Switch` with `ratios: true`: a position named by a number
   shows as `4:1`; the others (`2A`, `ALL`) as named.
 - **The calls:** `clamp`, `step(v, n, Size::Fine | Coarse)`, `grid(k)`, `format`, `parse`, and
