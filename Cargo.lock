@@ -180,6 +180,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "core-midi"
+version = "0.1.0"
+
+[[package]]
 name = "core-rng"
 version = "0.1.0"
 
@@ -337,6 +341,14 @@ name = "file-sfz"
 version = "0.1.0"
 
 [[package]]
+name = "file-smf"
+version = "0.1.0"
+dependencies = [
+ "core-midi",
+ "core-rng",
+]
+
+[[package]]
 name = "file-tar"
 version = "0.1.0"
 
@@ -378,6 +390,7 @@ dependencies = [
 name = "hw-mcu"
 version = "0.1.0"
 dependencies = [
+ "core-midi",
  "hw-midi",
 ]
 
@@ -385,6 +398,7 @@ dependencies = [
 name = "hw-midi"
 version = "0.1.0"
 dependencies = [
+ "core-midi",
  "libc",
 ]
 
@@ -443,6 +457,16 @@ version = "0.1.0"
 dependencies = [
  "jack",
  "libc",
+]
+
+[[package]]
+name = "jack-midi"
+version = "0.1.0"
+dependencies = [
+ "core-midi",
+ "jack",
+ "jack-client",
+ "jack-server",
 ]
 
 [[package]]

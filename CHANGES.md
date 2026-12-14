@@ -4,6 +4,16 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-14
+
+- New: `core-midi`, `file-smf`, `jack-midi`, written for midl. Nothing for a tool to do.
+- `hw-mcu`: its parser and `Midi` moved to `core-midi`. `hw_mcu::{Midi, Parser, hex}` and
+  `hw_mcu::midi` still name them, so nothing to do. `Midi::bytes` now masks a channel or value
+  too big for its byte, where it wrote it as it was.
+- `hw-midi`: `msg` is now `core-midi`'s, under the same name, with more messages in it
+  (`note_off_vel`, pressure, bend, song position, the real-time bytes). New: `In`, a port read
+  with each message's time. Nothing for a tool to do.
+
 ## 2026-12-13
 
 - `ui-kms`, `ui-panel`, `ui-keys`: a screen plugged in, unplugged or swapped on the console is

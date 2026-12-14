@@ -123,6 +123,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `core-settings`: detented settings: versioned detent tables with their plain words, strict TOML
   snapshots, and an ID that's the same for any two that sound the same.
 - `core-rng`: variation from a seed, a pure function of the seed, the voice and the pass.
+- `core-midi`: MIDI messages as values and as bytes, a parser (running status, SysEx,
+  real-time bytes anywhere), and for JACK's thread a message that allocates nothing, a period's
+  events in room made beforehand, and ticks against frames in whole numbers.
 
 ### file: file formats: WAV, FLAC, tar, SFZ, and what a processed file says about itself
 
@@ -134,6 +137,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `file-tar`: a tar written and read as it streams (ustar, with PAX for long paths and big
   files), for packing a tool's work.
 - `file-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked.
+- `file-smf`: Standard MIDI Files, types 0 and 1, read and written with everything in them
+  kept: a conforming file comes back byte for byte.
 - `file-provenance`: what a processed file says about itself: a CodingHistory tag, a filename
   suffix, a sidecar log, and refusing a tool's own output.
 
@@ -195,8 +200,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   external monitoring (`layout`, from vkro).
 - `hw-midi`: ALSA raw MIDI: ports found by card under `/dev/snd`, or by what a person
   names (a card's name, `hw:N,M`, a path); a port opened for writing, or for reading and
-  writing, saying busy from not allowed; note on and off, program change, controllers and
-  panic as bytes.
+  writing, saying busy from not allowed; a port read, each message with its time; the
+  messages as bytes (`core-midi`'s `msg`) and panic.
 - `hw-mcu`: Mackie Control: a surface's bytes to its events and back (LEDs, the motor, the
   ring), a table only where a device differs (the FaderPort V2's, with its capture), a capture
   file checked, and the surface's port kept open on a thread of its own.
@@ -213,6 +218,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   asked.
 - `jack-play`: a JACK client of two outputs, its player on JACK's thread, its
   connections kept, reattaching to jackd; and `--sim`.
+- `jack-midi`: a JACK client of MIDI ports, as many as named: a processor on JACK's thread,
+  handed what arrived at its frames and saying what goes out at its frames; connections kept
+  (none unasked), reattaching to jackd.
 - `jack-record`: a JACK client of two inputs read into a ring off JACK's thread, its
   connections kept, reattaching to jackd; it says when frames were lost or a new ring began.
 - `jack-server`: the JACK server itself: jackd started from settings (the interface found, setup

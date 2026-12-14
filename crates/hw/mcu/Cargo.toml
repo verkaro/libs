@@ -7,4 +7,5 @@ rust-version.workspace = true
 description = "Mackie Control: MIDI bytes to a surface's events and back, a device's table, and its port kept open"
 
 [dependencies]
+core-midi.workspace = true
 hw-midi.workspace = true

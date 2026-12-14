@@ -292,3 +292,13 @@ Written here, not moved:
   holds its own until it moves. Two things differ from theirs: a client that can't take what
   it's sent is closed, where theirs dropped the message and left it with part of the state;
   and the order of the tool's lock and the clients' is fixed by how a client is admitted.
+
+Written for midl, 2026-12-14:
+
+- `crates/core/midi` (`core-midi`): `src/wire.rs` is `hw-mcu`'s `src/midi.rs`, moved (it came
+  from Dexter's `crates/mcu` at `e98d44f`), with `Midi::bytes` now going through `msg`; `msg`
+  is `hw-midi`'s, moved, and added to. The rest written here, not moved.
+- `crates/file/smf` (`file-smf`): written here, not moved. Its test files were written by
+  `csvmidi` from made-up CSVs (`testdata/README.md`).
+- `crates/jack/midi` (`jack-midi`): written here, not moved; its keeper is after
+  `jack-record`'s.

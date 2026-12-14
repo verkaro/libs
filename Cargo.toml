@@ -20,6 +20,7 @@ analyze-speech = { path = "crates/analyze/speech" }
 analyze-testkit = { path = "crates/analyze/testkit" }
 analyze-wave = { path = "crates/analyze/wave" }
 core-keep = { path = "crates/core/keep" }
+core-midi = { path = "crates/core/midi" }
 core-rng = { path = "crates/core/rng" }
 core-settings = { path = "crates/core/settings" }
 core-time = { path = "crates/core/time" }
@@ -35,6 +36,7 @@ dsp-tilt = { path = "crates/dsp/tilt" }
 file-flac = { path = "crates/file/flac" }
 file-provenance = { path = "crates/file/provenance" }
 file-sfz = { path = "crates/file/sfz" }
+file-smf = { path = "crates/file/smf" }
 file-tar = { path = "crates/file/tar" }
 file-wav = { path = "crates/file/wav" }
 hw-focusrite = { path = "crates/hw/focusrite" }
@@ -44,6 +46,7 @@ hw-midi = { path = "crates/hw/midi" }
 hw-surface = { path = "crates/hw/surface" }
 jack-bay = { path = "crates/jack/bay" }
 jack-client = { path = "crates/jack/client" }
+jack-midi = { path = "crates/jack/midi" }
 jack-play = { path = "crates/jack/play" }
 jack-record = { path = "crates/jack/record" }
 jack-server = { path = "crates/jack/server" }

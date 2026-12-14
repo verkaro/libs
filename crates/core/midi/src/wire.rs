@@ -1,4 +1,7 @@
 //! MIDI's bytes into messages and back: running status, SysEx, and real-time bytes anywhere.
+//! These allocate, so they're for threads that may; JACK's thread has `Short` and `msg`.
+
+use crate::msg;
 
 /// A MIDI message. Channels are 0–15 (channel 1 is 0).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,17 +46,17 @@ pub enum Midi {
 }
 
 impl Midi {
-    /// The message as it goes on the wire, with its status byte.
+    /// The message as it goes on the wire, with its status byte. It allocates: on JACK's thread
+    /// use [`msg`](crate::msg) or [`Short`](crate::Short).
     pub fn bytes(&self) -> Vec<u8> {
-        let lo = |v: u16| (v & 0x7f) as u8;
         match *self {
-            Midi::NoteOff { ch, note, vel } => vec![0x80 | ch, note, vel],
-            Midi::NoteOn { ch, note, vel } => vec![0x90 | ch, note, vel],
-            Midi::PolyPressure { ch, note, value } => vec![0xa0 | ch, note, value],
-            Midi::Cc { ch, cc, value } => vec![0xb0 | ch, cc, value],
-            Midi::Program { ch, program } => vec![0xc0 | ch, program],
-            Midi::Pressure { ch, value } => vec![0xd0 | ch, value],
-            Midi::Bend { ch, value } => vec![0xe0 | ch, lo(value), lo(value >> 7)],
+            Midi::NoteOff { ch, note, vel } => msg::note_off_vel(ch, note, vel).to_vec(),
+            Midi::NoteOn { ch, note, vel } => msg::note_on(ch, note, vel).to_vec(),
+            Midi::PolyPressure { ch, note, value } => msg::poly_pressure(ch, note, value).to_vec(),
+            Midi::Cc { ch, cc, value } => msg::control(ch, cc, value).to_vec(),
+            Midi::Program { ch, program } => msg::program(ch, program).to_vec(),
+            Midi::Pressure { ch, value } => msg::pressure(ch, value).to_vec(),
+            Midi::Bend { ch, value } => msg::bend(ch, value).to_vec(),
             Midi::SysEx(ref b) | Midi::System(ref b) => b.clone(),
         }
     }

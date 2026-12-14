@@ -4,7 +4,8 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "ALSA raw MIDI: ports found, opened for writing or both ways, a keyboard's messages written as bytes"
+description = "ALSA raw MIDI: ports found, opened for writing, reading with times, or both ways, a keyboard's messages written as bytes"
 
 [dependencies]
+core-midi.workspace = true
 libc.workspace = true

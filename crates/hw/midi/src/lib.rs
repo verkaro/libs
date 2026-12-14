@@ -3,14 +3,20 @@
 //! controllers, panic), written as bytes. No dependency but `libc`. Written for dexter-like110,
 //! 2026-11-04, after the way dexter-surface finds its ports. 2026-11-25: [`Card`], [`Want`],
 //! [`find_wanted`] and [`open`] from Dexter's `crates/mcu/src/port.rs`, for `hw-mcu`.
+//! 2026-12-14: [`In`], a port read with each message's time, for midl.
 //!
 //! Every message carries its status byte (running status is never used). Channels are 0 to 15
 //! here; a page shows them as 1 to 16.
 
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use core_midi::{Midi, Parser};
 
 #[cfg(test)]
 mod tests;
@@ -199,27 +205,57 @@ impl Out {
     }
 }
 
-/// The messages. Values are masked to what a byte can say (`key & 0x7F`, `ch & 0x0F`).
-pub mod msg {
-    pub fn note_on(ch: u8, key: u8, vel: u8) -> [u8; 3] {
-        [0x90 | (ch & 0x0F), key & 0x7F, vel & 0x7F]
+/// A message read, and when: `Instant` is `CLOCK_MONOTONIC`. Messages that came in one read
+/// share a time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stamped {
+    pub at: Instant,
+    pub msg: Midi,
+}
+
+/// A port open for reading, its bytes made into messages. For a thread that may wait.
+pub struct In {
+    file: File,
+    parser: Parser,
+}
+
+impl In {
+    /// Opens the port read-only, never creating it. It's opened with `O_NONBLOCK`, so a port
+    /// another program holds is [`Refused::Busy`] at once rather than waited for.
+    pub fn open(path: &Path) -> Result<In, Refused> {
+        let mut o = OpenOptions::new();
+        o.read(true).custom_flags(libc::O_NONBLOCK);
+        o.open(path).map(|file| In { file, parser: Parser::default() }).map_err(refused)
     }
-    pub fn note_off(ch: u8, key: u8) -> [u8; 3] {
-        [0x80 | (ch & 0x0F), key & 0x7F, 0x40]
-    }
-    pub fn program(ch: u8, p: u8) -> [u8; 2] {
-        [0xC0 | (ch & 0x0F), p & 0x7F]
-    }
-    pub fn control(ch: u8, cc: u8, v: u8) -> [u8; 3] {
-        [0xB0 | (ch & 0x0F), cc & 0x7F, v & 0x7F]
-    }
-    pub fn all_sound_off(ch: u8) -> [u8; 3] {
-        control(ch, 120, 0)
-    }
-    pub fn all_notes_off(ch: u8) -> [u8; 3] {
-        control(ch, 123, 0)
+
+    /// Waits up to `wait` for bytes, and returns the messages they complete (none if nothing
+    /// came). An error means the port has gone.
+    pub fn read(&mut self, wait: Duration) -> io::Result<Vec<Stamped>> {
+        let mut fd = libc::pollfd { fd: self.file.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        let ms = i32::try_from(wait.as_millis()).unwrap_or(i32::MAX);
+        // SAFETY: one pollfd, for a file this holds open.
+        match unsafe { libc::poll(&mut fd, 1, ms) } {
+            0 => return Ok(Vec::new()),
+            n if n < 0 => {
+                let e = io::Error::last_os_error();
+                return if e.kind() == io::ErrorKind::Interrupted { Ok(Vec::new()) } else { Err(e) };
+            }
+            _ => {}
+        }
+        let at = Instant::now();
+        let mut buf = [0u8; 256];
+        let n = match self.file.read(&mut buf) {
+            Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "the port has gone")),
+            Ok(n) => n,
+            Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted) => 0,
+            Err(e) => return Err(e),
+        };
+        Ok(self.parser.feed(&buf[..n]).into_iter().map(|msg| Stamped { at, msg }).collect())
     }
 }
+
+/// The messages as bytes, `core-midi`'s since 2026-12-14.
+pub use core_midi::msg;
 
 /// All sound off, all notes off, then a note off for every key 0 to 127 (cheap keyboards ignore
 /// the controllers): 2 + 128 messages.

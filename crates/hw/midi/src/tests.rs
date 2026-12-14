@@ -151,3 +151,30 @@ fn refused_by_the_error() {
     assert!(matches!(of(libc::ENODEV), Refused::Missing));
     assert!(matches!(of(libc::EIO), Refused::Other(_)));
 }
+
+#[test]
+fn in_reads_messages_with_their_times() {
+    // A FIFO stands in for the port.
+    let dir = scratch("in");
+    let path = dir.join("fifo");
+    let c = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+    // SAFETY: a NUL-terminated path that outlives the call.
+    assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+    let mut port = In::open(&path).unwrap();
+    let mut w = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    let none = Duration::from_millis(10);
+    assert_eq!(port.read(none).unwrap(), []);
+    let before = Instant::now();
+    w.write_all(&[0x90, 60, 100, 0xF8, 62]).unwrap();
+    let got = port.read(Duration::from_secs(2)).unwrap();
+    assert!(got.iter().all(|s| s.at >= before && s.at == got[0].at));
+    let msgs: Vec<_> = got.into_iter().map(|s| s.msg).collect();
+    assert_eq!(msgs, [Midi::NoteOn { ch: 0, note: 60, vel: 100 }, Midi::System(vec![0xF8])]);
+    // Running status carries over to the next read.
+    w.write_all(&[0]).unwrap();
+    let got = port.read(Duration::from_secs(2)).unwrap();
+    assert_eq!(got[0].msg, Midi::NoteOn { ch: 0, note: 62, vel: 0 });
+    drop(w);
+    assert_eq!(port.read(Duration::from_secs(2)).unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
+    fs::remove_dir_all(dir).unwrap();
+}
