@@ -171,6 +171,9 @@ fn dummy_nothing_connected_unasked_and_reattached() {
         let c = Client::jack("mid", &["in"], &["a", "b"], BTreeSet::new(), move |_| Echo(tx.clone()));
         let attached = || c.status().attached.load(Ordering::Acquire);
         assert!(eventually(Duration::from_secs(5), attached));
+        let has = |list: Vec<String>, port: &str| list.iter().any(|p| p == port);
+        assert!(eventually(Duration::from_secs(2), || has(c.ports().sources, "mid:a")));
+        assert!(has(c.ports().sinks, "mid:in") && !has(c.ports().sinks, "mid:a"));
         {
             let (look, _) = jack::Client::new("look", ClientOptions::NO_START_SERVER).unwrap();
             for port in ["mid:in", "mid:a", "mid:b"] {

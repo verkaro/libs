@@ -18,6 +18,7 @@ the git log.
   `-X seq`), so `Refused::Busy` never came. They now return it at once. Reads and writes block
   as before. Nothing to do.
 - `jack-midi`: a new example, `loopback`, times MIDI out and back in through a cable.
+- `jack-midi`: new `Client::ports`, the graph's MIDI ports. Nothing for a tool to do.
 
 ## 2026-12-13
 

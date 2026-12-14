@@ -7,17 +7,19 @@
 //! back the client is opened again, with a new processor.
 //!
 //! What a processor is sent from other threads, and what it sends back, are its own rings.
+//! [`Client::ports`] lists the graph's MIDI ports, for a tool to offer.
 
 use std::collections::BTreeSet;
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use core_midi::Batch;
-use jack::{Control, MidiIn, MidiOut, Port, ProcessScope, RawMidi};
+use jack::{Control, MidiIn, MidiOut, Port, PortFlags, ProcessScope, RawMidi};
 use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 
 #[cfg(test)]
@@ -74,6 +76,15 @@ impl jack_client::Counts for Status {
     fn rate(&self, rate: u32) {
         self.rate.store(rate, Ordering::Relaxed);
     }
+}
+
+/// The graph's MIDI ports by their full names, this client's own among them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ports {
+    /// Ports MIDI comes out of: what an input can be connected from.
+    pub sources: Vec<String>,
+    /// Ports MIDI goes into: what an output can be connected to.
+    pub sinks: Vec<String>,
 }
 
 /// JACK's frame time, 32 bits that wrap (in a day, at 48 kHz), counted on in 64.
@@ -146,6 +157,7 @@ pub struct Client {
     status: Arc<Status>,
     tx: Sender<Msg>,
     stop: Arc<AtomicBool>,
+    ports: Arc<Mutex<Ports>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -163,6 +175,7 @@ impl Client {
         let status = Arc::new(Status::default());
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = channel();
+        let ports = Arc::new(Mutex::new(Ports::default()));
         let owned = |p: &[&str]| p.iter().map(|s| s.to_string()).collect();
         let k = Keeper {
             name: name.to_string(),
@@ -170,12 +183,13 @@ impl Client {
             outputs: owned(outputs),
             status: status.clone(),
             stop: stop.clone(),
+            ports: ports.clone(),
             rx,
             links,
             make,
         };
         let thread = thread::Builder::new().name("midi".into()).spawn(move || keep(k)).expect("a thread");
-        Client { status, tx, stop, thread: Some(thread) }
+        Client { status, tx, stop, ports, thread: Some(thread) }
     }
 
     /// From now on, these connections.
@@ -185,6 +199,12 @@ impl Client {
 
     pub fn status(&self) -> &Status {
         &self.status
+    }
+
+    /// The graph's MIDI ports, as last seen; none while JACK is away. Looked at again within a
+    /// tenth of a second of the graph changing.
+    pub fn ports(&self) -> Ports {
+        self.ports.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// Closes the client. What a processor has sounding is its tool's to end first.
@@ -213,6 +233,7 @@ struct Keeper<F> {
     outputs: Vec<String>,
     status: Arc<Status>,
     stop: Arc<AtomicBool>,
+    ports: Arc<Mutex<Ports>>,
     rx: Receiver<Msg>,
     links: BTreeSet<(String, String)>,
     make: F,
@@ -238,6 +259,10 @@ impl<F> Keeper<F> {
         // Cut and wanted again before we got to it: not a cut.
         cuts.retain(|c| !self.links.contains(c));
         Some(cuts)
+    }
+
+    fn found(&self, ports: Ports) {
+        *self.ports.lock().unwrap_or_else(PoisonError::into_inner) = ports;
     }
 
     fn note(&self, msg: &str) {
@@ -326,6 +351,7 @@ fn run<P: Process, F>(k: &mut Keeper<F>, active: Active<P>, notices: &Notices<St
         }
         if notices.shut.load(Ordering::Acquire) {
             k.status.attached.store(false, Ordering::Release);
+            k.found(Ports::default());
             k.note("JACK went away; waiting for it to come back");
             // The server is gone: closing would wait on it.
             std::mem::forget(active);
@@ -340,6 +366,8 @@ fn run<P: Process, F>(k: &mut Keeper<F>, active: Active<P>, notices: &Notices<St
                 k.note(&line);
             }
             cuts.clear();
+            let midi = |flags| active.as_client().ports(None, Some("8 bit raw midi"), flags);
+            k.found(Ports { sources: midi(PortFlags::IS_OUTPUT), sinks: midi(PortFlags::IS_INPUT) });
         }
         if let Some(c) = k.wait(TICK) {
             cuts.extend(c);
