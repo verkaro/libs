@@ -43,6 +43,8 @@ pub enum Kind {
     Number { lo: f64, hi: f64, step: f64, default: f64 },
     /// A switch of named positions.
     Word { positions: &'static [&'static str], default: usize },
+    /// One on/off switch.
+    Toggle { default: bool },
     /// A row of on/off switches under one name.
     Flags { default: &'static [bool] },
 }
@@ -53,6 +55,7 @@ pub enum Value {
     Number(f64),
     /// The position's index.
     Word(usize),
+    Toggle(bool),
     Flags(Vec<bool>),
 }
 
@@ -63,6 +66,7 @@ pub fn defaults(fields: &[Field]) -> Vec<Value> {
         .map(|f| match f.kind {
             Kind::Number { default, .. } => Value::Number(default),
             Kind::Word { default, .. } => Value::Word(default),
+            Kind::Toggle { default } => Value::Toggle(default),
             Kind::Flags { default } => Value::Flags(default.to_vec()),
         })
         .collect()
@@ -120,6 +124,9 @@ fn read(f: &Field, v: &toml::Value) -> Result<Value, String> {
                 let all: Vec<String> = positions.iter().map(|p| format!("{p:?}")).collect();
                 format!("= {v} isn't one of {}", all.join(", "))
             }),
+        Kind::Toggle { .. } => {
+            v.as_bool().map(Value::Toggle).ok_or_else(|| format!("= {v} should be true or false"))
+        }
         Kind::Flags { default } => {
             let flags: Option<Vec<bool>> =
                 v.as_array().and_then(|a| a.iter().map(toml::Value::as_bool).collect());
@@ -148,6 +155,7 @@ pub fn to_toml(fields: &[Field], values: &[Value]) -> String {
                 (Value::Word(i), Kind::Word { positions, .. }) => {
                     toml::Value::String(positions[(*i).min(positions.len() - 1)].into()).to_string()
                 }
+                (Value::Toggle(b), _) => b.to_string(),
                 (Value::Flags(f), _) => format!("{f:?}"),
                 // A value of another kind than its field: leave it to its default.
                 _ => continue,
@@ -167,6 +175,7 @@ pub fn id(kind: &str, fields: &[Field], values: &[Value]) -> String {
                 (((n - lo) / step).round() as i64).to_string()
             }
             (Value::Word(i), _) => i.to_string(),
+            (Value::Toggle(b), _) => b.to_string(),
             (Value::Flags(f), _) => f.iter().map(|b| if *b { '1' } else { '0' }).collect(),
             (Value::Number(n), _) => n.to_string(),
         };
@@ -242,6 +251,15 @@ mod tests {
         assert!(said("schema = 1\n[osc]\nrange = \"4\"").contains("isn't one of \"LO\""));
         assert!(said("schema = 1\n[filter]\nkeyboard = [true]").contains("should be 2"));
         assert!(said("schema = ").contains("TOML parse error"));
+    }
+
+    #[test]
+    fn one_switch_is_true_or_false() {
+        let f = [Field { section: "a", key: "on", kind: Kind::Toggle { default: false } }];
+        let v = parse("schema = 1\n[a]\non = true", &f).unwrap();
+        assert_eq!(v, [Value::Toggle(true)]);
+        assert_eq!(to_toml(&f, &v), "schema = 1\n\n[a]\non = true\n");
+        assert_eq!(parse("schema = 1\n[a]\non = 1", &f).unwrap_err().0, "[a] on = 1 should be true or false");
     }
 
     #[test]
