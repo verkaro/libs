@@ -1,14 +1,17 @@
 //! A synth's sources (2026-12-14, for mogi, a one-voice synth, and the string ensemble engine
 //! after it): an oscillator whose shapes are drawn from a phase counter, its jumps rounded by
 //! polyBLEP and its corners by polyBLAMP (Välimäki and others' two-sample forms), [`noise`],
-//! [`drift`], and [`fast::exp2`] for a pitch in octaves made a frequency once a sample.
+//! [`drift`], [`divide`] (an organ's octaves, halved down from one master) and
+//! [`fast::exp2`] for a pitch in octaves made a frequency once a sample.
 //!
 //! Plain arithmetic throughout, so the same settings give the same bits on every machine, at
 //! any block size. Nothing here allocates, so it may run on JACK's thread.
 //!
-//! The string ensemble engine's divide-down stacks are to come here with it. Written here, not
-//! moved.
+//! Written here, not moved.
 
+pub mod divide;
+#[cfg(test)]
+mod divide_tests;
 pub mod drift;
 pub mod fast;
 pub mod noise;

@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-14
 
+- `synth-osc`: new module `divide`, one master divided down into its octaves (`Divider`,
+  `saws`), for solana. `synth-env`: new module `keyer`, an organ key's rise and fall in dB
+  (`Keyer`, `Rates`); the crate now takes `core-units`. Nothing for a tool to do.
 - New group `synth`, after `dsp` in the order: `synth-osc`, `synth-ladder`, `synth-env`, written
   for mogi. Nothing for a tool to do.
 - `dsp-resample`: new module `twice`, twice the rate and back with a few samples' delay. Nothing

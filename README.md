@@ -189,11 +189,13 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 
 - `synth-osc`: an oscillator of seven shapes (triangle, shark's tooth, saw either way, a pulse
   of any width), its jumps and corners rounded by polyBLEP and polyBLAMP; white and pink noise
-  and a slow pitch drift from a seed; a fast `2^x`.
+  and a slow pitch drift from a seed; a fast `2^x`; and an organ's divide-down, one master and
+  the octaves halved from it, as squares and as saws built from them.
 - `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton
   step a sample; its own tone on the key; a linear mode for measuring.
 - `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; and a
-  one-voice keyboard's note priority, single or multiple triggering and sustain pedal.
+  one-voice keyboard's note priority, single or multiple triggering and sustain pedal; and an
+  organ key's keyer, rising and falling by dB.
 
 ### room: rooms: an opening, a sweep measured, an IR made ready
 

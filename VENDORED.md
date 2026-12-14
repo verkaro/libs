@@ -340,3 +340,8 @@ Written for mogi, 2026-12-14, not moved:
 - `crates/dsp/resample/src/twice.rs`: Valenzuela and Constantinides' polyphase IIR half-band,
   its coefficients by the elliptic filter's series as published; no GPL code read.
 
+Written for solana, 2026-12-14, not moved:
+
+- `crates/synth/osc/src/divide.rs`: an organ's divide-down, its edges rounded by the crate's
+  own polyBLEP.
+- `crates/synth/env/src/keyer.rs`: an attack and release linear in dB.

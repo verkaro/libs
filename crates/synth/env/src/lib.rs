@@ -1,7 +1,7 @@
 //! A synth's contours (2026-12-14, for mogi): [`Contour`], an attack, decay, sustain and
 //! release in the curves a capacitor charging and draining makes; [`Glide`], the same lag on a
-//! pitch; and [`keys`], a one-voice keyboard: which held key sounds, and when the contours
-//! start again.
+//! pitch; [`keys`], a one-voice keyboard: which held key sounds, and when the contours
+//! start again; and [`keyer`], an organ key's fade in and out.
 //!
 //! **What a time means.** A curve that only approaches its end has no length of its own, so:
 //!
@@ -15,8 +15,11 @@
 //! arithmetic, the same bits on every machine at any block size. Nothing allocates, so it all
 //! may run on JACK's thread.
 //!
-//! The string ensemble engine's keyer is to come here with it. Written here, not moved.
+//! Written here, not moved.
 
+pub mod keyer;
+#[cfg(test)]
+mod keyer_tests;
 pub mod keys;
 #[cfg(test)]
 mod tests;
