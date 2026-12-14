@@ -308,10 +308,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   takes from its own threads, its keys, the pointer, a tick, its drawing), and `run` does the
   rest: the console in graphics mode, the screen, the keys and pointers grabbed, VTs switched
   by signal with the card and keys given up and taken back, devices and screens plugged in, the
-  screen's
-  scale told to a panel that sizes itself by it (`Panel::scales`), one `poll`
-  woken by a `Wake` pipe the panel's threads write to, a frame drawn only when something
-  changed, and everything put back on the way out. Under muntin, its shared key quits
+  screen's scale told to a panel that sizes itself by it (`Panel::scales`), one `poll` woken by
+  a `Wake` pipe the panel's threads write to, a frame drawn only when something changed, and
+  everything put back on the way out. Under muntin, its shared key quits
   (`Options::frame_key`). `snapshot` runs the same panel with no screen, for its tests: the
   tool's `--snapshot PNG` with `--size`, `--click`, `--drag` and `--keys`, played through the
   panel's own key and pointer handling, then drawn once. What takes keys is here too: the
