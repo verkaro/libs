@@ -198,6 +198,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 - `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; and a
   one-voice keyboard's note priority, single or multiple triggering and sustain pedal; and an
   organ key's keyer, rising and falling by dB.
+- `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
+  which leaves what's short of it alone and keeps the rest under full scale.
 
 ### room: rooms: an opening, a sweep measured, an IR made ready
 
@@ -238,8 +240,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 - `jack-client`: what the suite's JACK clients do alike: opening on the server named,
   never starting one; locking memory; JACK's notices counted; the wanted connections kept, cut first, or made first when
   asked.
-- `jack-play`: a JACK client of two outputs, its player on JACK's thread, its
-  connections kept, reattaching to jackd; and `--sim`.
+- `jack-play`: a JACK client of two outputs and, if asked, a MIDI input, its player on JACK's
+  thread, its connections kept, reattaching to jackd; and `--sim`.
 - `jack-midi`: a JACK client of MIDI ports, as many as named: a processor on JACK's thread,
   handed what arrived at its frames and saying what goes out at its frames; connections kept
   (none unasked), reattaching to jackd. Its `loopback` example times a cable from out to in.

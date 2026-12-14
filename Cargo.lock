@@ -674,6 +674,7 @@ dependencies = [
 name = "jack-play"
 version = "0.1.0"
 dependencies = [
+ "core-midi",
  "jack",
  "jack-client",
  "jack-server",
@@ -1199,6 +1200,13 @@ version = "0.1.0"
 dependencies = [
  "analyze-testkit",
  "core-rng",
+]
+
+[[package]]
+name = "synth-out"
+version = "0.1.0"
+dependencies = [
+ "synth-ladder",
 ]
 
 [[package]]

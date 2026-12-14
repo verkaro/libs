@@ -5,12 +5,13 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use jack::{AudioOut, Control, Port, PortFlags, ProcessScope};
+use jack::{AudioOut, Control, MidiIn, Port, PortFlags, ProcessScope};
 use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 
-use crate::{Handle, Keeper, OUT, Player, PortInfo, RETRY, Rt, Status, TICK, pair};
+use crate::{Handle, Keeper, MIDI_IN, OUT, Player, PortInfo, RETRY, Rt, Status, TICK, pair};
 
 const AUDIO_TYPE: &str = "32 bit float mono audio";
+const MIDI_TYPE: &str = "8 bit raw midi";
 
 /// The keeper, for JACK: opens the client and keeps it, until stopped.
 pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
@@ -52,10 +53,16 @@ impl<P: Player> Session<P> {
                 .map_err(|e| io::Error::other(format!("{name}: {e}")))
         };
         let out = [reg(OUT[0])?, reg(OUT[1])?];
+        let midi = if k.inputs.midi {
+            let port = client.register_port(MIDI_IN, MidiIn::default());
+            Some(port.map_err(|e| io::Error::other(format!("{MIDI_IN}: {e}")))?)
+        } else {
+            None
+        };
         let player = (k.make)(client.sample_rate());
         let lost = player.when_lost();
-        let (rt, handle) = pair(player);
-        let handler = Handler { out, rt };
+        let (rt, handle) = pair(player, k.inputs);
+        let handler = Handler { out, midi, rt };
         lock_memory(|m| k.note(m));
         let notices = Notices::new(k.status.clone());
         let (rate, period) = (client.sample_rate(), client.buffer_size());
@@ -93,11 +100,16 @@ impl<P: Player> Session<P> {
                 return;
             }
             k.forward(&mut self.handle);
+            let load = self.active.as_client().cpu_load();
+            k.status.load.store(load.to_bits(), Ordering::Relaxed);
             let g = self.notices.graph.load(Ordering::Acquire);
             if g != seen || dirty {
                 seen = g;
                 dirty = false;
                 k.status.set_ports(graph_ports(self.active.as_client()));
+                if k.inputs.midi {
+                    k.status.set_sources(midi_sources(self.active.as_client()));
+                }
                 k.status.latency.store(latency(self.active.as_client(), &k.name), Ordering::Relaxed);
                 let mut graph = JackGraph(self.active.as_client());
                 for line in reconcile(&mut graph, &k.links, &cuts) {
@@ -133,14 +145,32 @@ fn graph_ports(c: &jack::Client) -> Vec<PortInfo> {
         .collect()
 }
 
-/// The process callback: the two outputs' buffers, handed to the player.
+/// Every MIDI port of the graph that MIDI comes out of, but the client's own.
+fn midi_sources(c: &jack::Client) -> Vec<String> {
+    let mine = format!("{}:", c.name());
+    c.ports(None, Some(MIDI_TYPE), PortFlags::IS_OUTPUT)
+        .into_iter()
+        .filter(|n| !n.starts_with(&mine))
+        .collect()
+}
+
+/// The process callback: the MIDI input's messages and the two outputs' buffers, handed to the
+/// player.
 struct Handler<P: Player> {
     out: [Port<AudioOut>; 2],
+    midi: Option<Port<MidiIn>>,
     rt: Rt<P>,
 }
 
 impl<P: Player> jack::ProcessHandler for Handler<P> {
     fn process(&mut self, _: &jack::Client, ps: &ProcessScope) -> Control {
+        if let Some((port, batch)) = self.midi.as_ref().zip(self.rt.midi.as_mut()) {
+            batch.clear();
+            for m in port.iter(ps) {
+                batch.push(0, m.time, m.bytes);
+            }
+            batch.sort();
+        }
         let [l, r] = &mut self.out;
         self.rt.period(l.as_mut_slice(ps), r.as_mut_slice(ps));
         Control::Continue

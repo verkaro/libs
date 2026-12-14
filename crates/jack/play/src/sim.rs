@@ -8,10 +8,12 @@ use std::io;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use crate::{Graph, Keeper, OUT, Player, PortInfo, pair, reconcile};
+use crate::{Graph, Keeper, MIDI_IN, OUT, Player, PortInfo, pair, reconcile};
 
 pub const RATE: u32 = 48_000;
 pub const PERIOD: usize = 512;
+/// The simulated graph's one MIDI source. Nothing ever comes from it.
+const KEYBOARD: &str = "system:midi_capture_1";
 
 /// The simulated graph's ports that take audio in.
 fn studio() -> Vec<PortInfo> {
@@ -60,8 +62,13 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
     for o in OUT {
         ports.insert(format!("{}:{o}", k.name));
     }
+    if k.inputs.midi {
+        k.status.set_sources(vec![KEYBOARD.to_string()]);
+        ports.insert(KEYBOARD.to_string());
+        ports.insert(format!("{}:{MIDI_IN}", k.name));
+    }
     let mut graph = SimGraph { ports, links: BTreeSet::new() };
-    let (mut rt, mut handle) = pair((k.make)(RATE));
+    let (mut rt, mut handle) = pair((k.make)(RATE), k.inputs);
     k.status.attached.store(true, Ordering::Release);
     k.note(&format!("simulating JACK: {RATE} Hz, {PERIOD} frames"));
     let (mut l, mut r) = (vec![0.0f32; PERIOD], vec![0.0f32; PERIOD]);

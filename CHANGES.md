@@ -6,6 +6,13 @@ the git log.
 
 ## 2026-12-14
 
+- `jack-play`: an optional MIDI input. `Audio::jack_with` and `sim_with` take `Inputs`, and a
+  player that asks is handed each period's messages in `Player::midi`, at their frames, before
+  `period`. `Audio::midi_sources` lists what it can be connected from, and `Audio::load` is
+  JACK's DSP load. `jack` and `sim` are as they were: a tool that doesn't ask has no MIDI port
+  and has nothing to do. The crate now takes `core-midi`. In `--sim` there's a fake MIDI source.
+- New: `synth-out`, an instrument's soft ceiling (`ceiling`), moved from mogi's engine, for
+  solana. mogi: take it and delete your own; the bits are the same.
 - New: `dsp-delay`, a fractional delay line with a read that may move every sample, for
   solana's ensemble. Nothing for a tool to do.
 - `synth-osc`: new module `divide`, one master divided down into its octaves (`Divider`,

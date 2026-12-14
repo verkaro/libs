@@ -1,4 +1,4 @@
-//! A JACK client of two outputs, kept (moved into the suite from place's `crates/jack`, itself
+//! A JACK client of two outputs and, if asked, a MIDI input, kept (moved into the suite from place's `crates/jack`, itself
 //! scape's, `VENDORED.md`; made generic over what plays, where place's played its own engine).
 //!
 //! [`Audio`] runs the keeper, a thread of its own. It opens the client on the server
@@ -12,6 +12,12 @@
 //! timer, with a graph of its own. A player may also say that a message supersedes ones still
 //! waiting ([`Player::supersedes`]), be told when JACK goes away from under it
 //! ([`Player::when_lost`]), and say the keeper's lines its own way ([`Player::say`]).
+//!
+//! An instrument asks for MIDI too ([`Inputs`], 2026-12-14, for solana and mogi):
+//! [`Audio::jack_with`] gives the client a port, [`MIDI_IN`], and each period what arrived on it
+//! is handed to [`Player::midi`], each message at its frame, before [`Player::period`]. Its
+//! connections are wanted like any other, and [`Audio::midi_sources`] says what there is to
+//! connect. A tool that doesn't ask has no MIDI port.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -21,6 +27,8 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use jack_client::{Graph, reconcile};
+
+pub use core_midi::{Batch, Event as MidiEvent};
 
 mod client;
 mod sim;
@@ -32,6 +40,18 @@ pub use sim::{PERIOD as SIM_PERIOD, RATE as SIM_RATE};
 
 /// The client's outputs.
 pub const OUT: [&str; 2] = ["out_L", "out_R"];
+/// The client's MIDI input, when it has one ([`Inputs::midi`]).
+pub const MIDI_IN: &str = "midi_in";
+/// How many MIDI messages a period can hold, and their bytes in all. More are dropped.
+pub const MIDI_EVENTS: usize = 1024;
+pub const MIDI_BYTES: usize = 16 * 1024;
+
+/// What a client takes in besides what's sent to its player. Nothing, unsaid.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Inputs {
+    /// A MIDI input, [`MIDI_IN`], handed to [`Player::midi`].
+    pub midi: bool,
+}
 /// How often the keeper looks at the graph, and tries JACK again while it's away.
 const TICK: Duration = Duration::from_millis(100);
 /// How often it tries to open the client while JACK is away.
@@ -48,6 +68,10 @@ pub trait Player: Send + 'static {
     type Out: Send + 'static;
     /// Something sent.
     fn take(&mut self, m: Self::In);
+    /// What arrived on the MIDI input in the period about to be played: each message at its
+    /// frame of it, in order, all on port 0. Called every period, before [`Player::period`],
+    /// and only if a MIDI input was asked for ([`Inputs::midi`]); empty in `--sim`.
+    fn midi(&mut self, _events: &Batch) {}
     /// A period's frames, left and right (the same length).
     fn period(&mut self, l: &mut [f32], r: &mut [f32]);
     /// Something it's done with, if any.
@@ -98,9 +122,12 @@ pub struct Status {
     pub latency: AtomicU32,
     /// xruns since it started.
     pub xruns: AtomicU64,
-    /// Moves when the ports change.
+    /// JACK's DSP load, percent, as an `f32`'s bits ([`Audio::load`]). 0 simulated.
+    pub load: AtomicU32,
+    /// Moves when the ports change, outputs' or MIDI's.
     pub ports_gen: AtomicU64,
     ports: Mutex<Vec<PortInfo>>,
+    sources: Mutex<Vec<String>>,
 }
 
 impl jack_client::Counts for Status {
@@ -116,6 +143,16 @@ impl Status {
     fn set_ports(&self, mut p: Vec<PortInfo>) {
         sort_ports(&mut p);
         let mut now = self.ports.lock().unwrap_or_else(|e| e.into_inner());
+        if *now != p {
+            *now = p;
+            self.ports_gen.fetch_add(1, Ordering::Release);
+        }
+    }
+
+    /// The ports MIDI comes out of, for a client that takes it in.
+    fn set_sources(&self, mut p: Vec<String>) {
+        p.sort_by_cached_key(|n| natural(n));
+        let mut now = self.sources.lock().unwrap_or_else(|e| e.into_inner());
         if *now != p {
             *now = p;
             self.ports_gen.fetch_add(1, Ordering::Release);
@@ -195,7 +232,17 @@ impl<P: Player> Audio<P> {
         links: BTreeSet<(String, String)>,
         make: impl FnMut(u32) -> P + Send + 'static,
     ) -> Audio<P> {
-        Audio::start(name, links, Box::new(make), client::keep)
+        Audio::jack_with(name, Inputs::default(), links, make)
+    }
+
+    /// [`Audio::jack`], with inputs.
+    pub fn jack_with(
+        name: &str,
+        inputs: Inputs,
+        links: BTreeSet<(String, String)>,
+        make: impl FnMut(u32) -> P + Send + 'static,
+    ) -> Audio<P> {
+        Audio::start(name, inputs, links, Box::new(make), client::keep)
     }
 
     /// No JACK: fake ports, the player run on a timer at [`SIM_RATE`] in periods of
@@ -205,11 +252,22 @@ impl<P: Player> Audio<P> {
         links: BTreeSet<(String, String)>,
         make: impl FnMut(u32) -> P + Send + 'static,
     ) -> Audio<P> {
-        Audio::start(name, links, Box::new(make), sim::keep)
+        Audio::sim_with(name, Inputs::default(), links, make)
+    }
+
+    /// [`Audio::sim`], with inputs: a fake MIDI source to connect, and nothing ever from it.
+    pub fn sim_with(
+        name: &str,
+        inputs: Inputs,
+        links: BTreeSet<(String, String)>,
+        make: impl FnMut(u32) -> P + Send + 'static,
+    ) -> Audio<P> {
+        Audio::start(name, inputs, links, Box::new(make), sim::keep)
     }
 
     fn start(
         name: &str,
+        inputs: Inputs,
         links: BTreeSet<(String, String)>,
         make: Box<dyn FnMut(u32) -> P + Send>,
         keep: fn(Keeper<P>),
@@ -219,6 +277,7 @@ impl<P: Player> Audio<P> {
         let (tx, rx) = channel();
         let k = Keeper {
             name: name.to_string(),
+            inputs,
             status: status.clone(),
             stop: stop.clone(),
             rx,
@@ -269,6 +328,17 @@ impl<P: Player> Audio<P> {
         (self.status.ports_gen.load(Ordering::Acquire), p.clone())
     }
 
+    /// The ports MIDI comes out of, what a MIDI input can be connected from, when the client
+    /// has one; [`Status::ports_gen`] moves when they change.
+    pub fn midi_sources(&self) -> Vec<String> {
+        self.status.sources.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// JACK's DSP load, percent: of the whole server, not this client alone.
+    pub fn load(&self) -> f32 {
+        f32::from_bits(self.status.load.load(Ordering::Relaxed))
+    }
+
     /// Closes the client.
     pub fn stop(mut self) {
         self.halt();
@@ -291,6 +361,8 @@ impl<P: Player> Drop for Audio<P> {
 /// The player on JACK's thread, with its rings.
 struct Rt<P: Player> {
     player: P,
+    /// The period's MIDI, filled by the client before the period; None with no MIDI input.
+    midi: Option<Batch>,
     rx: rtrb::Consumer<P::In>,
     back: rtrb::Producer<P::Out>,
     /// Done with, waiting for room in the ring back.
@@ -301,6 +373,9 @@ impl<P: Player> Rt<P> {
     fn period(&mut self, l: &mut [f32], r: &mut [f32]) {
         while let Ok(m) = self.rx.pop() {
             self.player.take(m);
+        }
+        if let Some(midi) = &self.midi {
+            self.player.midi(midi);
         }
         self.player.period(l, r);
         while let Some(o) = self.held.take().or_else(|| self.player.done()) {
@@ -318,15 +393,17 @@ struct Handle<P: Player> {
     back: rtrb::Consumer<P::Out>,
 }
 
-fn pair<P: Player>(player: P) -> (Rt<P>, Handle<P>) {
+fn pair<P: Player>(player: P, inputs: Inputs) -> (Rt<P>, Handle<P>) {
     let (tx, rx) = rtrb::RingBuffer::new(RING);
     let (btx, brx) = rtrb::RingBuffer::new(RING);
-    (Rt { player, rx, back: btx, held: None }, Handle { tx, back: brx })
+    let midi = inputs.midi.then(|| Batch::with_capacity(MIDI_EVENTS, MIDI_BYTES));
+    (Rt { player, midi, rx, back: btx, held: None }, Handle { tx, back: brx })
 }
 
 /// The keeper's side.
 struct Keeper<P: Player> {
     name: String,
+    inputs: Inputs,
     status: Arc<Status>,
     stop: Arc<AtomicBool>,
     rx: Receiver<Msg<P::In>>,

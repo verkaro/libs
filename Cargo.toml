@@ -62,6 +62,7 @@ room-sweep = { path = "crates/room/sweep" }
 synth-env = { path = "crates/synth/env" }
 synth-ladder = { path = "crates/synth/ladder" }
 synth-osc = { path = "crates/synth/osc" }
+synth-out = { path = "crates/synth/out" }
 ui-keys = { path = "crates/ui/keys" }
 ui-kms = { path = "crates/ui/kms" }
 ui-meter = { path = "crates/ui/meter" }

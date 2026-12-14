@@ -102,6 +102,7 @@ fn waiting<P: Player>(send: impl IntoIterator<Item = P::In>, make: fn() -> P) ->
     let (tx, rx) = channel();
     let mut k = Keeper {
         name: "tool".into(),
+        inputs: Inputs::default(),
         status: Arc::default(),
         stop: Arc::default(),
         rx,
@@ -132,4 +133,44 @@ fn a_message_waits_unless_the_player_says_a_later_one_takes_its_place() {
 fn the_keepers_lines_are_said_as_the_player_says_them() {
     waiting([], || Latest).note("attached");
     assert_eq!(*SAID.lock().unwrap(), ["tool says attached"]);
+}
+
+/// A player counting the periods it was handed MIDI for, and the periods played.
+struct Counts(Arc<[AtomicU32; 2]>);
+
+impl Player for Counts {
+    type In = ();
+    type Out = ();
+    fn take(&mut self, _: ()) {}
+    fn midi(&mut self, events: &Batch) {
+        assert!(events.is_empty(), "nothing comes from the simulated keyboard");
+        self.0[0].fetch_add(1, Ordering::Relaxed);
+    }
+    fn period(&mut self, _: &mut [f32], _: &mut [f32]) {
+        self.0[1].fetch_add(1, Ordering::Relaxed);
+    }
+    fn done(&mut self) -> Option<()> {
+        None
+    }
+}
+
+#[test]
+fn midi_is_handed_over_only_when_asked_for() {
+    for midi in [false, true] {
+        let counts: Arc<[AtomicU32; 2]> = Arc::default();
+        let c = counts.clone();
+        let link = ("system:midi_capture_1".to_string(), format!("synth:{MIDI_IN}"));
+        let links = BTreeSet::from([link]);
+        let audio = Audio::sim_with("synth", Inputs { midi }, links, move |_| Counts(c.clone()));
+        let start = Instant::now();
+        while counts[1].load(Ordering::Relaxed) < 4 {
+            assert!(start.elapsed() < Duration::from_secs(3));
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(audio.midi_sources().len(), usize::from(midi));
+        assert_eq!(audio.load(), 0.0);
+        audio.stop();
+        let [handed, played] = [0, 1].map(|i| counts[i].load(Ordering::Relaxed));
+        assert_eq!(handed, if midi { played } else { 0 });
+    }
 }

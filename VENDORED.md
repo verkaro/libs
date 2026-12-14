@@ -347,3 +347,10 @@ Written for solana, 2026-12-14, not moved:
 - `crates/synth/env/src/keyer.rs`: an attack and release linear in dB.
 - `crates/dsp/delay` (`dsp-delay`): a delay line with third-order Lagrange interpolation, the
   textbook's weights.
+
+`crates/synth/out` (`synth-out`), 2026-12-14, for solana: the ceiling is mogi's, moved from its
+engine's `voice.rs` (`73b9253`) with the same arithmetic. mogi's copy goes when its session takes
+this one.
+
+`jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
+`jack-midi`'s.
