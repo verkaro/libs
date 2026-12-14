@@ -6,6 +6,17 @@ the git log.
 
 ## 2026-12-14
 
+- New group `db`: `db-core`, `db-store`, `db-serve`, debi's `debi-core`, `debi-store` and
+  `debi-server` moved in from its `73fafdf`. debi, to move: pin this, name these in place of its own
+  and delete `crates/core`, `crates/store`, `crates/server`; `debi_core::` is `db_core::`,
+  `debi_store::` is `db_store::`, `debi_server::` is `db_serve::`. Files, messages and protocol
+  version 3 are as they were. Its `[profile.dev.package.debi-core]` becomes `db-core`, or the
+  tests run it unoptimised. A tool new to these (till) takes the same three opt-levels:
+  `libsqlite3-sys` 3, `rusqlite` 3, `db-core` 2.
+- `db-store`: `KeepError::Failed` and `OpenError::Failed` hold an `io::Error`, the system's own
+  where there is one, where they held a `String`. They print the same. Still words where the
+  system fails, against the errors rule, for a later change: `Store::log`, `removed`, `push`, `pull`,
+  `reread` and `git`, and `db-serve`'s `start`, `load` and `Remote`.
 - New: `core-midi`, `file-smf`, `jack-midi`, written for midl. Nothing for a tool to do.
 - `hw-mcu`: its parser and `Midi` moved to `core-midi`. `hw_mcu::{Midi, Parser, hex}` and
   `hw_mcu::midi` still name them, so nothing to do. `Midi::bytes` now masks a channel or value

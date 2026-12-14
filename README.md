@@ -1,7 +1,7 @@
 # libs
 
 The libraries the Dexter family shares: audio engineering, the plumbing every tool had written
-for itself, the front panel on a screen, and audio over a network. MIT. Its plan, and where each
+for itself, a database engine, the front panel on a screen, and audio over a network. MIT. Its plan, and where each
 tool stands, is `PLAN.md`.
 
 It was three repositories until 2026-12-13: `suite-audio-libs` (renamed to this one),
@@ -35,7 +35,7 @@ the tool, so the family's code is in one place.
 
 Every crate is named for its group and its folder: `crates/GROUP/NAME` is the crate
 `GROUP-NAME`, used in Rust as `GROUP_NAME`. The groups are `core`, `file`, `dsp`, `room`,
-`hw`, `jack`, `analyze`, `web`, `ui` and `aes67`. A crate depends only on crates in its own
+`hw`, `jack`, `analyze`, `web`, `db`, `ui` and `aes67`. A crate depends only on crates in its own
 group, in `core`, or in a group listed before it below.
 
 What each crate used to be called:
@@ -277,6 +277,19 @@ command) is its words for a person, a `String`, or a type of its own that implem
   changed under the server. With the `kit` feature, `kit`: a server in a thread, clients by name,
   and a transcript for a golden file.
 
+### db: a database designer's engine: plain text in git, a server on the LAN and its client
+
+debi's engine, made the family's on 2026-12-14 (Warren) so that till's work on it reaches debi.
+
+- `db-core`: the database with no disk, network or git: schemas, ids, values and their checks,
+  the canonical CSV and TOML, views compiled to SQL, layouts (structure, drawn as text), import,
+  export, templates, `Change` and `Database::apply`, and SQLite in memory over it all.
+- `db-store`: a database on disk, a folder in git: the order a kept change is written in, the
+  journal, recovery at start, history read back, push and pull. It runs the `git` command.
+- `db-serve`: `debi serve`, the home of databases on the LAN, over `web-serve`, and `Remote`, the
+  client that keeps a copy of each one it opens. Its protocol is
+  `crates/db/serve/docs/page-protocol.md`, pinned by `tests/golden.txt` and `tests/contract/`.
+
 ### ui: what a person sees: the page's kit and meters, and the front panel on the screen or in Wayland
 
 - `ui-meter`: the LED ladders' ballistics.
@@ -372,6 +385,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 cargo test -p CRATE NAME     # one test
 BLESS=1 cargo test -p file-wav reference_files   # rewrites wav's testdata/, on purpose only
+BLESS=1 cargo test -p db-serve --test server     # rewrites db-serve's golden files, likewise
 SUITE_JACK_TEST=1 cargo test -p jack-play --test dummy   # on a dummy JACK of its own
 SUITE_JACK_TEST=1 cargo test -p jack-transport --test dummy     # likewise
 SUITE_JACK_TEST=1 cargo test -p jack-record --test dummy    # likewise
@@ -379,6 +393,7 @@ SUITE_JACK_TEST=1 cargo test -p analyze-bench --test dummy           # likewise
 SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave         # in Falkon offscreen, scratch HOME
 ```
 
-Building needs JACK2's dev package, `libjack-jackd2-dev`. `ui-paint`'s tests need Debian's
+Building needs JACK2's dev package, `libjack-jackd2-dev`, and a C compiler for the SQLite built
+into `db-core`. `db-store` runs `git`, and its tests and `db-serve`'s need it. `ui-paint`'s tests need Debian's
 `console-setup-linux` for the Terminus fonts, and check the PCF ones too where `xfonts-terminus` is. A panel on the console needs its user in the
 `video` and `input` groups, and no display server holding the card.

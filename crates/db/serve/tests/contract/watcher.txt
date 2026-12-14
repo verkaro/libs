@@ -1,0 +1,13 @@
+zed > {"cmd":"who","user":"zed","host":"phone","speaks":2}
+zed < {"id":null,"notes":[],"text":"you're zed@phone","type":"done"}
+zed > {"cmd":"open","db":"contacts"}
+zed < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"phone","name":null,"user":"zed"}],"db":"contacts","type":"presence"}
+zed < {"id":null,"notes":[],"text":"contacts open, watching: zed isn't on the team, so watches: Ada Byron, Bo Ree","type":"done"}
+zed > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+zed < {"now":null,"text":"zed isn't on the team, so watches: Ada Byron, Bo Ree","type":"refused"}
+zed > {"cmd":"new","db":"zeds","from":"empty"}
+zed < {"build":"0.1.0","databases":[{"closed":null,"home":"testhost","name":"contacts","readOnly":null,"tables":2},{"closed":null,"home":"testhost","name":"zeds","readOnly":null,"tables":0}],"host":"testhost","note":null,"oldest":2,"type":"server","version":3,"you":null}
+bo > {"cmd":"who","user":"bo","host":"deckbox","speaks":2,"watch":true}
+bo < {"id":null,"notes":[],"text":"you're bo@deckbox, watching: you asked to","type":"done"}
+bo > {"cmd":"new","db":"bos","from":"empty"}
+bo < {"now":null,"text":"you asked to watch: connect again to change things","type":"refused"}

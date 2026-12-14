@@ -1,0 +1,21 @@
+ada > {"cmd":"who","user":"ada","host":"tablet","speaks":2}
+ada < {"id":null,"notes":[],"text":"you're ada@tablet","type":"done"}
+ada > {"cmd":"open","db":"contacts"}
+ada < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+ada < {"id":null,"notes":[],"text":"contacts open","type":"done"}
+bo > {"cmd":"open","db":"contacts"}
+bo < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":null,"name":null,"user":null}],"db":"contacts","type":"presence"}
+bo < {"id":null,"notes":[],"text":"contacts open","type":"done"}
+ada < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":null,"name":null,"user":null}],"db":"contacts","type":"presence"}
+bo > {"cmd":"who","user":"bo","host":"deckbox","speaks":2}
+bo < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+bo < {"id":null,"notes":[],"text":"you're bo@deckbox","type":"done"}
+ada < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+ada > {"cmd":"editing","db":"contacts","table":"people","id":"3hw9fz2c"}
+ada < {"clients":[{"client":1,"editing":{"id":"3hw9fz2c","table":"people"},"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+bo < {"clients":[{"client":1,"editing":{"id":"3hw9fz2c","table":"people"},"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+ada > {"cmd":"editing","db":"contacts"}
+ada < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+bo < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+-- ada leaves
+bo < {"clients":[{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}

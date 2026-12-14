@@ -1,0 +1,20 @@
+ada > {"cmd":"who","user":"ada","host":"tablet","speaks":2}
+ada < {"id":null,"notes":[],"text":"you're ada@tablet","type":"done"}
+ada > {"cmd":"open","db":"contacts"}
+ada < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+ada < {"id":null,"notes":[],"text":"contacts open","type":"done"}
+bo > {"cmd":"who","user":"bo","host":"deckbox","speaks":2}
+bo < {"id":null,"notes":[],"text":"you're bo@deckbox","type":"done"}
+bo > {"cmd":"open","db":"contacts"}
+bo < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+bo < {"id":null,"notes":[],"text":"contacts open","type":"done"}
+bo > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Bath"},"from":"f312080b9b8f"}
+bo < {"id":"3hw9fz2c","notes":[],"text":"people: Tomas Vey, city changed","type":"done"}
+ada > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+ada < {"db":"contacts","id":"3hw9fz2c","now":{"fields":{"agent":"no","city":"Bath","day_rate":"380.00","email":"tomas@example.org","name":"Tomas Vey","notes":"Accents: West Country, Dublin.\nNeeds the script a week ahead.","paperwork":"","role":"actor","since":"2025-01-20"},"version":"6775a6198902"},"table":"people","text":"people 3hw9fz2c changed since you began, by bo@deckbox at 12:00: look at it again, then keep","type":"refused"}
+ada > {"cmd":"remove","db":"contacts","table":"people","id":"3hw9fz2c","from":"f312080b9b8f"}
+ada < {"db":"contacts","id":"3hw9fz2c","now":{"fields":{"agent":"no","city":"Bath","day_rate":"380.00","email":"tomas@example.org","name":"Tomas Vey","notes":"Accents: West Country, Dublin.\nNeeds the script a week ahead.","paperwork":"","role":"actor","since":"2025-01-20"},"version":"6775a6198902"},"table":"people","text":"people 3hw9fz2c changed since you began, by bo@deckbox at 12:00: look at it again, then remove","type":"refused"}
+bo > {"cmd":"remove","db":"contacts","table":"people","id":"2b7kq4mx","from":"fb511fa5b04e"}
+bo < {"id":"2b7kq4mx","notes":[],"text":"people: Ines Marlow removed, with 2 phones","type":"done"}
+ada > {"cmd":"set","db":"contacts","table":"people","id":"2b7kq4mx","fields":{"city":"Rye"},"from":"fb511fa5b04e"}
+ada < {"db":"contacts","id":"2b7kq4mx","now":null,"table":"people","text":"people 2b7kq4mx changed since you began, by bo@deckbox at 12:00: look at it again, then keep","type":"refused"}

@@ -25,6 +25,9 @@ core-rng = { path = "crates/core/rng" }
 core-settings = { path = "crates/core/settings" }
 core-time = { path = "crates/core/time" }
 core-units = { path = "crates/core/units" }
+db-core = { path = "crates/db/core" }
+db-serve = { path = "crates/db/serve" }
+db-store = { path = "crates/db/store" }
 dsp-biquad = { path = "crates/dsp/biquad" }
 dsp-control = { path = "crates/dsp/control" }
 dsp-conv = { path = "crates/dsp/conv" }
@@ -67,6 +70,8 @@ web-http = { path = "crates/web/http" }
 web-serve = { path = "crates/web/serve" }
 web-ws = { path = "crates/web/ws" }
 claxon = "0.4.3"
+# db-core's and db-serve's (from debi, 2026-12-14).
+getrandom = "0.3"
 jack = "0.13"
 libc = "0.2"
 # Transcendentals the same on every machine (Tape's determinism rules, RFC section 9).
@@ -74,12 +79,21 @@ libm = "0.2"
 miniz_oxide = "0.8"
 realfft = "3.5"
 rtrb = "0.3"
+# db-core's engine: SQLite in memory, built in (public domain). column_metadata says where a
+# result's column came from, so a decimal is shown with its places; hooks, so a person's SQL may
+# only read.
+rusqlite = { version = "0.37", features = ["bundled", "column_metadata", "hooks"] }
+# Exact decimals.
+rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
+# preserve_order: an imported object's fields in the file's order.
+serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.11"
 toml = "1"
 # ui-wayland's alone, and ui-panel's through its `wayland` feature (Warren, 2026-11-25).
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+yaml-rust2 = "0.10"
 
 # FLAC written and read, and rates converted, are arithmetic a sample at a time: unoptimised, the
 # tests crawl.
@@ -122,3 +136,12 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.ui-paint]
 opt-level = 3
+
+# SQLite built in, and db-core over it: so db-serve's tests (a server and its clients, a
+# 4000-row import) stay well under the family's 5 s.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.rusqlite]
+opt-level = 3
+[profile.dev.package.db-core]
+opt-level = 2

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The libraries the Dexter family shares (`file-wav`, `web-ws`, `jack-play`, `ui-panel`, …): audio
 engineering, the plumbing each tool used to write for itself, the front panel on a screen, and
-audio over a network. Until 2026-12-13 this was `suite-audio-libs`, with `suite-light-panel` and
+audio over a network, and, from 2026-12-14, a database engine (debi's). Until 2026-12-13 this was `suite-audio-libs`, with `suite-light-panel` and
 `suite-aes67` beside it; both were merged in, and their own docs are under `docs/`. The README
 describes every crate, its naming scheme, and what each used to be called. `PLAN.md` is the
 plan: which tool is on which crate, which tools still keep their own
@@ -35,12 +35,14 @@ cargo test
 FAMILY_SLOW=1 cargo test                                  # also the slow tests, as CI does
 cargo test -p file-wav NAME                                 # one test in one crate
 BLESS=1 cargo test -p file-wav reference_files              # rewrites testdata/: on purpose only
+BLESS=1 cargo test -p db-serve --test server                # its golden files: with a protocol change only
 SUITE_JACK_TEST=1 cargo test -p jack-play --test dummy   # also jack-transport, jack-record, jack-server, analyze-bench; jack-bay's is --test live
 python3 -I tools/cdp.py                                   # drives a page in Falkon offscreen (ui-page, tools' page tests)
 SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave   # the page's waveform, in Falkon offscreen
 ```
 
-Building needs JACK2's dev package (`libjack-jackd2-dev`); `ui-paint`'s tests need the Terminus
+Building needs JACK2's dev package (`libjack-jackd2-dev`) and a C compiler (`db-core`'s SQLite);
+`db-store` and `db-serve` need `git`; `ui-paint`'s tests need the Terminus
 fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
 
 ## Rules
@@ -50,7 +52,7 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   back into the tool. A deck, a player or a set format belongs to its tool.
 - **Names:** a crate lives in `crates/GROUP/NAME` and is called `GROUP-NAME`. A crate depends only
   on its own group, `core`, or a group earlier in the README's order. A new crate goes in the group
-  it fits; a new group is Warren's call.
+  it fits; a new group is Warren's call. `db`, after `web`, is his of 2026-12-14.
 - **A new crate, or one moved in, comes with:**
   - a header comment giving its purpose, where it came from, and the date
   - an entry in the README
@@ -88,4 +90,4 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   family: `brr`, `dexter-tape`, `dexter-ducky` and `dexter`, whose `crates/panel` is `dexter-kms`
   (all under `../dexter-family/`). In the office family, which no check here or there runs:
   `tally` (quoin), `webber`, `grr`, and `folio`, `debi`, `callboard` and `lattice` (moving from the
-  audio family, 2026-12-13), with `sash` planned (all under `../office-family/`).
+  audio family, 2026-12-13), with `sash` planned (all under `../office-family/`). `db-core` and `db-serve` are `debi`'s and `till`'s.

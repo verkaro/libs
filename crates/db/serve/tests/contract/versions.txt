@@ -1,0 +1,32 @@
+old > {"cmd":"who","user":"ada","host":"tablet","speaks":1}
+old < {"id":null,"notes":[],"text":"you're ada@tablet, watching: the server is version 3, back to 2, and this client 1","type":"done"}
+old > {"cmd":"open","db":"contacts"}
+old < {"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+old < {"id":null,"notes":[],"text":"contacts open, watching: the server is version 3, back to 2, and this client 1: watching only","type":"done"}
+old > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+old < {"now":null,"text":"the server is version 3, back to 2, and this client 1: watching only","type":"refused"}
+-- old leaves
+new > {"cmd":"who","user":"ada","host":"tablet","speaks":4}
+new < {"id":null,"notes":[],"text":"you're ada@tablet, watching: the server is version 3, back to 2, and this client 4","type":"done"}
+new > {"cmd":"open","db":"contacts"}
+new < {"clients":[{"client":2,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+new < {"id":null,"notes":[],"text":"contacts open, watching: the server is version 3, back to 2, and this client 4: watching only","type":"done"}
+new > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+new < {"now":null,"text":"the server is version 3, back to 2, and this client 4: watching only","type":"refused"}
+-- new leaves
+unsaid > {"cmd":"who","user":"ada","host":"tablet"}
+unsaid < {"now":null,"text":"say which version you speak: who, with speaks","type":"refused"}
+unsaid > {"cmd":"open","db":"contacts"}
+unsaid < {"clients":[{"client":3,"editing":null,"from":"127.0.0.1","host":null,"name":null,"user":null}],"db":"contacts","type":"presence"}
+unsaid < {"id":null,"notes":[],"text":"contacts open","type":"done"}
+unsaid > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+unsaid < {"now":null,"text":"say who you are first: who, with a user and a host","type":"refused"}
+-- unsaid leaves
+two > {"cmd":"who","user":"ada","host":"tablet","speaks":2}
+two < {"id":null,"notes":[],"text":"you're ada@tablet","type":"done"}
+two > {"cmd":"open","db":"contacts"}
+two < {"clients":[{"client":4,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+two < {"id":null,"notes":[],"text":"contacts open","type":"done"}
+two > {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+two < {"db":"contacts","files":{"tables/people.csv":"id,name,role,email,city,day_rate,since,agent,notes,paperwork\n2b7kq4mx,Ines Marlow,actor,ines@example.org,London,450.00,2024-03-11,yes,Warm low voice. Best before noon.,\"Agreement signed, in the office file.\"\n3hw9fz2c,Tomas Vey,actor,tomas@example.org,Wells,380.00,2025-01-20,no,\"Accents: West Country, Dublin.\nNeeds the script a week ahead.\",\n5npd8ras,Odile Fenn,crew,odile@example.org,London,300.00,2023-09-02,no,,\n7cgt3ve6,Quarry Lane Studio,studio,bookings@example.com,Leeds,,2022-06-15,no,Live room 6 x 4 m. Parking at the back.,\n9mzj6ytb,Harbour Cable Co,supplier,orders@example.com,,,,no,,\n"},"head":"33113bef1248","note":null,"type":"files","whole":false}
+-- two leaves

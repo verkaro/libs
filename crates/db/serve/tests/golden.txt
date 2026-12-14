@@ -1,0 +1,93 @@
+# on connecting
+{"build":"0.1.0","databases":[{"closed":null,"home":"testhost","name":"contacts","readOnly":null,"tables":2}],"host":"testhost","note":null,"oldest":2,"type":"server","version":3,"you":1}
+# {"cmd":"open","db":"contacts"}
+{"db":"contacts","files":{"debi.toml":"name = \"contacts\"\nhome = \"testhost\"\npush = \"asked\"\n\n[[team]]\nname = \"Ada Byron\"\nemail = \"ada@example.org\"\n\n[[team]]\nname = \"Bo Ree\"\nemail = \"bo@example.org\"\n","tables/people.csv":"id,name,role,email,city,day_rate,since,agent,notes,paperwork\n2b7kq4mx,Ines Marlow,actor,ines@example.org,London,450.00,2024-03-11,yes,Warm low voice. Best before noon.,\"Agreement signed, in the office file.\"\n3hw9fz2c,Tomas Vey,actor,tomas@example.org,Bristol,380.00,2025-01-20,no,\"Accents: West Country, Dublin.\nNeeds the script a week ahead.\",\n5npd8ras,Odile Fenn,crew,odile@example.org,London,300.00,2023-09-02,no,,\n7cgt3ve6,Quarry Lane Studio,studio,bookings@example.com,Leeds,,2022-06-15,no,Live room 6 x 4 m. Parking at the back.,\n9mzj6ytb,Harbour Cable Co,supplier,orders@example.com,,,,no,,\n","tables/people.toml":"title = \"name\"\n\n[[field]]\nname = \"name\"\ntype = \"text\"\nrequired = true\n\n[[field]]\nname = \"role\"\ntype = \"choice\"\nchoices = [\"actor\", \"crew\", \"studio\", \"supplier\", \"other\"]\n\n[[field]]\nname = \"email\"\ntype = \"text\"\n\n[[field]]\nname = \"city\"\ntype = \"text\"\n\n[[field]]\nname = \"day_rate\"\ntype = \"decimal\"\nplaces = 2\n\n[[field]]\nname = \"since\"\ntype = \"date\"\n\n[[field]]\nname = \"agent\"\ntype = \"yesno\"\n\n[[field]]\nname = \"notes\"\ntype = \"note\"\n\n[[field]]\nname = \"paperwork\"\ntype = \"text\"\n","tables/phones.csv":"id,person,kind,number\n4ka8xq2n,2b7kq4mx,mobile,07700 900123\n6dr2pw9h,2b7kq4mx,home,020 7946 0018\n8fe5ms3v,3hw9fz2c,mobile,07700 900456\nakh7tc4z,7cgt3ve6,studio,0113 496 0002\nbq3yn8ue,7cgt3ve6,work,0113 496 0007\n","tables/phones.toml":"[[field]]\nname = \"person\"\ntype = \"reference\"\nrequired = true\ntable = \"people\"\nitems = true\n\n[[field]]\nname = \"kind\"\ntype = \"choice\"\nchoices = [\"mobile\", \"home\", \"work\", \"studio\"]\n\n[[field]]\nname = \"number\"\ntype = \"text\"\nrequired = true\n"},"head":"ba1c7f8e0e4e","note":null,"type":"files","whole":true}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":null,"name":null,"user":null}],"db":"contacts","type":"presence"}
+{"id":null,"notes":[],"text":"contacts open","type":"done"}
+# {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Bath"},"from":"f312080b9b8f"}
+{"now":null,"text":"say who you are first: who, with a user and a host","type":"refused"}
+# {"cmd":"who","user":"ada","host":"tablet","speaks":2}
+{"clients":[{"client":1,"editing":null,"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+{"id":null,"notes":[],"text":"you're ada@tablet","type":"done"}
+# {"cmd":"who","user":"bo","host":"tablet","speaks":2}
+{"now":null,"text":"you're ada@tablet already: connect again to be someone else","type":"refused"}
+# {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Bath"},"from":"f312080b9b8f"}
+{"db":"contacts","files":{"tables/people.csv":"id,name,role,email,city,day_rate,since,agent,notes,paperwork\n2b7kq4mx,Ines Marlow,actor,ines@example.org,London,450.00,2024-03-11,yes,Warm low voice. Best before noon.,\"Agreement signed, in the office file.\"\n3hw9fz2c,Tomas Vey,actor,tomas@example.org,Bath,380.00,2025-01-20,no,\"Accents: West Country, Dublin.\nNeeds the script a week ahead.\",\n5npd8ras,Odile Fenn,crew,odile@example.org,London,300.00,2023-09-02,no,,\n7cgt3ve6,Quarry Lane Studio,studio,bookings@example.com,Leeds,,2022-06-15,no,Live room 6 x 4 m. Parking at the back.,\n9mzj6ytb,Harbour Cable Co,supplier,orders@example.com,,,,no,,\n"},"head":"09b3d48980ef","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":"3hw9fz2c","notes":[],"text":"people: Tomas Vey, city changed","type":"done"}
+# {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"},"from":"f312080b9b8f"}
+{"db":"contacts","id":"3hw9fz2c","now":{"fields":{"agent":"no","city":"Bath","day_rate":"380.00","email":"tomas@example.org","name":"Tomas Vey","notes":"Accents: West Country, Dublin.\nNeeds the script a week ahead.","paperwork":"","role":"actor","since":"2025-01-20"},"version":"6775a6198902"},"table":"people","text":"people 3hw9fz2c changed since you began, by ada@tablet at 12:00: look at it again, then keep","type":"refused"}
+# {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"city":"Wells"}}
+{"now":null,"text":"set needs from: the version you began from","type":"refused"}
+# {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c","fields":{"since":"soon","role":"dancer"},"from":"6775a6198902"}
+{"now":null,"text":"not kept: since: \"soon\" isn't a date: year, month, day, as 2026-11-28\nrole: \"dancer\" isn't one of the choices: actor, crew, studio, supplier, other","type":"refused"}
+# {"cmd":"remove","db":"contacts","table":"people","id":"2b7kq4mx","from":"fb511fa5b04e"}
+{"db":"contacts","files":{"tables/people.csv":"id,name,role,email,city,day_rate,since,agent,notes,paperwork\n3hw9fz2c,Tomas Vey,actor,tomas@example.org,Bath,380.00,2025-01-20,no,\"Accents: West Country, Dublin.\nNeeds the script a week ahead.\",\n5npd8ras,Odile Fenn,crew,odile@example.org,London,300.00,2023-09-02,no,,\n7cgt3ve6,Quarry Lane Studio,studio,bookings@example.com,Leeds,,2022-06-15,no,Live room 6 x 4 m. Parking at the back.,\n9mzj6ytb,Harbour Cable Co,supplier,orders@example.com,,,,no,,\n","tables/phones.csv":"id,person,kind,number\n8fe5ms3v,3hw9fz2c,mobile,07700 900456\nakh7tc4z,7cgt3ve6,studio,0113 496 0002\nbq3yn8ue,7cgt3ve6,work,0113 496 0007\n"},"head":"a3af1c451590","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":"2b7kq4mx","notes":[],"text":"people: Ines Marlow removed, with 2 phones","type":"done"}
+# {"cmd":"remove","db":"contacts","table":"people","id":"2b7kq4mx","from":"fb511fa5b04e"}
+{"db":"contacts","id":"2b7kq4mx","now":null,"table":"people","text":"people 2b7kq4mx changed since you began, by ada@tablet at 12:00: look at it again, then remove","type":"refused"}
+# {"cmd":"restore","db":"contacts","table":"people","id":"2b7kq4mx"}
+{"db":"contacts","files":{"tables/people.csv":"id,name,role,email,city,day_rate,since,agent,notes,paperwork\n2b7kq4mx,Ines Marlow,actor,ines@example.org,London,450.00,2024-03-11,yes,Warm low voice. Best before noon.,\"Agreement signed, in the office file.\"\n3hw9fz2c,Tomas Vey,actor,tomas@example.org,Bath,380.00,2025-01-20,no,\"Accents: West Country, Dublin.\nNeeds the script a week ahead.\",\n5npd8ras,Odile Fenn,crew,odile@example.org,London,300.00,2023-09-02,no,,\n7cgt3ve6,Quarry Lane Studio,studio,bookings@example.com,Leeds,,2022-06-15,no,Live room 6 x 4 m. Parking at the back.,\n9mzj6ytb,Harbour Cable Co,supplier,orders@example.com,,,,no,,\n","tables/phones.csv":"id,person,kind,number\n4ka8xq2n,2b7kq4mx,mobile,07700 900123\n6dr2pw9h,2b7kq4mx,home,020 7946 0018\n8fe5ms3v,3hw9fz2c,mobile,07700 900456\nakh7tc4z,7cgt3ve6,studio,0113 496 0002\nbq3yn8ue,7cgt3ve6,work,0113 496 0007\n"},"head":"5c694828d394","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":"2b7kq4mx","notes":[],"text":"people: Ines Marlow restored, with 2 phones","type":"done"}
+# {"cmd":"editing","db":"contacts","table":"people","id":"3hw9fz2c"}
+{"clients":[{"client":1,"editing":{"id":"3hw9fz2c","table":"people"},"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+# {"cmd":"view","db":"contacts","name":"actors","view":"table = \"people\"\n\n[[filter]]\nfield = \"role\"\nhow = \"is\"\nvalue = \"actor\"\n"}
+{"db":"contacts","files":{"views/actors.toml":"table = \"people\"\n\n[[filter]]\nfield = \"role\"\nhow = \"is\"\nvalue = \"actor\"\n"},"head":"2bdd705342ac","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":null,"notes":[],"text":"views: actors saved","type":"done"}
+# {"cmd":"view","db":"contacts","name":"actors","view":"table = \"people\"\n\n[[filter]]\nfield = \"role\"\nhow = \"is\"\nvalue = \"agent\"\n"}
+{"db":"contacts","now":{"version":"f85e7c3431b9","view":"table = \"people\"\n\n[[filter]]\nfield = \"role\"\nhow = \"is\"\nvalue = \"actor\"\n"},"text":"there's a view actors already: to save over it, view needs from, the version you began from","type":"refused","view":"actors"}
+# {"cmd":"view","db":"contacts","name":"actors","view":"table = \"people\"\n\n[[filter]]\nfield = \"role\"\nhow = \"is\"\nvalue = \"agent\"\n","from":"000000000000"}
+{"db":"contacts","now":{"version":"f85e7c3431b9","view":"table = \"people\"\n\n[[filter]]\nfield = \"role\"\nhow = \"is\"\nvalue = \"actor\"\n"},"text":"the view actors changed since you began, by ada@tablet at 12:00: look at it again, then keep","type":"refused","view":"actors"}
+# {"cmd":"team","db":"contacts","name":"Cy Moss","email":"cy@example.org"}
+{"db":"contacts","files":{"debi.toml":"name = \"contacts\"\nhome = \"testhost\"\npush = \"asked\"\n\n[[team]]\nname = \"Ada Byron\"\nemail = \"ada@example.org\"\n\n[[team]]\nname = \"Bo Ree\"\nemail = \"bo@example.org\"\n\n[[team]]\nname = \"Cy Moss\"\nemail = \"cy@example.org\"\n"},"head":"c2b5d2c5e54f","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":null,"notes":[],"text":"Cy Moss is on the team","type":"done"}
+# {"cmd":"log","db":"contacts","table":"people","id":"2b7kq4mx"}
+{"db":"contacts","entries":[{"commit":"5c69482","message":"people: Ines Marlow restored, with 2 phones","when":"2026-11-28 12:00","who":"Ada Byron"},{"commit":"a3af1c4","message":"people: Ines Marlow removed, with 2 phones","when":"2026-11-28 12:00","who":"Ada Byron"},{"commit":"ba1c7f8","message":"contacts: made","when":"2026-11-28 12:00","who":"Test Runner"}],"type":"log"}
+# {"cmd":"push","db":"contacts"}
+{"now":null,"text":"no remote yet: debi remote DB URL adds one","type":"refused"}
+# a second client, on connecting
+{"build":"0.1.0","databases":[{"closed":null,"home":"testhost","name":"contacts","readOnly":null,"tables":2}],"host":"testhost","note":null,"oldest":2,"type":"server","version":3,"you":2}
+# it says who it is
+{"id":null,"notes":[],"text":"you're bo@deckbox","type":"done"}
+# the second opens contacts: its presence and done
+{"clients":[{"client":1,"editing":{"id":"3hw9fz2c","table":"people"},"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+{"id":null,"notes":[],"text":"contacts open","type":"done"}
+# the first is told
+{"clients":[{"client":1,"editing":{"id":"3hw9fz2c","table":"people"},"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"},{"client":2,"editing":null,"from":"127.0.0.1","host":"deckbox","name":"Bo Ree","user":"bo"}],"db":"contacts","type":"presence"}
+# the second closes it: only its done, since it no longer has it open
+{"id":null,"notes":[],"text":"contacts closed","type":"done"}
+# the first is told
+{"clients":[{"client":1,"editing":{"id":"3hw9fz2c","table":"people"},"from":"127.0.0.1","host":"tablet","name":"Ada Byron","user":"ada"}],"db":"contacts","type":"presence"}
+# {"cmd":"import","db":"contacts","table":"kit","schema":"title = \"item\"\n\n[[field]]\nname = \"item\"\ntype = \"text\"\nrequired = true\n","csv":"id,item\n33333333,Rode NT1\n","more":false}
+{"db":"contacts","files":{"tables/kit.csv":"id,item\n22222222,SM58\n33333333,Rode NT1\n","tables/kit.toml":"title = \"item\"\n\n[[field]]\nname = \"item\"\ntype = \"text\"\nrequired = true\n"},"head":"29fba467c8cc","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":null,"notes":[],"text":"kit: made, with 2 records","type":"done"}
+# add Pell Arden, an actor
+{"db":"contacts","files":{"tables/people.csv":"(the table, with the new row)"},"head":"NEWHEAD","note":null,"type":"files","whole":false}
+{"db":"contacts","push":"asked","said":"","type":"remote","unpushed":null,"url":null}
+{"id":"NEWID","notes":[],"text":"people: Pell Arden added","type":"done"}
+# {"cmd":"dance"}
+{"now":null,"text":"dance? isn't a command","type":"refused"}
+# {"no":"cmd"}
+{"now":null,"text":"that isn't a command","type":"refused"}
+# {"cmd":"open","db":"nowhere"}
+{"now":null,"text":"no database nowhere here","type":"refused"}
+# {"cmd":"who","user":"ada byron","host":"tablet","speaks":2}
+{"now":null,"text":"user is one word without @, not \"ada byron\"","type":"refused"}
+# {"cmd":"set","db":"contacts","table":"people","id":"3hw9fz2c"}
+{"now":null,"text":"set needs fields","type":"refused"}
+# {"cmd":"editing","db":"contacts","table":"people","id":"zzzzzzzz"}
+{"now":null,"text":"people has no record zzzzzzzz","type":"refused"}
+# {"cmd":"new","db":"contacts"}
+{"now":null,"text":"there's a contacts already","type":"refused"}
+# not json
+{"now":null,"text":"that isn't a command","type":"refused"}
+# close
+{"id":null,"notes":[],"text":"contacts closed","type":"done"}
+# a change once it's closed
+{"now":null,"text":"contacts isn't open here: open it first","type":"refused"}

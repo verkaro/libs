@@ -293,6 +293,19 @@ Written here, not moved:
   it's sent is closed, where theirs dropped the message and left it with part of the state;
   and the order of the tool's lock and the clients' is fixed by how a client is admitted.
 
+From `debi` at `73fafdf13c15e1c53b9e5a3d9c4ab1826184cdb2` (2026-12-14), with `git archive`, when
+Warren made its database engine the family's (`MOVE-engine-to-libs.md`):
+
+- `crates/core`, now `db-core`; `crates/store`, now `db-store`; `crates/server`, now `db-serve`, with
+  `docs/page-protocol.md`; each with its tests and golden files. Crate names changed, in code and
+  comments; what's on disk and on the wire (`debi.toml`, `.debi/`, `DEBI_HOST`, the words in
+  messages) didn't, and the golden files are byte for byte debi's. Changed on the way:
+  `KeepError::Failed` and `OpenError::Failed` hold an `io::Error`, where they held its words; the
+  error types implement `std::error::Error`; a header comment each; paths in comments and the
+  protocol document; the tests' scratch names.
+- New third-party crates, from crates.io at the versions debi had locked: `rusqlite` (with SQLite
+  built in, public domain), `rust_decimal`, `serde_json`, `yaml-rust2`, `getrandom`.
+
 Written for midl, 2026-12-14:
 
 - `crates/core/midi` (`core-midi`): `src/wire.rs` is `hw-mcu`'s `src/midi.rs`, moved (it came

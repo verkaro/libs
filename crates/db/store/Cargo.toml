@@ -1,0 +1,13 @@
+[package]
+name = "db-store"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "debi's database on disk: its folder, the order of writing, git as a command, the recovery at start"
+
+[dependencies]
+db-core.workspace = true
+core-keep.workspace = true
+serde.workspace = true
+toml.workspace = true
