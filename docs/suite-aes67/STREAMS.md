@@ -14,7 +14,7 @@ can't be loaded into another process (`pw-cli(1)`). A separate program loads the
 
 | Way | Adds live | Drops live |
 |---|---|---|
-| One program holding one `rtp-source` for each stream | yes | yes, by unloading it (see the crash below) |
+| One program holding one `rtp-source` for each stream | yes | yes, by unloading it |
 | `pipewire -c receiver.conf`, a process for each stream | yes | yes, by ending it |
 | `rtp-sap` with a rule, making receivers from announcements | yes | when the sender stops announcing, or by unloading it (see below) |
 
