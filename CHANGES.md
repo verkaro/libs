@@ -19,6 +19,20 @@ the git log.
   as before. Nothing to do.
 - `jack-midi`: a new example, `loopback`, times MIDI out and back in through a cable.
 - `jack-midi`: new `Client::ports`, the graph's MIDI ports. Nothing for a tool to do.
+- New: `ui-text`, text wrapped in cells, positions there and back, and scrolling by line: the
+  layout webber, grr and an EditML editor are to share. Nothing for a tool to do until it moves.
+- `ui-paint`: new `Reading`, `Prose` set by `ui-text`, with its blocks, look and methods.
+  **`Prose` and `Reading` both exist until grr has moved**, then `Prose` goes. To move, grr
+  calls `Reading::set` for `Prose::set`. It draws the same pixels, but for: a no-break space
+  holds its words together, zero-width marks and control characters take no cell, and a page
+  back in a box under a line tall goes back a line, where `Prose` goes to the top. Snapshot
+  its screens before moving, to compare.
+- `ui-paint`: new `Font::write` (a box for a letter the font lacks), `Font::slant`,
+  `Fonts::auto_size` and `Fonts::faces` (with `Faced`), from webber's `panel.rs`, so that it can
+  drop its own `write`, `slant`, `auto_size` and `faces` when it moves. To move its layout onto
+  `ui-text`, it wraps each block with `ui_text::wrap` (a control is a `Hold::Unit` span, a cut
+  marked with `Wrap::mark`); its positions become bytes, not characters. Boxes, tables, forms
+  and folding stay webber's.
 
 ## 2026-12-13
 

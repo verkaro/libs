@@ -61,6 +61,7 @@ ui-page = { path = "crates/ui/page" }
 ui-paint = { path = "crates/ui/paint" }
 ui-panel = { path = "crates/ui/panel" }
 ui-term = { path = "crates/ui/term" }
+ui-text = { path = "crates/ui/text" }
 ui-wayland = { path = "crates/ui/wayland" }
 web-http = { path = "crates/web/http" }
 web-serve = { path = "crates/web/serve" }
@@ -115,4 +116,9 @@ opt-level = 3
 [profile.dev.package.libm]
 opt-level = 3
 [profile.dev.package.analyze-wave]
+opt-level = 3
+# ui-text's layout is held to Prose's, pixel for pixel, on hundreds of made-up pages.
+[profile.dev.package.ui-text]
+opt-level = 3
+[profile.dev.package.ui-paint]
 opt-level = 3

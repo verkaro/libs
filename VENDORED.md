@@ -302,3 +302,16 @@ Written for midl, 2026-12-14:
   `csvmidi` from made-up CSVs (`testdata/README.md`).
 - `crates/jack/midi` (`jack-midi`): written here, not moved; its keeper is after
   `jack-record`'s.
+
+Written for the shared text layout, 2026-12-14 (Warren: webber's approach to readable text made
+a library):
+
+- `crates/ui/text` (`ui-text`): written here, after webber's `src/layout.rs` at `368df5c` (its
+  wrapping of text blocks, its measure and its reading position, not copied as they were: cells
+  and byte positions, and no document tree) and `ui-paint`'s `Prose` (keys and code held
+  whole, paging by line). Some of its tests say what webber's and `Prose`'s say.
+- `crates/ui/paint`: `Font::write`, `Font::slant`, `Fonts::auto_size` and `Fonts::faces` are
+  `write`, `slant`, `auto_size` and `faces` from webber's `src/panel.rs` at `368df5c`, moved
+  (with a scale, for the first two). `src/reading.rs` is `Prose`'s setting of its blocks, on
+  `ui-text`.
+

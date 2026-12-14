@@ -5,10 +5,21 @@
 
 mod pcf;
 
-use crate::{Rgb, Surface};
+use crate::{Image, Rect, Rgb, Surface};
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
+
+/// The body's size on a screen of the usual density, where none is set.
+const BODY: f32 = 16.0;
+
+/// A face and its bold, if there is one.
+pub type Faced<'a> = (&'a Font, Option<&'a Font>);
+
+/// How thick a drawn line is beside type `h` pixels tall.
+fn line_width(h: i32) -> i32 {
+    (h / 16).max(1)
+}
 
 pub struct Font {
     pub width: usize,
@@ -198,6 +209,50 @@ impl Font {
         cx
     }
 
+    /// As [`Font::draw`], but a cell a character whatever the font has: one it hasn't is a box,
+    /// not a gap or a `?`. A space and a no-break space are left bare. From webber.
+    pub fn write(&self, sf: &mut Surface, mut x: i32, y: i32, s: &str, c: Rgb, scale: usize) -> i32 {
+        let (w, h) = ((self.width * scale) as i32, (self.height * scale) as i32);
+        for ch in s.chars() {
+            if !matches!(ch, ' ' | '\u{a0}') {
+                if self.has(ch) {
+                    self.draw(sf, x, y, ch.encode_utf8(&mut [0; 4]), c, scale);
+                } else {
+                    let t = line_width(h);
+                    sf.frame(Rect::new(x + t, y + h / 8, w - 2 * t, h - h / 4), t, c);
+                }
+            }
+            x += w;
+        }
+        x
+    }
+
+    /// As [`Font::write`], slanted, for emphasis, which Terminus has no italic for: each row of
+    /// a letter moved over, more the higher it is, and the baseline's left where it was. A
+    /// letter leans out of its cell, so draw the grounds first. From webber.
+    pub fn slant(&self, sf: &mut Surface, mut x: i32, y: i32, s: &str, c: Rgb, scale: usize) -> i32 {
+        let (w, h) = (self.width * scale, self.height * scale);
+        let mut cell = Image::new(w, h);
+        for ch in s.chars() {
+            let mut buf = [0; 4];
+            if !matches!(ch, ' ' | '\u{a0}') && self.has(ch) {
+                cell.px.fill(0);
+                // Any colour but the cell's own nothing: it's only looked for.
+                self.draw(&mut cell.surface(), 0, 0, ch.encode_utf8(&mut buf), 0xff_ffff, scale);
+                for (row, pixels) in cell.px.chunks(w).enumerate() {
+                    let over = (h as i32 * 3 / 4 - row as i32).div_euclid(5);
+                    for (col, _) in pixels.iter().enumerate().filter(|(_, p)| **p != 0) {
+                        sf.put(x + col as i32 + over, y + row as i32, c, 1.0);
+                    }
+                }
+            } else {
+                self.write(sf, x, y, ch.encode_utf8(&mut buf), c, scale);
+            }
+            x += w as i32;
+        }
+        x
+    }
+
     /// Draws `s` running up the screen (turned a quarter left), its baseline on the right:
     /// (x, y) is where the first character's bottom left lands.
     pub fn draw_up(&self, sf: &mut Surface, x: i32, y: i32, s: &str, c: Rgb) {
@@ -366,6 +421,32 @@ impl Fonts {
         self.bold.iter().find(|b| (b.width, b.height) == (f.width, f.height))
     }
 
+    /// The body's size for a screen of this scale: the size there is nearest 16 pixels times
+    /// it, the smaller of two as near. Never by a window's width. From webber; ask
+    /// [`Fonts::with_doubled`] for the sizes past 32.
+    pub fn auto_size(&self, scale: f32) -> usize {
+        let want = BODY * scale;
+        let far = |h: &usize| (*h as f32 - want).abs();
+        let have = (8..=64).filter(|&h| self.sized(h).is_some());
+        have.min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(BODY as usize)
+    }
+
+    /// The body's face at `body` pixels, and two levels of heading's: the sizes there are
+    /// nearest one and a half times it and one and a quarter, never smaller than the body,
+    /// each with its bold. From webber.
+    pub fn faces(&self, body: usize) -> Result<[Faced<'_>; 3], String> {
+        let have: Vec<usize> = (8..=64).filter(|&h| self.sized(h).is_some()).collect();
+        let near = |to: usize| {
+            // In quarters of a pixel, so it's all whole numbers. Of two as near, the smaller.
+            let at = have.iter().filter(|&&h| h >= body).min_by_key(|&&h| (4 * h).abs_diff(to));
+            at.and_then(|&h| self.sized(h))
+        };
+        let all = || have.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+        let none = || format!("no Terminus {body} among the fonts, which have {}", all());
+        let plain = self.sized(body).ok_or_else(none)?;
+        Ok([plain, near(6 * body).ok_or_else(none)?, near(5 * body).ok_or_else(none)?])
+    }
+
     /// The largest font no taller than `px` (or the smallest there is), and the whole-number
     /// scale that brings it nearest to `px` past the largest size.
     pub fn pick(&self, px: f32, bold: bool) -> (&Font, usize) {
@@ -400,6 +481,53 @@ mod tests {
         // Past the largest only, each once.
         let sizes = Fonts::by_height(vec![f.doubled(), f], Vec::new()).with_doubled();
         assert_eq!(sizes.regular.iter().map(|f| f.height).collect::<Vec<_>>(), [2, 4, 8]);
+    }
+
+    /// A font of one glyph, a column down the left of an 8 by 16 cell.
+    fn bar() -> Font {
+        let map = HashMap::from([('l', 0)]);
+        Font { width: 8, height: 16, row_bytes: 1, glyphs: vec![0x80; 16], map, count: 1 }
+    }
+
+    #[test]
+    fn a_missing_letter_is_a_box_and_a_slanted_one_leans_right_at_the_top() {
+        let f = bar();
+        for k in [1, 2] {
+            let (w, h) = (8 * k, 16 * k);
+            let ink = |draw: &dyn Fn(&mut Surface)| {
+                let mut img = Image::new(4 * w, h);
+                draw(&mut img.surface());
+                let px = img.px;
+                move |x: usize, y: usize| px[y * 4 * w + x] != 0
+            };
+            let at = ink(&|s| assert_eq!(f.write(s, 0, 0, " x\u{a0}l", 7, k), 4 * w as i32));
+            // The spaces bare, `x` a frame an eighth in from top and bottom, `l` as it is.
+            assert!((0..w).all(|x| (0..h).all(|y| !at(x, y))));
+            assert!(at(w + k, h / 8) && at(2 * w - k - 1, h - h / 8 - 1) && !at(w + w / 2, h / 2));
+            assert!((0..h).all(|y| at(3 * w, y)));
+            let at = ink(&|s| {
+                f.slant(s, w as i32, 0, "l", 7, k);
+            });
+            let left = |y: usize| (0..4 * w).find(|&x| at(x, y)).unwrap();
+            assert_eq!(left(h * 3 / 4), w, "the baseline where it was");
+            assert!(left(0) > w && left(h - 1) < w);
+            assert!((1..h).all(|y| left(y) <= left(y - 1)));
+        }
+    }
+
+    #[test]
+    fn the_size_goes_by_the_scale_and_headings_are_bigger_still() {
+        let sizes = [16, 18, 20, 24, 28, 32];
+        let fonts = Fonts::by_height(sizes.map(|h| Font { height: h, ..bar() }).into(), Vec::new());
+        let at = [0.5, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 9.0].map(|s| fonts.auto_size(s));
+        assert_eq!(at, [16, 16, 18, 20, 24, 28, 32, 32]);
+        let heights = |body| fonts.faces(body).map(|f| f.map(|(f, _)| f.height));
+        assert_eq!(heights(16), Ok([16, 24, 20]));
+        assert_eq!(heights(32), Ok([32, 32, 32]));
+        assert_eq!(
+            heights(17).unwrap_err(),
+            "no Terminus 17 among the fonts, which have 16, 18, 20, 24, 28, 32"
+        );
     }
 
     #[test]

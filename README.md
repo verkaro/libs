@@ -302,12 +302,21 @@ command) is its words for a person, a `String`, or a type of its own that implem
   card's outputs without being its master. `scale_for` says how much bigger
   than usual type wants to be, by a screen's pixels and millimetres. Only `libc`: the ioctls are
   declared here and checked against the kernel's headers.
+- `ui-text`: text set in cells, for reading and editing (Warren, 2026-12-14): one block wrapped
+  to a number of columns, a position to its line and column and back, and the reading position
+  and paging over the lines (`scroll`). A block is spans that hold at spaces, not at all, or are
+  hidden; white space runs together, is kept as written, or is kept and wrapped at words, as an
+  editor wants. No fonts or pixels, so a terminal is a cell of 1 by 1. After `webber`'s layout
+  and `ui-paint`'s `Prose`. Only the standard library.
 - `ui-paint`: drawing into pixels: rectangles, rounded ones, discs, rings and arcs (a dial's
   sweep) with smoothed edges, lines, glows, text in Terminus bitmap fonts read at run time (the console's PSF from
   `/usr/share/consolefonts`, or the fuller PCF of `xfonts-terminus`, which `Fonts::filled_from` fills out from the console's; `Fonts::with_doubled` adds sizes past 32), the family's dark skin (`dark`: the colours `page-kit.js` gives
   the page, checked against `ui-page`'s script), a `Pen` that places
   rectangles and text in a box on a logical canvas, a `View` that fits a logical canvas (Dexter's 960 × 540) to the
-  screen and takes a click back to it, the pointer's arrow (nothing else draws one), a PNG writer for snapshots, and the family's two meters:
+  screen and takes a click back to it, prose on a panel (`Prose`, and `Reading`, the same set by
+  `ui-text`, which takes its place), Terminus's size for a screen's scale and its heading faces
+  (`Fonts::auto_size`, `faces`), a box for a letter a font lacks and slanted emphasis
+  (`Font::write`, `slant`), the pointer's arrow (nothing else draws one), a PNG writer for snapshots, and the family's two meters:
   - `ladder`: the LED ladder, bottom up, green, amber, red (Dexter's deck);
   - `disc_led`: one LED a track, white brighter as it's louder, then yellow, then red, held with
     the peak, ringed when armed, recording or clipped (Dexter's remote). For a small screen, or

@@ -875,8 +875,10 @@ dependencies = [
 name = "ui-paint"
 version = "0.1.0"
 dependencies = [
+ "core-rng",
  "miniz_oxide",
  "ui-term",
+ "ui-text",
 ]
 
 [[package]]
@@ -897,6 +899,13 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "ui-keys",
+]
+
+[[package]]
+name = "ui-text"
+version = "0.1.0"
+dependencies = [
+ "core-rng",
 ]
 
 [[package]]

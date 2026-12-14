@@ -151,23 +151,23 @@ pub struct ProseLook {
 }
 
 /// The room kept at the right for the position mark.
-const GUTTER: i32 = MARK + 5;
+pub(crate) const GUTTER: i32 = MARK + 5;
 
 /// A piece of a line, placed.
 #[derive(Clone, Debug)]
-struct Seg {
+pub(crate) struct Seg {
     /// From the left, and how wide, in the screen's pixels.
-    x: i32,
-    w: i32,
-    text: String,
-    px: f32,
-    bold: bool,
-    ink: ProseInk,
-    tone: Tone,
+    pub(crate) x: i32,
+    pub(crate) w: i32,
+    pub(crate) text: String,
+    pub(crate) px: f32,
+    pub(crate) bold: bool,
+    pub(crate) ink: ProseInk,
+    pub(crate) tone: Tone,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tone {
+pub(crate) enum Tone {
     Text,
     Dim,
     Faint,
@@ -175,28 +175,28 @@ enum Tone {
 }
 
 #[derive(Clone, Debug)]
-struct Line {
+pub(crate) struct Line {
     /// From the top of the whole, and how tall, in the screen's pixels.
-    y: i32,
-    h: i32,
-    segs: Vec<Seg>,
+    pub(crate) y: i32,
+    pub(crate) h: i32,
+    pub(crate) segs: Vec<Seg>,
     /// Where a block of code's ground begins, on its lines.
-    ground: Option<i32>,
+    pub(crate) ground: Option<i32>,
     /// Where a quote's bar stands, on its lines.
-    quote: Option<i32>,
+    pub(crate) quote: Option<i32>,
     /// A rule's line.
-    rule: bool,
+    pub(crate) rule: bool,
     /// Which block it's of; a gap is of none.
-    block: Option<usize>,
+    pub(crate) block: Option<usize>,
 }
 
 /// Prose set for a width and a screen. Scrolled by line: where it's scrolled to (`top`, the
 /// first line shown) is the caller's, as a list's cursor is, and is held inside what there is.
 #[derive(Clone, Debug, Default)]
 pub struct Prose {
-    lines: Vec<Line>,
-    ids: Vec<String>,
-    scale: f32,
+    pub(crate) lines: Vec<Line>,
+    pub(crate) ids: Vec<String>,
+    pub(crate) scale: f32,
 }
 
 /// A word, which may be of several styles: "[Space]," is one.
@@ -486,11 +486,11 @@ impl Prose {
         Prose { lines: s.lines, ids: blocks.iter().map(|b| b.id.clone()).collect(), scale }
     }
 
-    fn px(&self, h: i32) -> i32 {
+    pub(crate) fn px(&self, h: i32) -> i32 {
         (h as f32 * self.scale).round() as i32
     }
 
-    fn tall(&self) -> i32 {
+    pub(crate) fn tall(&self) -> i32 {
         self.lines.last().map_or(0, |l| l.y + l.h)
     }
 

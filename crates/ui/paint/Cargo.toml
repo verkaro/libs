@@ -8,4 +8,8 @@ repository.workspace = true
 
 [dependencies]
 ui-term.workspace = true
+ui-text.workspace = true
 miniz_oxide.workspace = true
+
+[dev-dependencies]
+core-rng.workspace = true
