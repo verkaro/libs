@@ -455,3 +455,39 @@ fn a_record_with_a_wrong_line_item_is_refused_whole() {
     assert_eq!(r.to_string(), "phones 1: phones has no line items");
     assert_eq!(db, before);
 }
+
+#[test]
+fn a_line_item_that_refers_nowhere_is_named_with_the_rest() {
+    let mut files = sample().files();
+    let table = |to: &str, items: bool| {
+        format!(
+            "[[field]]\nname = \"{to}\"\ntype = \"reference\"\ntable = \"{to}s\"\n{}",
+            if items { "items = true\n" } else { "" }
+        )
+    };
+    let name = "[[field]]\nname = \"name\"\ntype = \"text\"\nrequired = true\n";
+    files.insert("tables/products.toml".into(), name.into());
+    files.insert("tables/products.csv".into(), "id,name\n".into());
+    files.insert("tables/sales.toml".into(), format!("{name}\n{}", table("product", false)));
+    files.insert("tables/sales.csv".into(), "id,name,product\n".into());
+    files.insert("tables/lines.toml".into(), format!("{}\n{}", table("sale", true), table("product", false)));
+    files.insert("tables/lines.csv".into(), "id,sale,product\n".into());
+    let mut db = Database::load(&files).unwrap();
+    let before = db.clone();
+
+    let bad = || e("product", "33333333");
+    let r = db
+        .apply(&Change::Add {
+            table: "sales".into(),
+            edits: vec![bad()],
+            items: vec![item("lines", vec![]), item("lines", vec![]), item("lines", vec![bad()])],
+        })
+        .unwrap_err();
+    // The record's own, its missing name, and the third line's: together, with no id never kept.
+    let nowhere = "refers to 33333333 of products, and there's no such record";
+    assert_eq!(
+        r.to_string(),
+        format!("name: may not be empty\nproduct: {nowhere}\nlines 3, product: {nowhere}")
+    );
+    assert_eq!(db, before);
+}

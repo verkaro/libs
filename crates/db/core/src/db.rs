@@ -367,6 +367,20 @@ impl Database {
         bad
     }
 
+    /// The references typed for a new record that point nowhere. Said here, by the field typed,
+    /// with every other problem: `references` could only name the record by an id never kept.
+    fn nowhere<'a>(&'a self, schema: &'a Schema, edits: &'a [Edit]) -> impl Iterator<Item = Problem> + 'a {
+        edits.iter().filter_map(|e| {
+            let ty = &schema.field(&e.field)?.ty;
+            let Type::Reference { table: to, .. } = ty else { return None };
+            let Ok(Some(Value::Ref(r))) = Value::parse(ty, &e.text) else { return None };
+            (!self.tables.get(to)?.rows.contains_key(&r)).then(|| Problem {
+                field: Some(e.field.clone()),
+                why: format!("refers to {r} of {to}, and there's no such record"),
+            })
+        })
+    }
+
     /// The change applied, checked as a whole: kept, or refused with nothing changed.
     pub fn apply(&mut self, change: &Change) -> Result<Kept, Refusal> {
         let mut next = self.clone();
@@ -387,16 +401,18 @@ impl Database {
                 let t =
                     self.tables.get(table).ok_or_else(|| problem(None, self.table(table).unwrap_err()))?;
                 let id = Id::new(|i| t.rows.contains_key(i));
-                let row = vec![None; t.schema.fields.len()];
+                let t_schema = t.schema.clone();
+                let row = vec![None; t_schema.fields.len()];
                 // The record's own problems and every item's, said together.
                 let mut wrong = Vec::new();
-                match edited(&t.schema, row, edits, true) {
+                match edited(&t_schema, row, edits, true) {
                     Ok(row) => {
                         self.tables.get_mut(table).unwrap().rows.insert(id, row);
                     }
                     Err(Refusal::Problems(p)) => wrong.extend(p),
                     Err(r) => return Err(r),
                 }
+                wrong.extend(self.nowhere(&t_schema, edits));
                 let mut touched = BTreeSet::from([table.clone()]);
                 let mut made: BTreeMap<String, usize> = BTreeMap::new();
                 let theirs: Vec<(String, String)> =
@@ -423,6 +439,10 @@ impl Database {
                         continue;
                     }
                     let it = &self.tables[&item.table];
+                    wrong.extend(
+                        self.nowhere(&it.schema, &item.edits)
+                            .map(|p| Problem { field: p.field.map(|f| format!("{at}, {f}")), why: p.why }),
+                    );
                     let mut edits = item.edits.clone();
                     edits.push(Edit { field: by.clone(), text: id.to_string() });
                     match edited(&it.schema, vec![None; it.schema.fields.len()], &edits, true) {

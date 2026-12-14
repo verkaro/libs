@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-14
 
+- `db-core`: an `Add` with a reference to a record that isn't there is refused by the field typed
+  (`lines 3, product: refers to …`), with every other problem, where it named the new record by an
+  id never kept and only once the fields passed. Nothing for a tool to do.
 - `jack-play`: an optional MIDI input. `Audio::jack_with` and `sim_with` take `Inputs`, and a
   player that asks is handed each period's messages in `Player::midi`, at their frames, before
   `period`. `Audio::midi_sources` lists what it can be connected from, and `Audio::load` is
