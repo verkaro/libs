@@ -17,7 +17,8 @@ picture's numbers here, the view in `suite-light-panel` and `as-page-kit`.
 - A close span of a FLAC is refused until `as-flac` can seek (irma's `RFC-flac-from-disk.md`).
   A FLAC's overview works.
 
-w3 is irma's, in its own session. Nothing has been tried on a real screen.
+**w3 built 2026-12-14** in irma's session (`dexter-irma/docs/design.md`, "The picture on the
+family's waveform"). Nothing has been tried on a real screen.
 
 **What it's for (Warren, 2026-11-11):** a visual guide for fine work, not scrubbing. Dropping or
 moving a mark across a waveform, setting an IR's trim, seeing an IR. Dexter's `f` mode moves a
