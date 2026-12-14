@@ -13,6 +13,10 @@
 //!   kind, the table's version and the controls), never its name or note. Where one detent
 //!   makes others do nothing (a table's [`Collapse`]), those enter as `-`, so two snapshots
 //!   that sound the same have the same ID.
+//!
+//! [`panel`] is the other kind: a panel of knobs that turn, each dial's value in the file.
+
+pub mod panel;
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

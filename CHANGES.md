@@ -10,6 +10,10 @@ the git log.
   for mogi. Nothing for a tool to do.
 - `dsp-resample`: new module `twice`, twice the rate and back with a few samples' delay. Nothing
   for a tool to do.
+- `core-settings`: new module `panel`, a panel of dials and switches as a file, its ID from
+  values rounded to each dial's step. Detented snapshots are as they were.
+- `dsp-control`: `Shows` has a third variant, `Hz`, a dial that shows a frequency. A tool that
+  matches `Shows` without a `_` arm adds one (none did on 2026-12-14).
 - New: `core-scratch`, a test's own folder (`Scratch::new(name)`, or `under(base, name)`),
   removed when the test passes, kept when it fails, read-only folders made writable first. For a
   tool's tests, in place of its own scratch helper: move its pins to a commit that has it, name

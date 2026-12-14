@@ -296,3 +296,35 @@ fn found_by_id() {
     assert_eq!(find(ALL, "lmf.q").unwrap().short, "X");
     assert!(find(ALL, "nope").is_none());
 }
+
+#[test]
+fn a_dial_shows_and_reads_hertz() {
+    fn hz_of(v: f64) -> f64 {
+        20.0 * libm::pow(2.0, v)
+    }
+    fn dial_of(hz: f64) -> f64 {
+        libm::log2(hz / 20.0)
+    }
+    let c = Control {
+        id: "cutoff",
+        short: "CUTOFF",
+        long: "Cutoff",
+        kind: Kind::Value {
+            lo: 0.0,
+            hi: 10.0,
+            scale: Scale::Linear,
+            fine: 0.1,
+            coarse: 0.5,
+            unit: Unit::Dial(Law { shows: Shows::Hz, value: hz_of, dial: dial_of }),
+        },
+        default: 5.0,
+        detent: 5.0,
+    };
+    check(&[c]).unwrap();
+    assert_eq!(c.format(6.0), "6 (1.28 kHz)");
+    assert_eq!(c.parse("6"), Some(6.0));
+    assert_eq!(c.parse("1.28k"), Some(6.0));
+    assert_eq!(c.parse("1.28 kHz"), Some(6.0));
+    assert_eq!(c.parse("80hz"), Some(2.0));
+    assert_eq!(c.parse("80"), Some(10.0));
+}

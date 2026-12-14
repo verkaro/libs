@@ -65,7 +65,7 @@ pub enum Unit {
     Ratio,
     /// A plain number, as many decimals as the fine step needs.
     Plain,
-    /// A dial, shown with what it means: `3 (234 µs)`, `40 (−18.9 dBFS)`.
+    /// A dial, shown with what it means: `3 (234 µs)`, `40 (−18.9 dBFS)`, `4 (320 Hz)`.
     Dial(Law),
 }
 
@@ -86,6 +86,8 @@ pub enum Shows {
     Seconds,
     /// A level, in dBFS: shown `−18.9 dBFS`; read from `-18.9dbfs`.
     Dbfs,
+    /// A frequency, in Hz: shown `80 Hz` or `1.20 kHz`; read from `80hz`, `1.2k`, `1.2 kHz`.
+    Hz,
 }
 
 /// A step's size.
@@ -206,6 +208,7 @@ impl Control {
                     let means = match law.shows {
                         Shows::Seconds => seconds(x),
                         Shows::Dbfs => signed(x, "dBFS"),
+                        Shows::Hz => hz(x),
                     };
                     format!("{} ({means})", trimmed(v, decimals(fine)))
                 }
@@ -379,6 +382,9 @@ fn number(t: &str) -> Option<f64> {
 fn read_meaning(shows: Shows, t: &str) -> Option<f64> {
     match shows {
         Shows::Dbfs => number(t.strip_suffix("dbfs")?),
+        // As a plain frequency is typed, but with its unit or its `k`: a bare number is the
+        // dial's.
+        Shows::Hz => (t.ends_with("hz") || t.contains('k')).then(|| read_value(Unit::Hz, t)).flatten(),
         Shows::Seconds => {
             for (suffix, scale) in [("us", 1e-6), ("µs", 1e-6), ("μs", 1e-6), ("ms", 1e-3)] {
                 if let Some(n) = t.strip_suffix(suffix) {

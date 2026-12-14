@@ -121,7 +121,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   every machine; plain (−∞ for zero) or floored at −300 dB. The family's one copy: the crates
   that had their own now call it, and keep their old names for it (`analyze_loudness::db`).
 - `core-settings`: detented settings: versioned detent tables with their plain words, strict TOML
-  snapshots, and an ID that's the same for any two that sound the same.
+  snapshots, and an ID that's the same for any two that sound the same. `panel`: a panel
+  whose knobs turn, its dials' values in the file, the ID from values rounded to their steps.
 - `core-rng`: variation from a seed, a pure function of the seed, the voice and the pass.
 - `core-scratch`: a test's own folder, removed when the test passes, read-only folders and all, and
   kept when it fails. For tests only: a `[dev-dependencies]` line, and `Scratch::new("tool-what")`,
