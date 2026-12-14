@@ -6,6 +6,8 @@ the git log.
 
 ## 2026-12-14
 
+- New: `dsp-delay`, a fractional delay line with a read that may move every sample, for
+  solana's ensemble. Nothing for a tool to do.
 - `synth-osc`: new module `divide`, one master divided down into its octaves (`Divider`,
   `saws`), for solana. `synth-env`: new module `keyer`, an organ key's rise and fall in dB
   (`Keyer`, `Rates`); the crate now takes `core-units`. Nothing for a tool to do.

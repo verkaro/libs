@@ -32,6 +32,7 @@ db-store = { path = "crates/db/store" }
 dsp-biquad = { path = "crates/dsp/biquad" }
 dsp-control = { path = "crates/dsp/control" }
 dsp-conv = { path = "crates/dsp/conv" }
+dsp-delay = { path = "crates/dsp/delay" }
 dsp-dynamics = { path = "crates/dsp/dynamics" }
 dsp-eq = { path = "crates/dsp/eq" }
 dsp-resample = { path = "crates/dsp/resample" }
@@ -110,6 +111,8 @@ opt-level = 3
 [profile.dev.package.analyze-pitch]
 opt-level = 3
 [profile.dev.package.dsp-conv]
+opt-level = 3
+[profile.dev.package.dsp-delay]
 opt-level = 3
 [profile.dev.package.room-ir]
 opt-level = 3

@@ -135,7 +135,7 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   `dsp-resample`'s `twice` were written for it. `jack-play` is to take MIDI and an audio input
   for it, and solana (the string ensemble) is to share both.
 - **solana** (2026-12-14) was born on libs and holds no copies: `synth-osc`'s `divide` and
-  `synth-env`'s `keyer` were written for it. `dsp-delay` is still to be written, for it.
+  `synth-env`'s `keyer` were written for it, and `dsp-delay`.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its

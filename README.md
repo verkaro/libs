@@ -175,6 +175,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   over whole samples.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
 - `dsp-conv`: zero-latency convolution, the same at any block size.
+- `dsp-delay`: a delay line read between its samples (third-order Lagrange), its read free to
+  move every sample, as a chorus's does.
 - `dsp-resample`: a whole sound converted to another rate, as sox's `rate -v`, its taps the
   same on every machine (through `libm`); and a stream read at any speed (`read`), as a
   sampler tunes, about 100 dB clean; and twice the rate and back (`twice`), a polyphase IIR

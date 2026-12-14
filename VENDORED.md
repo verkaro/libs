@@ -345,3 +345,5 @@ Written for solana, 2026-12-14, not moved:
 - `crates/synth/osc/src/divide.rs`: an organ's divide-down, its edges rounded by the crate's
   own polyBLEP.
 - `crates/synth/env/src/keyer.rs`: an attack and release linear in dB.
+- `crates/dsp/delay` (`dsp-delay`): a delay line with third-order Lagrange interpolation, the
+  textbook's weights.
