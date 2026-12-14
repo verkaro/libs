@@ -17,6 +17,10 @@
 | **listening,** `split` and `null` into a real sound card (Pause 1) | **to do**, if Warren chooses |
 | **two wired machines locked to one PTP clock** | **to do**, before anything new is built |
 
+**Warren, 2026-12-13:** AES67 streaming has been tested across two machines and works as
+advertised, without a PTP clock, so the PTP row stands. Which of the other runs it covers isn't
+recorded.
+
 ### Next: Warren's runs
 
 1. **The second machine gets the new binary.** The one it was given for the Wi-Fi minute can't
