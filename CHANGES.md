@@ -13,6 +13,11 @@ the git log.
 - `hw-midi`: `msg` is now `core-midi`'s, under the same name, with more messages in it
   (`note_off_vel`, pressure, bend, song position, the real-time bytes). New: `In`, a port read
   with each message's time. Nothing for a tool to do.
+- `hw-midi` (so `hw-mcu`'s and `hw-surface`'s ports too): `open` and `Out::open` waited, for as
+  long as it took, on a port another program held (seen on a UMC204HD with jackd's `-X raw` and
+  `-X seq`), so `Refused::Busy` never came. They now return it at once. Reads and writes block
+  as before. Nothing to do.
+- `jack-midi`: a new example, `loopback`, times MIDI out and back in through a cable.
 
 ## 2026-12-13
 

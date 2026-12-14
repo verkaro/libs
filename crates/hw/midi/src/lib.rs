@@ -180,10 +180,22 @@ fn refused(e: io::Error) -> Refused {
     }
 }
 
-/// Opens a port for reading and writing (without `O_NONBLOCK`), never creating it: a reader and
-/// a writer on the one opening, for a surface that's read and written to.
+/// Opens a port without waiting for one another program holds (ALSA would wait until it's let
+/// go), then makes its reads and writes block as usual.
+fn open_blocking(how: &mut OpenOptions, path: &Path) -> Result<File, Refused> {
+    let f = how.custom_flags(libc::O_NONBLOCK).open(path).map_err(refused)?;
+    // SAFETY: fcntl only reads and sets the flags of a descriptor this holds.
+    let cleared = unsafe {
+        let flags = libc::fcntl(f.as_raw_fd(), libc::F_GETFL);
+        flags >= 0 && libc::fcntl(f.as_raw_fd(), libc::F_SETFL, flags & !libc::O_NONBLOCK) >= 0
+    };
+    if cleared { Ok(f) } else { Err(refused(io::Error::last_os_error())) }
+}
+
+/// Opens a port for reading and writing, never creating it: a reader and a writer on the one
+/// opening, for a surface that's read and written to. Its reads and writes block.
 pub fn open(path: &Path) -> Result<(File, File), Refused> {
-    let f = OpenOptions::new().read(true).write(true).open(path).map_err(refused)?;
+    let f = open_blocking(OpenOptions::new().read(true).write(true), path)?;
     let w = f.try_clone().map_err(refused)?;
     Ok((f, w))
 }
@@ -194,9 +206,9 @@ pub struct Out {
 }
 
 impl Out {
-    /// Opens the port write-only (without `O_NONBLOCK`), never creating it.
+    /// Opens the port write-only, never creating it. Its writes block.
     pub fn open(path: &Path) -> Result<Out, Refused> {
-        OpenOptions::new().write(true).open(path).map(|file| Out { file }).map_err(refused)
+        open_blocking(OpenOptions::new().write(true), path).map(|file| Out { file })
     }
 
     /// Writes one message whole, and nothing else.

@@ -220,7 +220,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   connections kept, reattaching to jackd; and `--sim`.
 - `jack-midi`: a JACK client of MIDI ports, as many as named: a processor on JACK's thread,
   handed what arrived at its frames and saying what goes out at its frames; connections kept
-  (none unasked), reattaching to jackd.
+  (none unasked), reattaching to jackd. Its `loopback` example times a cable from out to in.
 - `jack-record`: a JACK client of two inputs read into a ring off JACK's thread, its
   connections kept, reattaching to jackd; it says when frames were lost or a new ring began.
 - `jack-server`: the JACK server itself: jackd started from settings (the interface found, setup
