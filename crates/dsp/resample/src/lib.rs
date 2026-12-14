@@ -27,6 +27,7 @@
 //! its kernel from a table, about 100 dB clean.
 
 pub mod read;
+pub mod twice;
 
 /// Where the passband ends, a part of the lower rate's Nyquist.
 pub const PASS: f64 = 0.91;

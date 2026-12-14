@@ -1,0 +1,130 @@
+//! A synth's sources (2026-12-14, for mogi, a one-voice synth, and the string ensemble engine
+//! after it): an oscillator whose shapes are drawn from a phase counter, its jumps rounded by
+//! polyBLEP and its corners by polyBLAMP (Välimäki and others' two-sample forms), [`noise`],
+//! [`drift`], and [`fast::exp2`] for a pitch in octaves made a frequency once a sample.
+//!
+//! Plain arithmetic throughout, so the same settings give the same bits on every machine, at
+//! any block size. Nothing here allocates, so it may run on JACK's thread.
+//!
+//! The string ensemble engine's divide-down stacks are to come here with it. Written here, not
+//! moved.
+
+pub mod drift;
+pub mod fast;
+pub mod noise;
+#[cfg(test)]
+mod tests;
+
+/// The largest step of phase a sample: past this an oscillator is above half the sample rate,
+/// and its corrections would overlap.
+pub const MAX_STEP: f64 = 0.45;
+
+/// A wave. Each has no mean, so a change of shape moves no DC: it swings within −1 to 1, but
+/// for a pulse narrower or wider than a square, whose mean is taken off, so its short side
+/// reaches further (1.7 and −0.3 at 0.15).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shape {
+    Triangle,
+    /// Half triangle and half saw, the shark's tooth: up to a half, down to nothing, a drop.
+    TriSaw,
+    /// Rising, with a drop.
+    Saw,
+    /// Falling, with a jump up.
+    ReverseSaw,
+    /// High for this part of its cycle (0 to 1), then low; 0.5 is a square.
+    Pulse(f64),
+}
+
+/// One oscillator: where it is in its cycle, 0 to 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Osc {
+    phase: f64,
+}
+
+impl Osc {
+    pub fn new(phase: f64) -> Osc {
+        let mut o = Osc::default();
+        o.set_phase(phase);
+        o
+    }
+
+    /// To a place in the cycle (only its fraction counts).
+    pub fn set_phase(&mut self, phase: f64) {
+        let p = phase - phase.floor();
+        self.phase = if p < 1.0 { p } else { 0.0 };
+    }
+
+    pub fn phase(&self) -> f64 {
+        self.phase
+    }
+
+    /// The sample where it is, then on by `step` of a cycle (the frequency over the sample rate,
+    /// held to 0 to [`MAX_STEP`]). The step may change every sample, as it does under frequency
+    /// modulation.
+    #[inline]
+    pub fn next(&mut self, shape: Shape, step: f64) -> f64 {
+        let dt = step.clamp(0.0, MAX_STEP);
+        let p = self.phase;
+        let v = match shape {
+            Shape::Saw => saw(p, dt),
+            Shape::ReverseSaw => -saw(p, dt),
+            Shape::Triangle => triangle(p, dt),
+            Shape::TriSaw => 0.5 * (triangle(p, dt) + saw(p, dt)),
+            Shape::Pulse(w) => {
+                let w = w.clamp(0.0, 1.0);
+                let naive = if p < w { 1.0 } else { -1.0 };
+                // Up at 0, down at the width; its mean taken off.
+                naive + blep(p, dt) - blep(frac(p + 1.0 - w), dt) - (2.0 * w - 1.0)
+            }
+        };
+        self.phase = frac(p + dt);
+        v
+    }
+}
+
+/// The fraction of a phase from 0 up to 2.
+#[inline]
+fn frac(p: f64) -> f64 {
+    if p >= 1.0 { p - 1.0 } else { p }
+}
+
+#[inline]
+fn saw(p: f64, dt: f64) -> f64 {
+    2.0 * p - 1.0 - blep(p, dt)
+}
+
+/// −1 at 0, 1 at a half.
+#[inline]
+fn triangle(p: f64, dt: f64) -> f64 {
+    let naive = 1.0 - 4.0 * (p - 0.5).abs();
+    // The slope turns by 8 a cycle, up at 0 and down at a half.
+    naive + 8.0 * dt * (blamp(p, dt) - blamp(frac(p + 0.5), dt))
+}
+
+/// What a jump of 2 upward at phase 0 needs added, over the sample either side of it.
+#[inline]
+fn blep(p: f64, dt: f64) -> f64 {
+    if p < dt {
+        let x = p / dt;
+        x + x - x * x - 1.0
+    } else if p > 1.0 - dt {
+        let x = (p - 1.0) / dt;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+/// What a turn of 1 a sample in the slope at phase 0 needs added.
+#[inline]
+fn blamp(p: f64, dt: f64) -> f64 {
+    let d = if p < dt {
+        p / dt
+    } else if p > 1.0 - dt {
+        (1.0 - p) / dt
+    } else {
+        return 0.0;
+    };
+    let a = 1.0 - d;
+    a * a * a / 6.0
+}

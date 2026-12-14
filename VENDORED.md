@@ -330,3 +330,13 @@ a library):
   (with a scale, for the first two). `src/reading.rs` is `Prose`'s setting of its blocks, on
   `ui-text`.
 
+Written for mogi, 2026-12-14, not moved:
+
+- `crates/synth/osc` (`synth-osc`): the oscillators (polyBLEP and polyBLAMP in Välimäki and
+  others' two-sample forms), noise (pink by Paul Kellet's published coefficients), drift, `exp2`.
+- `crates/synth/ladder` (`synth-ladder`): the ladder after Huovilainen's model (DAFx 2004) and
+  Zavalishin's *The Art of VA Filter Design*; `tanh` and `tan` by Lambert's continued fractions.
+- `crates/synth/env` (`synth-env`): contours, glide, the one-voice keyboard.
+- `crates/dsp/resample/src/twice.rs`: Valenzuela and Constantinides' polyphase IIR half-band,
+  its coefficients by the elliptic filter's series as published; no GPL code read.
+

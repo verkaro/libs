@@ -34,7 +34,7 @@ the tool, so the family's code is in one place.
 ## Names
 
 Every crate is named for its group and its folder: `crates/GROUP/NAME` is the crate
-`GROUP-NAME`, used in Rust as `GROUP_NAME`. The groups are `core`, `file`, `dsp`, `room`,
+`GROUP-NAME`, used in Rust as `GROUP_NAME`. The groups are `core`, `file`, `dsp`, `synth`, `room`,
 `hw`, `jack`, `analyze`, `web`, `db`, `ui` and `aes67`. A crate depends only on crates in its own
 group, in `core`, or in a group listed before it below.
 
@@ -176,9 +176,23 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `dsp-conv`: zero-latency convolution, the same at any block size.
 - `dsp-resample`: a whole sound converted to another rate, as sox's `rate -v`, its taps the
   same on every machine (through `libm`); and a stream read at any speed (`read`), as a
-  sampler tunes, about 100 dB clean.
+  sampler tunes, about 100 dB clean; and twice the rate and back (`twice`), a polyphase IIR
+  half-band a few samples late, for an instrument run at twice the rate.
 - `dsp-seam`: a LOOP's seam: its join, the crossfade's law matched to how alike its sides are,
   and FIND.
+
+### synth: an instrument's parts: oscillators, the ladder filter, contours
+
+The group is Warren's of 2026-12-14, for mogi and the string ensemble engine after it. Each runs
+a sample at a time on JACK's thread and gives the same bits on every machine.
+
+- `synth-osc`: an oscillator of seven shapes (triangle, shark's tooth, saw either way, a pulse
+  of any width), its jumps and corners rounded by polyBLEP and polyBLAMP; white and pink noise
+  and a slow pitch drift from a seed; a fast `2^x`.
+- `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton
+  step a sample; its own tone on the key; a linear mode for measuring.
+- `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; and a
+  one-voice keyboard's note priority, single or multiple triggering and sustain pedal.
 
 ### room: rooms: an opening, a sweep measured, an IR made ready
 

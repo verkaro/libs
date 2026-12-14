@@ -58,6 +58,9 @@ jack-transport = { path = "crates/jack/transport" }
 room-ir = { path = "crates/room/ir" }
 room-opening = { path = "crates/room/opening" }
 room-sweep = { path = "crates/room/sweep" }
+synth-env = { path = "crates/synth/env" }
+synth-ladder = { path = "crates/synth/ladder" }
+synth-osc = { path = "crates/synth/osc" }
 ui-keys = { path = "crates/ui/keys" }
 ui-kms = { path = "crates/ui/kms" }
 ui-meter = { path = "crates/ui/meter" }
@@ -146,3 +149,13 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.db-core]
 opt-level = 2
+
+# A synth's arithmetic is a sample at a time, at twice the rate.
+[profile.dev.package.synth-osc]
+opt-level = 3
+[profile.dev.package.synth-ladder]
+opt-level = 3
+[profile.dev.package.synth-env]
+opt-level = 3
+[profile.dev.package.core-rng]
+opt-level = 3

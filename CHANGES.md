@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-14
 
+- New group `synth`, after `dsp` in the order: `synth-osc`, `synth-ladder`, `synth-env`, written
+  for mogi. Nothing for a tool to do.
+- `dsp-resample`: new module `twice`, twice the rate and back with a few samples' delay. Nothing
+  for a tool to do.
 - New: `core-scratch`, a test's own folder (`Scratch::new(name)`, or `under(base, name)`),
   removed when the test passes, kept when it fails, read-only folders made writable first. For a
   tool's tests, in place of its own scratch helper: move its pins to a commit that has it, name
