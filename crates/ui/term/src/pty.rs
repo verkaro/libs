@@ -278,35 +278,26 @@ unsafe fn child(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use core_scratch::Scratch;
     use std::time::{Duration, Instant};
 
-    /// A scratch folder for `HOME`, never Warren's, gone when the test is.
-    struct Scratch(std::path::PathBuf);
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
+    /// A scratch folder for `HOME`, never Warren's.
     fn scratch() -> Scratch {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let d = std::env::temp_dir().join(format!("lp-term-pty-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
-        Scratch(d)
+        Scratch::new(format!("term-pty-{n}"))
     }
 
     /// `/bin/sh -c script`, with nothing of this environment but a scratch `HOME`.
     fn sh(script: &str, cols: usize, rows: usize) -> (Pty, Scratch) {
         let home = scratch();
         let env: [(&OsStr, &OsStr); 3] = [
-            ("HOME".as_ref(), home.0.as_os_str()),
+            ("HOME".as_ref(), home.as_os_str()),
             ("PATH".as_ref(), "/usr/bin:/bin".as_ref()),
             ("TERM".as_ref(), "linux".as_ref()),
         ];
         let argv: [&OsStr; 2] = ["-c".as_ref(), script.as_ref()];
-        (Pty::spawn(Path::new("/bin/sh"), &argv, &env, &home.0, cols, rows).unwrap(), home)
+        (Pty::spawn(Path::new("/bin/sh"), &argv, &env, &home, cols, rows).unwrap(), home)
     }
 
     /// Everything until the program's end, or `until` turns up.
@@ -382,7 +373,7 @@ mod tests {
     fn hangup_ends_jobs_in_groups_of_their_own() {
         // Job control on, as in an interactive shell: the job is in a group of its own.
         let (mut p, home) = sh("set -m; sleep 30 & echo $! > job; wait", 80, 24);
-        let job = home.0.join("job");
+        let job = home.join("job");
         let start = Instant::now();
         let pid: i32 = loop {
             if let Some(n) = std::fs::read_to_string(&job).ok().and_then(|s| s.trim().parse().ok()) {

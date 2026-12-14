@@ -3,33 +3,18 @@
 //! opened again, whole.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Once;
 
+use core_scratch::Scratch;
 use db_core::db::{Change, Edit, NewItem};
 use db_core::{Database, Id, Person, Push, template};
 use db_store::{KeepError, OpenError, Step, Store, git, host};
 
 static SCRATCH: Once = Once::new();
 
-/// A test's own folder, under cargo's scratch in `target/`, taken away when the test ends.
-struct Dir(PathBuf);
-
-impl std::ops::Deref for Dir {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for Dir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 /// A folder of its own for each test, and git pointed at a config there, before any git runs.
-fn scratch(name: &str) -> Dir {
+fn scratch(name: &str) -> Scratch {
     let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("db-store-{}", std::process::id()));
     SCRATCH.call_once(|| {
         let _ = fs::remove_dir_all(&base);
@@ -47,10 +32,8 @@ fn scratch(name: &str) -> Dir {
             std::env::set_var("HOME", &base);
         }
     });
-    let d = base.join(name);
-    let _ = fs::remove_dir_all(&d);
-    fs::create_dir_all(&d).unwrap();
-    Dir(d)
+    // Under cargo's scratch in `target/`.
+    Scratch::under(&base, name)
 }
 
 fn sample() -> Database {

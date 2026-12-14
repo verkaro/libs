@@ -22,6 +22,7 @@ analyze-wave = { path = "crates/analyze/wave" }
 core-keep = { path = "crates/core/keep" }
 core-midi = { path = "crates/core/midi" }
 core-rng = { path = "crates/core/rng" }
+core-scratch = { path = "crates/core/scratch" }
 core-settings = { path = "crates/core/settings" }
 core-time = { path = "crates/core/time" }
 core-units = { path = "crates/core/units" }

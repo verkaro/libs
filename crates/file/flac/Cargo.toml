@@ -8,3 +8,6 @@ description = "FLAC: a 24-bit encoder with no dependencies (fixed predictors, Ri
 
 [dependencies]
 claxon.workspace = true
+
+[dev-dependencies]
+core-scratch.workspace = true

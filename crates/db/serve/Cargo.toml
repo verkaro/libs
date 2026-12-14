@@ -17,5 +17,6 @@ serde_json.workspace = true
 core-keep.workspace = true
 
 [dev-dependencies]
+core-scratch.workspace = true
 # The suite's test kit: clients and a transcript, for the contract's golden files.
 web-serve = { workspace = true, features = ["kit"] }

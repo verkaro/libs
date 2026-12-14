@@ -1,13 +1,11 @@
+use core_scratch::Scratch;
+
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
-/// A new, empty folder of the test's own.
-fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("as-flac-tags-{}-{name}", std::process::id()));
-    let _ = fs::remove_dir_all(&d);
-    fs::create_dir_all(&d).unwrap();
-    d
+fn scratch(name: &str) -> Scratch {
+    Scratch::new(format!("flac-tags-{name}"))
 }
 
 /// Two channels of a second: noise on one, a tone on the other.

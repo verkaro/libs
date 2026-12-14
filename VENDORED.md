@@ -75,6 +75,8 @@ For BRR's step 6, with `git show`:
 
 Written here, not moved:
 
+- `crates/core/scratch` (`core-scratch`, 2026-12-14, Warren): a test's own folder. It takes the
+  place of the five guards the library's tests had. Nothing was copied from a tool.
 - `crates/core/units` (`core-units`, 2026-12-13): decibels to gain and power and back, to
   replace the copies in opening, ir, sweep, focusrite, speech, testkit, wave, loudness, defects,
   bench, eq, dynamics, biquad and their tests.

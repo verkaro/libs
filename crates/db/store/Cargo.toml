@@ -11,3 +11,6 @@ db-core.workspace = true
 core-keep.workspace = true
 serde.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+core-scratch.workspace = true

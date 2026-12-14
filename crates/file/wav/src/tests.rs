@@ -1,37 +1,15 @@
+use core_scratch::Scratch;
+
 use super::*;
 use std::fs;
 use std::path::PathBuf;
 
-/// A directory of its own for each test, removed when it passes.
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(name: &str) -> TempDir {
-        let d = std::env::temp_dir().join(format!("as-wav-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        TempDir(d)
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        if !std::thread::panicking() {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-}
-
 #[test]
 fn round_trip() {
-    let dir = TempDir::new("round_trip");
+    let dir = Scratch::new("wav-round_trip");
     let input = [0.0f32, 0.5, -0.5, 0.25, -1.0, 0.999];
     for format in [Format::F32, Format::S24, Format::S16] {
-        let path = dir.path(&format!("{format:?}.wav"));
+        let path = dir.join(format!("{format:?}.wav"));
         let mut w = Writer::create(&path, 48000, format).unwrap();
         w.write(&input).unwrap();
         w.write_silence(3).unwrap();
@@ -52,8 +30,8 @@ fn round_trip() {
 
 #[test]
 fn reads_from_a_position() {
-    let dir = TempDir::new("position");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-position");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::F32).unwrap();
     w.write(&[0.1, 0.2, 0.3, 0.4]).unwrap();
     w.close().unwrap();
@@ -70,8 +48,8 @@ fn reads_from_a_position() {
 
 #[test]
 fn readable_without_close() {
-    let dir = TempDir::new("without_close");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-without_close");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::F32).unwrap();
     w.write(&[0.0; 1000]).unwrap();
     w.sync(false).unwrap();
@@ -83,8 +61,8 @@ fn readable_without_close() {
 
 #[test]
 fn drop_syncs() {
-    let dir = TempDir::new("drop");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-drop");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::S24).unwrap();
     w.write(&[0.5; 7]).unwrap();
     drop(w);
@@ -97,8 +75,8 @@ fn drop_syncs() {
 #[test]
 fn a_file_cut_short_reads_to_its_end() {
     // A crash after the header was synced but before all the data reached the disk.
-    let dir = TempDir::new("cut_short");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-cut_short");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::S16).unwrap();
     w.write(&[0.25; 100]).unwrap();
     w.close().unwrap();
@@ -114,8 +92,8 @@ fn a_file_cut_short_reads_to_its_end() {
 
 #[test]
 fn never_overwrites() {
-    let dir = TempDir::new("overwrite");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-overwrite");
+    let path = dir.join("a.wav");
     fs::write(&path, "keep").unwrap();
     let e = Writer::create(&path, 48000, Format::F32).err().expect("create overwrote a file");
     assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
@@ -124,8 +102,8 @@ fn never_overwrites() {
 
 #[test]
 fn empty_is_readable() {
-    let dir = TempDir::new("empty");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-empty");
+    let path = dir.join("a.wav");
     let w = Writer::create(&path, 48000, Format::S24).unwrap();
     // Before anything is written or synced, a new file reads as empty.
     let r = Reader::open(&path).unwrap();
@@ -137,8 +115,8 @@ fn empty_is_readable() {
 /// as n exactly: the file holds the converter's data.
 #[test]
 fn s24_is_bit_exact() {
-    let dir = TempDir::new("s24_exact");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-s24_exact");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::S24).unwrap();
     const N: i32 = 1 << 24;
     let mut buf = Vec::with_capacity(1 << 16);
@@ -168,8 +146,8 @@ fn s24_is_bit_exact() {
 /// survives as the right average level.
 #[test]
 fn s16_dither() {
-    let dir = TempDir::new("s16_dither");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-s16_dither");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::S16).unwrap();
     const N: usize = 100_000;
     w.write(&vec![0.3 / 32768.0; N]).unwrap();
@@ -207,7 +185,7 @@ fn signal() -> Vec<f32> {
 /// `BLESS=1 cargo test -p file-wav reference_files`.
 #[test]
 fn reference_files() {
-    let dir = TempDir::new("reference");
+    let dir = Scratch::new("wav-reference");
     let bless = std::env::var_os("BLESS").is_some();
     let testdata = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata");
     for (name, format, rate) in [
@@ -220,7 +198,7 @@ fn reference_files() {
         if name == "s24-odd.wav" {
             s.truncate(7);
         }
-        let path = dir.path(name);
+        let path = dir.join(name);
         let mut w = Writer::create(&path, rate, format).unwrap();
         w.write(&s[..5]).unwrap();
         w.write_silence(4).unwrap();
@@ -249,8 +227,8 @@ fn reference_files() {
 
 #[test]
 fn header_layout() {
-    let dir = TempDir::new("header");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-header");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48000, Format::S24).unwrap();
     w.write(&[0.0; 3]).unwrap(); // 9 bytes: odd
     w.sync(false).unwrap();
@@ -267,7 +245,7 @@ fn header_layout() {
 
 #[test]
 fn reads_other_programs_files() {
-    let dir = TempDir::new("others");
+    let dir = Scratch::new("wav-others");
     // 32-bit PCM in WAVE_FORMAT_EXTENSIBLE, with a LIST chunk before the data.
     let mut h = Vec::new();
     h.extend_from_slice(b"RIFF\0\0\0\0WAVEfmt ");
@@ -290,7 +268,7 @@ fn reads_other_programs_files() {
     h.extend_from_slice(&8u32.to_le_bytes());
     h.extend_from_slice(&(1i32 << 30).to_le_bytes());
     h.extend_from_slice(&i32::MIN.to_le_bytes());
-    let path = dir.path("ext.wav");
+    let path = dir.join("ext.wav");
     fs::write(&path, &h).unwrap();
     let mut r = Reader::open(&path).unwrap();
     assert_eq!((r.frames(), r.rate()), (2, 44100));
@@ -316,8 +294,8 @@ fn reads_other_programs_files() {
     assert_eq!(refused(&bits8), "bad.wav: unsupported sample format (1, 8 bits)");
 }
 
-fn write(dir: &TempDir, bytes: &[u8]) -> PathBuf {
-    let path = dir.path("bad.wav");
+fn write(dir: &Scratch, bytes: &[u8]) -> PathBuf {
+    let path = dir.join("bad.wav");
     fs::write(&path, bytes).unwrap();
     path
 }
@@ -362,9 +340,9 @@ fn bench_convert() {
 
 #[test]
 fn stereo_round_trip() {
-    let dir = TempDir::new("stereo");
+    let dir = Scratch::new("wav-stereo");
     for format in [Format::S24, Format::S16, Format::F32] {
-        let path = dir.path(&format!("{format:?}.wav"));
+        let path = dir.join(format!("{format:?}.wav"));
         let mut w = Writer::create_channels(&path, 48000, format, 2).unwrap();
         let frames: Vec<f32> =
             (0..2000).map(|i| ((i / 2) as f32 * 0.01).sin() * if i % 2 == 0 { 0.5 } else { -0.25 }).collect();
@@ -415,7 +393,7 @@ fn fmt_chunk(format: u16, channels: u16, rate: u32, bits: u16) -> Vec<u8> {
 
 #[test]
 fn every_format_reads_into_f64_exactly() {
-    let dir = TempDir::new("f64");
+    let dir = Scratch::new("wav-f64");
     // 64-bit float, stereo: values f32 can't hold come back as they were.
     let vals = [0.1f64, -0.3, 1.0 / 3.0, 4.0];
     let data: Vec<u8> = vals.iter().flat_map(|v| v.to_le_bytes()).collect();
@@ -426,7 +404,7 @@ fn every_format_reads_into_f64_exactly() {
     // 32-bit integer: every bit kept, where f32 would lose the low ones.
     let ints = [i32::MAX, -7, 123_456_789];
     let data: Vec<u8> = ints.iter().flat_map(|v| v.to_le_bytes()).collect();
-    let path = dir.path("i32.wav");
+    let path = dir.join("i32.wav");
     fs::write(&path, riff(&[(b"fmt ", fmt_chunk(1, 1, 48_000, 32)), (b"data", data)])).unwrap();
     let got = Reader::open_any(&path).unwrap().read_channels_f64().unwrap();
     let want: Vec<f64> = ints.iter().map(|&v| v as f64 / 2_147_483_648.0).collect();
@@ -435,7 +413,7 @@ fn every_format_reads_into_f64_exactly() {
 
 #[test]
 fn a_block_at_a_time_reads_what_whole_reads() {
-    let dir = TempDir::new("blocks");
+    let dir = Scratch::new("wav-blocks");
     // 24-bit stereo, 1000 frames of distinct values.
     let data: Vec<u8> =
         (0..2000i32).flat_map(|k| (k * 4099 - 4_000_000).to_le_bytes()[..3].to_vec()).collect();
@@ -465,7 +443,7 @@ fn a_block_at_a_time_reads_what_whole_reads() {
 
 #[test]
 fn other_chunks_are_kept_and_written_back() {
-    let dir = TempDir::new("chunks");
+    let dir = Scratch::new("wav-chunks");
     let mut bext = Bext::new();
     bext.set_time_reference(48_000 * 3600);
     bext.push_history("A=PCM,F=48000,W=24,M=mono");
@@ -494,7 +472,7 @@ fn other_chunks_are_kept_and_written_back() {
     assert_eq!(b.history(), ["A=PCM,F=48000,W=24,M=mono", "T=dexter-tape/0.1.0"]);
 
     // Written back around new samples, read again the same.
-    let out = dir.path("out.wav");
+    let out = dir.join("out.wav");
     let kept = vec![Chunk { id: *b"bext", body: b.to_bytes() }, chunks[2].clone()];
     let f = OpenOptions::new().write(true).create_new(true).open(&out).unwrap();
     let mut w = Writer::with_chunks(f, out.clone(), 48_000, Format::F32, 1, &kept).unwrap();
@@ -507,7 +485,7 @@ fn other_chunks_are_kept_and_written_back() {
 
 #[test]
 fn rf64_is_refused_by_name() {
-    let dir = TempDir::new("rf64");
+    let dir = Scratch::new("wav-rf64");
     let mut bytes = riff(&[(b"fmt ", fmt_chunk(1, 1, 48_000, 16)), (b"data", vec![0; 4])]);
     bytes[..4].copy_from_slice(b"RF64");
     let err = Reader::open_any(write(&dir, &bytes)).err().unwrap();
@@ -516,8 +494,8 @@ fn rf64_is_refused_by_name() {
 
 #[test]
 fn s24_from_f64_rounds_once() {
-    let dir = TempDir::new("s24f64");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-s24f64");
+    let path = dir.join("a.wav");
     // Just either side of half a step, closer than f32 can tell apart: each to its own nearest.
     let step = 1.0 / 8_388_608.0;
     let (above, below) = (0.75 + 0.5 * step + 1e-12, 0.75 + 0.5 * step - 1e-12);
@@ -532,8 +510,8 @@ fn s24_from_f64_rounds_once() {
 fn audio_past_a_stale_header_is_never_read_as_chunks() {
     // A recording synced at 3 frames, then 1000 more frames written before a crash: the header
     // still says 3 frames. What lies past is audio, not chunks.
-    let dir = TempDir::new("stale");
-    let path = dir.path("a.wav");
+    let dir = Scratch::new("wav-stale");
+    let path = dir.join("a.wav");
     let mut w = Writer::create(&path, 48_000, Format::S16).unwrap();
     w.write(&[0.1, 0.2, 0.3]).unwrap();
     w.sync(false).unwrap();
@@ -571,7 +549,7 @@ fn a_processed_bext_clears_what_described_the_original() {
 
 #[test]
 fn the_audio_is_found_whatever_the_riff_size_says() {
-    let dir = TempDir::new("riffshort");
+    let dir = Scratch::new("wav-riffshort");
     let data: Vec<u8> = [0i16, 1000, -1000].iter().flat_map(|v| v.to_le_bytes()).collect();
     let good = riff(&[(b"fmt ", fmt_chunk(1, 1, 48_000, 16)), (b"data", data)]);
     // A size that stops short of the data chunk, or says almost nothing.
@@ -585,7 +563,7 @@ fn the_audio_is_found_whatever_the_riff_size_says() {
 
 #[test]
 fn the_first_audio_and_its_format_stand() {
-    let dir = TempDir::new("firstdata");
+    let dir = Scratch::new("wav-firstdata");
     let data: Vec<u8> = [0i16, 1000, -1000].iter().flat_map(|v| v.to_le_bytes()).collect();
     // A second `data` and a second `fmt ` after the audio change nothing.
     let r = Reader::open_any(write(
@@ -601,7 +579,7 @@ fn the_first_audio_and_its_format_stand() {
     assert_eq!((r.frames(), r.channels(), r.bits(), r.rate()), (3, 1, 16, 48_000));
     assert!(r.chunks().unwrap().is_empty());
     // A format only after the audio isn't taken: the file is refused.
-    let path = dir.path("late.wav");
+    let path = dir.join("late.wav");
     fs::write(&path, riff(&[(b"data", data), (b"fmt ", fmt_chunk(1, 1, 48_000, 16))])).unwrap();
     assert!(Reader::open_any(&path).is_err());
 }

@@ -8,3 +8,6 @@ description = "Nothing overwritten: files created exclusively and numbered on, f
 
 [dependencies]
 libc.workspace = true
+
+[dev-dependencies]
+core-scratch.workspace = true

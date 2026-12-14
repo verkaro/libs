@@ -230,6 +230,7 @@ checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
 name = "core-keep"
 version = "0.1.0"
 dependencies = [
+ "core-scratch",
  "libc",
 ]
 
@@ -239,6 +240,10 @@ version = "0.1.0"
 
 [[package]]
 name = "core-rng"
+version = "0.1.0"
+
+[[package]]
+name = "core-scratch"
 version = "0.1.0"
 
 [[package]]
@@ -306,6 +311,7 @@ name = "db-serve"
 version = "0.1.0"
 dependencies = [
  "core-keep",
+ "core-scratch",
  "core-time",
  "db-core",
  "db-store",
@@ -320,6 +326,7 @@ name = "db-store"
 version = "0.1.0"
 dependencies = [
  "core-keep",
+ "core-scratch",
  "db-core",
  "serde",
  "toml",
@@ -450,6 +457,7 @@ name = "file-flac"
 version = "0.1.0"
 dependencies = [
  "claxon",
+ "core-scratch",
 ]
 
 [[package]]
@@ -478,6 +486,9 @@ version = "0.1.0"
 [[package]]
 name = "file-wav"
 version = "0.1.0"
+dependencies = [
+ "core-scratch",
+]
 
 [[package]]
 name = "find-msvc-tools"
@@ -575,6 +586,7 @@ name = "hw-midi"
 version = "0.1.0"
 dependencies = [
  "core-midi",
+ "core-scratch",
  "libc",
 ]
 
@@ -1272,6 +1284,7 @@ dependencies = [
 name = "ui-term"
 version = "0.1.0"
 dependencies = [
+ "core-scratch",
  "libc",
  "ui-keys",
 ]

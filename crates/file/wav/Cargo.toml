@@ -7,3 +7,6 @@ rust-version.workspace = true
 description = "Crash-safe WAV writing (24-bit, 16-bit with dither, float), mono or interleaved, and reading"
 
 [dependencies]
+
+[dev-dependencies]
+core-scratch.workspace = true

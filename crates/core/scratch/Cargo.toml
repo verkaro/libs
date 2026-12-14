@@ -1,0 +1,9 @@
+[package]
+name = "core-scratch"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A test's own folder, removed when the test passes and kept when it fails"
+
+[dependencies]

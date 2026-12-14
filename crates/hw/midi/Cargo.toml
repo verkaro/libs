@@ -9,3 +9,6 @@ description = "ALSA raw MIDI: ports found, opened for writing, reading with time
 [dependencies]
 core-midi.workspace = true
 libc.workspace = true
+
+[dev-dependencies]
+core-scratch.workspace = true

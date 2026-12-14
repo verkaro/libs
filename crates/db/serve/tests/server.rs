@@ -5,10 +5,11 @@
 //! (`BLESS=1 cargo test -p db-serve --test server` writes them again).
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Once;
 use std::time::{Duration, UNIX_EPOCH};
 
+use core_scratch::Scratch;
 use db_core::{Id, Person, Table, template};
 use db_serve::{Debi, Remote, Reply, Running, load, start};
 use db_store::{Store, git};
@@ -19,16 +20,8 @@ use web_ws::client::{self, Msg};
 
 static SCRATCH: Once = Once::new();
 
-/// A test's folder of databases, under cargo's scratch, taken away when the test ends.
-struct Dir(PathBuf);
-
-impl Drop for Dir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn scratch(name: &str) -> Dir {
+/// A test's folder of databases, under cargo's scratch.
+fn scratch(name: &str) -> Scratch {
     let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("db-serve-{}", std::process::id()));
     SCRATCH.call_once(|| {
         let _ = fs::remove_dir_all(&base);
@@ -51,10 +44,7 @@ fn scratch(name: &str) -> Dir {
             std::env::set_var("TZ", "UTC");
         }
     });
-    let d = base.join(name);
-    let _ = fs::remove_dir_all(&d);
-    fs::create_dir_all(&d).unwrap();
-    Dir(d)
+    Scratch::under(&base, name)
 }
 
 /// The sample of made-up people, with a team of two, at `folder/name`.
@@ -147,8 +137,8 @@ impl Golden {
 #[test]
 fn page_protocol() {
     let dir = scratch("golden");
-    sample(&dir.0, "contacts");
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let run = serve(&dir);
     let mut a = Raw::connect(&run);
     let mut g = Golden(String::new());
     let hello = a.take(1);
@@ -269,8 +259,8 @@ fn set(r: &mut Remote, city: &str, from: &str) -> Reply {
 #[test]
 fn two_people_on_one_record() {
     let dir = scratch("two");
-    sample(&dir.0, "contacts");
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let run = serve(&dir);
     let at = run.addr.to_string();
     let mut ada = Remote::connect(&at).unwrap();
     let mut bo = Remote::connect(&at).unwrap();
@@ -308,11 +298,11 @@ fn two_people_on_one_record() {
     ada.listen(Duration::from_millis(300)).unwrap();
     assert_eq!(ada.mirrors["contacts"].db.shown("people", &tomas, "city"), "Wells");
     // Both copies are the server's files, byte for byte.
-    let on_disk = Store::files_of(&dir.0.join("contacts"));
+    let on_disk = Store::files_of(&dir.join("contacts"));
     assert_eq!(ada.mirrors["contacts"].files, on_disk);
     assert_eq!(bo.mirrors["contacts"].files, on_disk);
     // The commits are each person's.
-    let who = git(&dir.0.join("contacts"), &["log", "-2", "--format=%an"]).unwrap();
+    let who = git(&dir.join("contacts"), &["log", "-2", "--format=%an"]).unwrap();
     assert_eq!(who, "Bo Ree\nAda Byron\n");
 
     // Ada goes: Bo is told, and nothing of hers is left holding the record.
@@ -323,7 +313,7 @@ fn two_people_on_one_record() {
 
     // The server started again has only history to say who: a name, and no machine.
     run.stop();
-    let run = serve(&dir.0);
+    let run = serve(&dir);
     let mut cy = Remote::connect(&run.addr.to_string()).unwrap();
     cy.who("ada", "tablet", false).unwrap();
     cy.open("contacts").unwrap();
@@ -340,11 +330,11 @@ fn away_from_home_and_closed() {
     let dir = scratch("away");
     let mut db = template::make("contacts", "elsewhere", "the-studio-pc").unwrap();
     db.config.team.clear();
-    drop(Store::create(&dir.0.join("elsewhere"), &db, None).unwrap());
-    sample(&dir.0, "broken");
-    let p = dir.0.join("broken/tables/people.csv");
+    drop(Store::create(&dir.join("elsewhere"), &db, None).unwrap());
+    sample(&dir, "broken");
+    let p = dir.join("broken/tables/people.csv");
     fs::write(&p, fs::read_to_string(&p).unwrap().replace("450.00", "lots")).unwrap();
-    let run = serve(&dir.0);
+    let run = serve(&dir);
     let mut r = Remote::connect(&run.addr.to_string()).unwrap();
     let broken = r.databases.iter().find(|l| l.name == "broken").unwrap();
     assert!(broken.closed.as_deref().unwrap().contains("tables/people.csv: line 2: day_rate"), "{broken:?}");
@@ -365,10 +355,10 @@ fn away_from_home_and_closed() {
 #[test]
 fn a_database_that_pushes_by_itself() {
     let dir = scratch("push");
-    sample(&dir.0, "contacts");
-    let bare = dir.0.join("remote.git");
-    git(&dir.0, &["init", "--quiet", "--bare", bare.to_str().unwrap()]).unwrap();
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let bare = dir.join("remote.git");
+    git(&dir, &["init", "--quiet", "--bare", bare.to_str().unwrap()]).unwrap();
+    let run = serve(&dir);
     run.debi.set_push_after(Duration::ZERO);
     let mut r = Remote::connect(&run.addr.to_string()).unwrap();
     r.who("ada", "tablet", false).unwrap();
@@ -390,8 +380,8 @@ fn a_database_that_pushes_by_itself() {
 #[test]
 fn imported_in_parts_and_refused_whole() {
     let dir = scratch("import");
-    sample(&dir.0, "contacts");
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let run = serve(&dir);
     let mut r = Remote::connect(&run.addr.to_string()).unwrap();
     r.who("ada", "tablet", false).unwrap();
     r.open("contacts").unwrap();
@@ -412,11 +402,11 @@ fn imported_in_parts_and_refused_whole() {
 
 /// A server on the sample, for the contract's transcripts: the suite's kit, its clock still,
 /// and ticked by the test alone.
-fn kit(name: &str) -> (Dir, Kit<Debi>) {
+fn kit(name: &str) -> (Scratch, Kit<Debi>) {
     let dir = scratch(name);
-    sample(&dir.0, "contacts");
+    sample(&dir, "contacts");
     let clients = Clients::new();
-    let debi = load(&dir.0, &[], clients.clone(), true).unwrap();
+    let debi = load(&dir, &[], clients.clone(), true).unwrap();
     debi.set_clock(noon());
     (dir, Kit::start(debi, clients, 0))
 }
@@ -469,7 +459,7 @@ fn page_protocol_watcher() {
     bo.send(r#"{"cmd":"new","db":"bos","from":"empty"}"#);
     bo.read();
     pinned(&kit, "watcher");
-    assert!(dir.0.join("zeds").exists() && !dir.0.join("bos").exists());
+    assert!(dir.join("zeds").exists() && !dir.join("bos").exists());
 }
 
 #[test]
@@ -554,7 +544,7 @@ fn page_protocol_presence() {
 #[test]
 fn page_protocol_disk() {
     let (dir, kit) = kit("disk");
-    let people = dir.0.join("contacts/tables/people.csv");
+    let people = dir.join("contacts/tables/people.csv");
     let from = first("3hw9fz2c");
     let mut ada = join(&kit, "ada", "tablet");
     open(&mut ada);
@@ -590,9 +580,9 @@ fn page_protocol_disk() {
     }
     assert!(ada.quiet(200));
     pinned(&kit, "disk");
-    let log = git(&dir.0.join("contacts"), &["log", "-3", "--format=%s"]).unwrap();
+    let log = git(&dir.join("contacts"), &["log", "-3", "--format=%s"]).unwrap();
     assert_eq!(log, "found on disk: people\nfound on disk: people\ncontacts: made\n");
-    assert_eq!(git(&dir.0.join("contacts"), &["status", "--porcelain"]).unwrap(), "");
+    assert_eq!(git(&dir.join("contacts"), &["status", "--porcelain"]).unwrap(), "");
 }
 
 /// A record added with its line items: one commit, and the other client sent both tables. One
@@ -600,8 +590,8 @@ fn page_protocol_disk() {
 #[test]
 fn a_record_is_added_with_its_line_items_through_a_server() {
     let dir = scratch("items");
-    sample(&dir.0, "contacts");
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let run = serve(&dir);
     let mut ada = Remote::connect(&run.addr.to_string()).unwrap();
     ada.who("ada", "tablet", false).unwrap();
     ada.open("contacts").unwrap();
@@ -620,7 +610,7 @@ fn a_record_is_added_with_its_line_items_through_a_server() {
         .unwrap();
     let Reply::Done { text, id: Some(id), .. } = got else { panic!("{got:?}") };
     assert_eq!(text, "people: Pell Arden added, with 2 phones");
-    let log = git(&dir.0.join("contacts"), &["log", "-2", "--format=%an|%s"]).unwrap();
+    let log = git(&dir.join("contacts"), &["log", "-2", "--format=%an|%s"]).unwrap();
     assert_eq!(log, "Ada Byron|people: Pell Arden added, with 2 phones\nTest Runner|contacts: made\n");
 
     bo.listen(Duration::from_millis(500)).unwrap();
@@ -639,7 +629,7 @@ fn a_record_is_added_with_its_line_items_through_a_server() {
     let got = ada.request(json!({"cmd": "add", "db": "contacts", "table": "people",
         "fields": {"name": "Bo Ree"}, "items": {"table": "phones"}}));
     assert!(format!("{got:?}").contains("items is a list"), "{got:?}");
-    let log = git(&dir.0.join("contacts"), &["log", "-1", "--format=%s"]).unwrap();
+    let log = git(&dir.join("contacts"), &["log", "-1", "--format=%s"]).unwrap();
     assert_eq!(log, "people: Pell Arden added, with 2 phones\n");
     run.stop();
 }
@@ -648,12 +638,12 @@ fn a_record_is_added_with_its_line_items_through_a_server() {
 #[test]
 fn a_hand_edit_is_never_written_over() {
     let dir = scratch("hand");
-    sample(&dir.0, "contacts");
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let run = serve(&dir);
     let mut r = Remote::connect(&run.addr.to_string()).unwrap();
     r.who("ada", "tablet", false).unwrap();
     r.open("contacts").unwrap();
-    let people = dir.0.join("contacts/tables/people.csv");
+    let people = dir.join("contacts/tables/people.csv");
     fs::write(&people, fs::read_to_string(&people).unwrap().replace("Tomas Vey", "Tomas Vey-Hand")).unwrap();
     // Another record's change, sent at once.
     let got = r
@@ -662,7 +652,7 @@ fn a_hand_edit_is_never_written_over() {
     assert!(matches!(got, Reply::Done { .. }), "{got:?}");
     assert!(fs::read_to_string(&people).unwrap().contains("Tomas Vey-Hand"));
     assert!(r.mirrors["contacts"].files["tables/people.csv"].contains("Tomas Vey-Hand"));
-    let log = git(&dir.0.join("contacts"), &["log", "-2", "--format=%s"]).unwrap();
+    let log = git(&dir.join("contacts"), &["log", "-2", "--format=%s"]).unwrap();
     assert_eq!(log, "people: Ines Marlow, city changed\nfound on disk: people\n");
     run.stop();
 }
@@ -671,11 +661,11 @@ fn a_hand_edit_is_never_written_over() {
 #[test]
 fn a_closed_database_opens_when_put_right() {
     let dir = scratch("reopen");
-    sample(&dir.0, "contacts");
-    let people = dir.0.join("contacts/tables/people.csv");
+    sample(&dir, "contacts");
+    let people = dir.join("contacts/tables/people.csv");
     let good = fs::read_to_string(&people).unwrap();
     fs::write(&people, good.replace("450.00", "lots")).unwrap();
-    let run = serve(&dir.0);
+    let run = serve(&dir);
     let mut r = Remote::connect(&run.addr.to_string()).unwrap();
     assert!(r.databases[0].closed.is_some());
     fs::write(&people, good).unwrap();
@@ -695,12 +685,12 @@ fn a_closed_database_opens_when_put_right() {
 #[test]
 fn a_keep_that_git_fails_lets_go_of_the_database() {
     let dir = scratch("gitfails");
-    sample(&dir.0, "contacts");
-    let run = serve(&dir.0);
+    sample(&dir, "contacts");
+    let run = serve(&dir);
     let mut r = Remote::connect(&run.addr.to_string()).unwrap();
     r.who("ada", "tablet", false).unwrap();
     r.open("contacts").unwrap();
-    fs::write(dir.0.join("contacts/.git/index.lock"), "").unwrap();
+    fs::write(dir.join("contacts/.git/index.lock"), "").unwrap();
     let Reply::Refused { text, .. } = set(&mut r, "Bath", &first("3hw9fz2c")) else { panic!() };
     assert!(text.contains("the disk or git failing"), "{text}");
     r.listen(Duration::from_millis(300)).unwrap();

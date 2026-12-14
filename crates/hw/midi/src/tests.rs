@@ -1,12 +1,11 @@
+use core_scratch::Scratch;
+
 use super::*;
 use std::fs;
 use std::io::Write;
 
-fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("as-rawmidi-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&d);
-    fs::create_dir_all(&d).unwrap();
-    d
+fn scratch(name: &str) -> Scratch {
+    Scratch::new(format!("midi-{name}"))
 }
 
 #[test]
@@ -74,7 +73,7 @@ fn refused_missing() {
 }
 
 /// A scratch root with the cards and ports of a machine with a FaderPort as card 1.
-fn machine(name: &str) -> PathBuf {
+fn machine(name: &str) -> Scratch {
     let root = scratch(name);
     fs::create_dir_all(root.join("dev/snd")).unwrap();
     fs::create_dir_all(root.join("proc/asound")).unwrap();
@@ -122,7 +121,6 @@ fn finding_by_what_is_wanted() {
     assert_eq!(found(&["X-Touch"]), None);
     assert_eq!(found(&["hw:2,0"]), None);
     assert_eq!(Want::parse("hw:x"), Want::Name("hw:x".into()));
-    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -139,7 +137,6 @@ fn open_reads_and_writes() {
     assert_eq!(fs::read(&path).unwrap(), [0x90, 0x5e, 0x7f, 0x90, 0x5e, 0x00]);
     assert!(matches!(open(&root.join("nope")), Err(Refused::Missing)));
     assert!(!root.join("nope").exists(), "never created");
-    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -176,5 +173,4 @@ fn in_reads_messages_with_their_times() {
     assert_eq!(got[0].msg, Midi::NoteOn { ch: 0, note: 62, vel: 0 });
     drop(w);
     assert_eq!(port.read(Duration::from_secs(2)).unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
-    fs::remove_dir_all(dir).unwrap();
 }

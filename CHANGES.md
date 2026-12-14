@@ -6,6 +6,12 @@ the git log.
 
 ## 2026-12-14
 
+- New: `core-scratch`, a test's own folder (`Scratch::new(name)`, or `under(base, name)`),
+  removed when the test passes, kept when it fails, read-only folders made writable first. For a
+  tool's tests, in place of its own scratch helper: move its pins to a commit that has it, name
+  `core-scratch` under `[dev-dependencies]`, and add its line to the tool's `.cargo/config.toml`
+  by hand (`family.sh patches` leaves a config that's there). The library's tests are on it;
+  nothing else changed, so no tool has to move.
 - New group `db`: `db-core`, `db-store`, `db-serve`, debi's `debi-core`, `debi-store` and
   `debi-server` moved in from its `73fafdf`. debi, to move: pin this, name these in place of its own
   and delete `crates/core`, `crates/store`, `crates/server`; `debi_core::` is `db_core::`,

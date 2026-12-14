@@ -123,6 +123,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `core-settings`: detented settings: versioned detent tables with their plain words, strict TOML
   snapshots, and an ID that's the same for any two that sound the same.
 - `core-rng`: variation from a seed, a pure function of the seed, the voice and the pass.
+- `core-scratch`: a test's own folder, removed when the test passes, read-only folders and all, and
+  kept when it fails. For tests only: a `[dev-dependencies]` line, and `Scratch::new("tool-what")`,
+  held for as long as the folder is used.
 - `core-midi`: MIDI messages as values and as bytes, a parser (running status, SysEx,
   real-time bytes anywhere), and for JACK's thread a message that allocates nothing, a period's
   events in room made beforehand, and ticks against frames in whole numbers.

@@ -9,3 +9,6 @@ repository.workspace = true
 [dependencies]
 ui-keys.workspace = true
 libc.workspace = true
+
+[dev-dependencies]
+core-scratch.workspace = true
