@@ -76,7 +76,9 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   second found is fixed in the session that finds it, with a `CHANGES.md` line, never invited to
   move "when it wants". A crate's tests use the suite's own harness (`jack_server::Dummy` for JACK).
 - **A session here ends with `../dexter-family/family.sh check libs`** (Warren, 2026-11-11): the
-  audio family's tools patched to this folder are run before it's pushed.
+  audio family's tools patched to this folder are run before it's pushed. The check rewrites
+  their `Cargo.lock`s: put back those that were clean before it. `discvault`'s tests need room in
+  `/tmp`; short of it, run the check with `TMPDIR` on the disk.
 - **Moving a tool in:** first bring anything the tool's copy has that the suite lacks into the
   suite, with a test. The tool's reference files must still match byte for byte (see
   `PLAN.md`, "Moving a tool in"). Update `PLAN.md`'s "Where each tool stands" when a tool moves (its numbers are `../dexter-family/family.sh pins` and `copies`).
@@ -90,4 +92,4 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   family: `brr`, `dexter-tape`, `dexter-ducky` and `dexter`, whose `crates/panel` is `dexter-kms`
   (all under `../dexter-family/`). In the office family, which no check here or there runs:
   `tally` (quoin), `webber`, `grr`, and `folio`, `debi`, `callboard` and `lattice` (moving from the
-  audio family, 2026-12-13), with `sash` planned (all under `../office-family/`). `db-core` and `db-serve` are `debi`'s and `till`'s.
+  audio family, 2026-12-13), with `sash` planned (all under `../office-family/`). `debi` and `till` are to use the `db` group (`PLAN.md`, "Where each tool stands").

@@ -67,6 +67,16 @@ Since then, from Tape and ducky: `loudness`, `biquad`, `snapshot`, `envelope`, `
 `defects`, `bands`, `speech`, `transport`; and `jack-capture`, `pitch`, `sfz`, `rawmidi`, `tar`,
 `opening`. Where each came from is `VENDORED.md`.
 
+**The `db` group** (Warren, 2026-12-14): `db-core`, `db-store` and `db-serve`, debi's database
+engine, so that till's work on it reaches debi (debi's commit and what changed on the way are in
+`VENDORED.md`). Still to do in them:
+
+- `db-store`'s `log`, `removed`, `push`, `pull`, `reread` and `git`, and `db-serve`'s `start`,
+  `load` and `Remote`, return words where the system fails, against the errors rule (README,
+  "Errors").
+- till's asks of the engine, handed over by debi's session: send changed rows, not whole tables
+  (`db-serve`, a protocol change), and `money()` in SQL (`db-core`).
+
 ## Settled
 
 1. **The name** (2026-10-30): `verkaro/suite-audio-libs`, its crates `as-wav`, `as-ws` and so on.
@@ -112,8 +122,12 @@ The numbers are never kept here (they were, until 2026-11-11, and were behind wi
 `../family.sh pins` prints each tool's pin on each suite, the suite's head and how far behind;
 `../family.sh copies` lists the crates a tool still holds that a suite also has, by name; a
 tool's `Cargo.toml` says which crates it's on. A pin behind the head is fine: a tool moves its pin
-when it's ready, reading `CHANGES.md` on the way. What `pins` can't say:
+when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `family.sh` lists none of the office family's tools):
 
+- **debi** (office family) still holds its `crates/core`, `store` and `server`, second copies of
+  `db-core`, `db-store` and `db-serve`, until its own session moves (2026-12-14; its line in
+  `../office-family/HANDOFFS.md`). A change to the engine is made here.
+- **till** (office family) is to start on `db-core` and `db-serve`.
 - **BRR, Tape, ducky, irma, like110, focusrite-ctrl** were born on the suite and hold no copies.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
