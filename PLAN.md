@@ -129,6 +129,11 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   `../office-family/HANDOFFS.md`). A change to the engine is made here.
 - **till** (office family) is to start on `db-core` and `db-serve`.
 - **BRR, Tape, ducky, irma, like110, focusrite-ctrl** were born on the suite and hold no copies.
+- **midl** (2026-12-14) was born on libs and holds no copies: `core-midi`, `file-smf` and
+  `jack-midi` were written for it.
+- **mogi** (2026-12-14) was born on libs and holds no copies: the `synth` group and
+  `dsp-resample`'s `twice` were written for it. `jack-play` is to take MIDI and an audio input
+  for it, and solana (the string ensemble) is to share both.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its
