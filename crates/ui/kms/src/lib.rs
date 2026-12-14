@@ -8,10 +8,13 @@
 //! The process must be the card's master: the first to open it when nothing else holds it (no
 //! compositor running), as a member of `video`. The console it runs on is put in graphics mode
 //! while the screen is held ([`Console`]), so the kernel's text doesn't draw over it.
+//!
+//! A screen plugged in, unplugged or swapped while it's held (2026-12-13): the kernel says so
+//! ([`Screen::watch`]), and [`Screen::replug`] follows.
 
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::fd::{AsRawFd, RawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::Path;
 
 // ---------- ioctl numbers ----------
@@ -347,6 +350,114 @@ pub fn scale_for(px: (usize, usize), mm: (u32, u32)) -> f32 {
     (((dpi / USUAL_DPI) * 4.0).round() / 4.0).clamp(1.0, 4.0) as f32
 }
 
+// ---------- a screen plugged in or out ----------
+
+fn same_timing(a: &ModeInfo, b: &ModeInfo) -> bool {
+    let of = |m: &ModeInfo| {
+        let across = [m.hdisplay, m.hsync_start, m.hsync_end, m.htotal, m.hskew];
+        let down = [m.vdisplay, m.vsync_start, m.vsync_end, m.vtotal, m.vscan];
+        (m.clock, m.flags, across, down)
+    };
+    of(a) == of(b)
+}
+
+/// The output to be on after a change: the one the screen was opened on (`home`) whenever it's
+/// there; else, unless it was asked for by name, the one it's on (`now`), else the first with a
+/// screen. `None` if there's nowhere to be.
+fn choose<'a>(outs: &'a [Output], home: &str, now: &str, named: bool) -> Option<&'a Output> {
+    let usable = |o: &&Output| o.connected && !o.modes.is_empty();
+    let called = |name: &str| outs.iter().filter(usable).find(|o| o.name == name);
+    let other = || if named { None } else { called(now).or_else(|| outs.iter().find(usable)) };
+    called(home).or_else(other)
+}
+
+/// Whether a kernel's message says the screens of `card` (`card0`) have changed. It's
+/// `ACTION@DEVPATH` and then `KEY=VALUE`s, each ended by a zero byte.
+fn says_replugged(message: &[u8], card: &str) -> bool {
+    let has = |want: &str| message.split(|&b| b == 0).any(|f| f == want.as_bytes());
+    has("SUBSYSTEM=drm") && has("HOTPLUG=1") && has(&format!("DEVNAME=dri/{card}"))
+}
+
+/// The kernel's word that a card's screens changed: a netlink socket, no udev. From
+/// [`Screen::watch`].
+pub struct Watch {
+    fd: OwnedFd,
+    card: String,
+}
+
+impl Watch {
+    fn new(card: &str) -> io::Result<Watch> {
+        let kind = libc::SOCK_DGRAM | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK;
+        // SAFETY: a plain call.
+        let fd = unsafe { libc::socket(libc::AF_NETLINK, kind, libc::NETLINK_KOBJECT_UEVENT) };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: a new descriptor, ours alone.
+        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        // SAFETY: a zeroed address is a valid one.
+        let mut at: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
+        at.nl_family = libc::AF_NETLINK as _;
+        at.nl_groups = 1; // the kernel's own messages
+        let len = std::mem::size_of_val(&at) as libc::socklen_t;
+        // SAFETY: the address and its size.
+        if unsafe { libc::bind(fd.as_raw_fd(), (&raw const at).cast(), len) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Watch { fd, card: card.into() })
+    }
+
+    /// For poll.
+    pub fn fd(&self) -> RawFd {
+        self.fd.as_raw_fd()
+    }
+
+    /// Reads what has come, without waiting: whether any of it was this card's screens
+    /// changing. Messages lost count as that too.
+    pub fn read(&mut self) -> bool {
+        let mut changed = false;
+        let mut buf = [0u8; 8192];
+        loop {
+            // SAFETY: a zeroed address for the kernel to fill.
+            let mut from: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
+            let mut len = std::mem::size_of_val(&from) as libc::socklen_t;
+            // SAFETY: the buffer and the address, each with its size.
+            let n = unsafe {
+                libc::recvfrom(
+                    self.fd(),
+                    buf.as_mut_ptr().cast(),
+                    buf.len(),
+                    0,
+                    (&raw mut from).cast(),
+                    &mut len,
+                )
+            };
+            if n < 0 {
+                match io::Error::last_os_error().raw_os_error() {
+                    Some(libc::ENOBUFS) => changed = true,
+                    Some(libc::EINTR) => {}
+                    _ => return changed,
+                }
+                continue;
+            }
+            // Only the kernel's word is taken.
+            changed |= from.nl_pid == 0 && says_replugged(&buf[..n as usize], &self.card);
+        }
+    }
+}
+
+/// What [`Screen::replug`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plug {
+    /// On the same screen in the same mode, its last frame shown.
+    Same,
+    /// On another screen or in another mode: [`Screen::size`], [`Screen::mm`] and
+    /// [`Screen::output`] may say otherwise, and nothing is drawn yet.
+    Changed,
+    /// No screen to show on. Draw nothing, and ask again when told of a change.
+    Gone,
+}
+
 // ---------- the screen ----------
 
 struct Buffer {
@@ -370,6 +481,16 @@ pub struct Screen {
     front: usize,
     flip_pending: bool,
     saved: Crtc,
+    /// The card's name, `card0`.
+    card: String,
+    /// The output opened on, which is gone back to when it returns, and whether it was asked
+    /// for by name.
+    home: String,
+    named: bool,
+    /// The output and mode opened with: what `saved` belongs to.
+    opened: (u32, ModeInfo),
+    /// Found with no screen to show on.
+    gone: bool,
 }
 
 /// The back buffer: `px` is `height` rows of `stride` pixels, XRGB8888, 0x00RRGGBB.
@@ -424,9 +545,9 @@ impl Screen {
         let mut saved = Crtc { crtc_id: crtc, ..Default::default() };
         ioctl(fd, GETCRTC, &mut saved)?;
 
-        let (w, h) = (mode.hdisplay as u32, mode.vdisplay as u32);
-        let b0 = buffer(fd, w, h)?;
-        let b1 = buffer(fd, w, h)?;
+        let [b0, b1] = buffers(fd, &mode)?;
+        let real = path.canonicalize().unwrap_or_else(|_| path.clone());
+        let card = real.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
         let mut s = Screen {
             file,
             crtc,
@@ -438,6 +559,11 @@ impl Screen {
             front: 0,
             flip_pending: false,
             saved,
+            card,
+            home: out.name.clone(),
+            named: o.output.is_some(),
+            opened: (out.id, mode),
+            gone: false,
         };
         s.set_crtc(0)?;
         Ok(s)
@@ -457,6 +583,69 @@ impl Screen {
         ioctl(self.file.as_raw_fd(), SETCRTC, &mut c)?;
         self.front = which;
         Ok(())
+    }
+
+    /// To be told when a screen of this card is plugged in or out.
+    pub fn watch(&self) -> io::Result<Watch> {
+        Watch::new(&self.card)
+    }
+
+    /// Looks at the card's screens again and follows what changed: after [`Watch::read`] says
+    /// to, while this is the card's master (not between [`Screen::suspend`] and
+    /// [`Screen::resume`]). It stays on its screen; takes the mode a new one there prefers;
+    /// moves to another if its own is unplugged (unless it was asked for by name), and back
+    /// when that returns. Looking makes the kernel probe the outputs, which can take a moment,
+    /// so it's not for every tick.
+    pub fn replug(&mut self) -> io::Result<Plug> {
+        let fd = self.file.as_raw_fd();
+        let res = resources(fd)?;
+        // One that's gone while being asked about (a dock's) is not there.
+        let outs: Vec<Output> = res.connectors.iter().filter_map(|&id| output(fd, id).ok()).collect();
+        let found = choose(&outs, &self.home, &self.output, self.named);
+        let Some((out, mode)) = found.and_then(|o| Some((o, o.preferred()?))) else {
+            self.gone = true;
+            return Ok(Plug::Gone);
+        };
+        let same = out.id == self.connector && same_timing(&mode, &self.mode) && out.mm == self.mm;
+        if !same {
+            self.move_to(out, mode, &res)?;
+            self.gone = false;
+            return Ok(Plug::Changed);
+        }
+        let _ = self.wait_flip();
+        if self.gone {
+            // Off and on again: some screens stay dark until the mode is set afresh.
+            let mut off = Crtc { crtc_id: self.crtc, ..Default::default() };
+            let _ = ioctl(fd, SETCRTC, &mut off);
+        }
+        self.set_crtc(self.front)?;
+        self.gone = false;
+        Ok(Plug::Same)
+    }
+
+    /// Onto `out` in `mode`, with buffers its size. As it was if that can't be had.
+    fn move_to(&mut self, out: &Output, mode: ModeInfo, res: &Resources) -> io::Result<()> {
+        let fd = self.file.as_raw_fd();
+        let _ = self.wait_flip();
+        let crtc = pick_crtc(fd, out, res)?;
+        let new = buffers(fd, &mode)?;
+        let was = (self.crtc, self.connector, self.mode, self.mm, self.front);
+        let name = std::mem::replace(&mut self.output, out.name.clone());
+        let old = std::mem::replace(&mut self.bufs, new);
+        (self.crtc, self.connector, self.mode, self.mm) = (crtc, out.id, mode, out.mm);
+        match self.set_crtc(0) {
+            // The old pair only now: removing what's being shown would turn its CRTC off.
+            Ok(()) => {
+                old.iter().for_each(|b| free(fd, b));
+                Ok(())
+            }
+            Err(e) => {
+                std::mem::replace(&mut self.bufs, old).iter().for_each(|b| free(fd, b));
+                (self.crtc, self.connector, self.mode, self.mm, self.front) = was;
+                self.output = name;
+                Err(e)
+            }
+        }
     }
 
     pub fn size(&self) -> (usize, usize) {
@@ -577,8 +766,13 @@ impl Drop for Screen {
     fn drop(&mut self) {
         let fd = self.file.as_raw_fd();
         let _ = self.wait_flip();
-        // Put back what was showing (the console's framebuffer, most often).
-        if self.saved.mode_valid != 0 && self.saved.fb_id != 0 {
+        // Put back what was showing (the console's framebuffer, most often). Not if the screen
+        // is another than it was: what was saved may not suit it, and the kernel puts its
+        // console back itself when the card is closed.
+        let as_opened = self.crtc == self.saved.crtc_id
+            && self.connector == self.opened.0
+            && same_timing(&self.mode, &self.opened.1);
+        if as_opened && self.saved.mode_valid != 0 && self.saved.fb_id != 0 {
             let mut conn = [self.connector];
             let mut c = Crtc {
                 set_connectors_ptr: ptr(&mut conn),
@@ -593,14 +787,7 @@ impl Drop for Screen {
             };
             let _ = ioctl(fd, SETCRTC, &mut c);
         }
-        for b in &self.bufs {
-            // SAFETY: unmapping what `buffer` mapped.
-            unsafe { libc::munmap(b.map.cast(), b.len) };
-            let mut id = b.fb;
-            let _ = ioctl(fd, RMFB, &mut id);
-            let mut h = b.handle;
-            let _ = ioctl(fd, DESTROY_DUMB, &mut h);
-        }
+        self.bufs.iter().for_each(|b| free(fd, b));
     }
 }
 
@@ -624,6 +811,29 @@ fn pick_crtc(fd: RawFd, out: &Output, res: &Resources) -> io::Result<u32> {
         }
     }
     Err(other(&format!("no CRTC can drive {}", out.name)))
+}
+
+/// The pair of buffers for `mode`.
+fn buffers(fd: RawFd, mode: &ModeInfo) -> io::Result<[Buffer; 2]> {
+    let (w, h) = (mode.hdisplay as u32, mode.vdisplay as u32);
+    let first = buffer(fd, w, h)?;
+    match buffer(fd, w, h) {
+        Ok(second) => Ok([first, second]),
+        Err(e) => {
+            free(fd, &first);
+            Err(e)
+        }
+    }
+}
+
+/// Unmaps a buffer and gives it back. Nothing holds a slice of it: [`Frame`] borrows the screen.
+fn free(fd: RawFd, b: &Buffer) {
+    // SAFETY: unmapping what `buffer` mapped.
+    unsafe { libc::munmap(b.map.cast(), b.len) };
+    let mut id = b.fb;
+    let _ = ioctl(fd, RMFB, &mut id);
+    let mut h = b.handle;
+    let _ = ioctl(fd, DESTROY_DUMB, &mut h);
 }
 
 fn buffer(fd: RawFd, w: u32, h: u32) -> io::Result<Buffer> {
@@ -866,6 +1076,77 @@ mod tests {
         let mut c = Console { fd: None, process: false, signals: (0, 0), found: KD_TEXT, parent: 0 };
         c.reclaim();
         assert!(c.is_foreground());
+    }
+
+    #[test]
+    fn a_kernel_message_is_read_for_this_cards_screens() {
+        let message =
+            |fields: &[&str]| fields.iter().flat_map(|f| [f.as_bytes(), b"\0"].concat()).collect::<Vec<u8>>();
+        let plug = [
+            "change@/devices/pci0000:00/0000:00:02.0/drm/card0",
+            "ACTION=change",
+            "SUBSYSTEM=drm",
+            "HOTPLUG=1",
+            "DEVNAME=dri/card0",
+            "DEVTYPE=drm_minor",
+        ];
+        assert!(says_replugged(&message(&plug), "card0"));
+        assert!(!says_replugged(&message(&plug), "card1"));
+        // One connector's status, as newer kernels say it.
+        assert!(says_replugged(&message(&[&plug[..], &["CONNECTOR=88"]].concat()), "card0"));
+        for without in ["SUBSYSTEM=drm", "HOTPLUG=1", "DEVNAME=dri/card0"] {
+            let rest: Vec<&str> = plug.iter().copied().filter(|&f| f != without).collect();
+            assert!(!says_replugged(&message(&rest), "card0"), "{without}");
+        }
+        let key = ["add@/devices/x/input/input9/event5", "SUBSYSTEM=input", "DEVNAME=input/event5"];
+        assert!(!says_replugged(&message(&key), "card0"));
+        assert!(!says_replugged(b"", "card0") && !says_replugged(b"no end to it", "card0"));
+    }
+
+    fn out(id: u32, name: &str, connected: bool) -> Output {
+        let modes = if connected { vec![ModeInfo::default()] } else { Vec::new() };
+        Output { id, name: name.into(), connected, modes, encoder: 0, encoders: Vec::new(), mm: (0, 0) }
+    }
+
+    #[test]
+    fn a_screen_stays_moves_and_comes_home() {
+        let on = |a: bool, b: bool| [out(1, "eDP-1", a), out(2, "HDMI-A-1", b)];
+        let to = |outs: &[Output], home, now, named| choose(outs, home, now, named).map(|o| o.id);
+        // Another plugged in changes nothing.
+        assert_eq!(to(&on(true, true), "eDP-1", "eDP-1", false), Some(1));
+        // Its own unplugged: to the other; and back when its own returns.
+        assert_eq!(to(&on(false, true), "eDP-1", "eDP-1", false), Some(2));
+        assert_eq!(to(&on(true, true), "eDP-1", "HDMI-A-1", false), Some(1));
+        // Nothing connected, or nothing with a mode yet.
+        assert_eq!(to(&on(false, false), "eDP-1", "eDP-1", false), None);
+        let mut blank = on(true, false);
+        blank[0].modes.clear();
+        assert_eq!(to(&blank, "eDP-1", "eDP-1", false), None);
+        // One asked for by name is waited for.
+        assert_eq!(to(&on(false, true), "eDP-1", "eDP-1", true), None);
+        assert_eq!(to(&on(true, true), "eDP-1", "eDP-1", true), Some(1));
+    }
+
+    #[test]
+    fn modes_are_the_same_by_their_timing_not_their_names() {
+        let a = ModeInfo {
+            clock: 148500,
+            hdisplay: 1920,
+            vdisplay: 1080,
+            kind: MODE_TYPE_PREFERRED,
+            ..Default::default()
+        };
+        assert!(same_timing(&a, &ModeInfo { kind: 0, name: [1; 32], ..a }));
+        assert!(!same_timing(&a, &ModeInfo { vdisplay: 1200, ..a }));
+        assert!(!same_timing(&a, &ModeInfo { clock: 74250, ..a }));
+    }
+
+    #[test]
+    fn the_kernel_can_be_listened_to_without_privilege() {
+        let mut w = Watch::new("card9").unwrap();
+        // No such card, so whatever is plugged while this runs isn't its.
+        assert!(!w.read());
+        assert!(w.fd() >= 0);
     }
 
     #[test]

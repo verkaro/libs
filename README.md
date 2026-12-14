@@ -289,7 +289,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   connected output at its preferred mode, two dumb buffers (XRGB8888) flipped on the vertical
   blank, and what was showing put back on exit. `Console` puts the VT in graphics mode, and
   takes VT switches by signal (`VT_PROCESS`) so the card is given up and taken back politely.
-  `outputs()` lists a card's outputs without being its master. `scale_for` says how much bigger
+  A screen plugged in, unplugged or swapped is followed: `Screen::watch` hears the kernel say so
+  (netlink, no udev) and `Screen::replug` moves to it at its own size. `outputs()` lists a
+  card's outputs without being its master. `scale_for` says how much bigger
   than usual type wants to be, by a screen's pixels and millimetres. Only `libc`: the ioctls are
   declared here and checked against the kernel's headers.
 - `ui-paint`: drawing into pixels: rectangles, rounded ones, discs, rings and arcs (a dial's
@@ -305,7 +307,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `ui-panel`: the loop a panel runs on `ui-kms`, `ui-keys` and `ui-paint`. A tool's panel is a `Panel` (what it
   takes from its own threads, its keys, the pointer, a tick, its drawing), and `run` does the
   rest: the console in graphics mode, the screen, the keys and pointers grabbed, VTs switched
-  by signal with the card and keys given up and taken back, devices plugged in, the screen's
+  by signal with the card and keys given up and taken back, devices and screens plugged in, the
+  screen's
   scale told to a panel that sizes itself by it (`Panel::scales`), one `poll`
   woken by a `Wake` pipe the panel's threads write to, a frame drawn only when something
   changed, and everything put back on the way out. Under muntin, its shared key quits

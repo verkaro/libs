@@ -242,6 +242,12 @@ impl Pointers {
         Ok(Pointers { devs, w, h, x, y, show: false, want: grab_them })
     }
 
+    /// The screen is now `w` × `h`: the pointer is kept on it.
+    pub fn resize(&mut self, w: usize, h: usize) {
+        (self.w, self.h) = (w, h);
+        self.clamp();
+    }
+
     /// Takes the device at `path` if it's a pointer not already held, grabbed as the others
     /// are: what it was taken for, and its name. As [`crate::Keyboards::add`].
     pub fn add(&mut self, path: &std::path::Path) -> Option<(PointerKind, String)> {
@@ -466,6 +472,15 @@ mod tests {
         assert_eq!(a.map(32767, 1920), 1919.0);
         let a = Axis { min: 100, max: 100, at: 100 };
         assert!(a.map(100, 800).is_finite());
+    }
+
+    #[test]
+    fn a_smaller_screen_keeps_the_pointer_on_it() {
+        let mut all = Pad::new().all;
+        all.resize(400, 1200);
+        assert_eq!((all.x, all.y), (399.0, 400.0));
+        all.resize(1920, 100);
+        assert_eq!((all.x, all.y), (399.0, 99.0));
     }
 
     /// A touchpad 1000 units each way on a screen 1000 wide, so a unit moves the cursor 1.2

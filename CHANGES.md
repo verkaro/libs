@@ -6,6 +6,12 @@ the git log.
 
 ## 2026-12-13
 
+- `ui-kms`, `ui-panel`, `ui-keys`: a screen plugged in, unplugged or swapped on the console is
+  followed. `ui_panel::run` does it, so nothing for a tool on it to do but expect a `draw` at
+  another size (and `scale`), as in a window. It no longer quits for want of a screen: it waits
+  for one. A tool that runs `ui_kms::Screen` in a loop of its own (muntin) can take the new
+  `Screen::watch` (poll `Watch::fd`, then `Watch::read`) and `Screen::replug`, which returns
+  `Plug`. `ui_keys::Pointers::resize` is new.
 - The servers' contract (`RFC-serve-contract.md`, "Amended 2026-12-13"): a tool one person works
   at takes no `oldest` or `speaks`, and its panel says when the server speaks another version. No
   crate changes.

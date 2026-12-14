@@ -2,7 +2,8 @@
 //! itself shows and does.
 //!
 //! The loop waits in one `poll` for the keys, the pointers, a keyboard or pointer plugged in,
-//! the screen's flips, and the [`Wake`] pipe a panel's own threads write to (its server's
+//! a screen plugged in or out (followed, at whatever size the new one is), the screen's flips,
+//! and the [`Wake`] pipe a panel's own threads write to (its server's
 //! messages, say). It gives the card and the keys up when another VT is switched to, and takes
 //! them back after (`SIGUSR1` and `SIGUSR2`); it quits on `SIGINT`, `SIGTERM` and `SIGHUP`, or
 //! on [`quit`]. A frame is drawn in memory only when the panel says something changed, then
@@ -25,6 +26,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use ui_keys::{Hotplug, Key, Keyboards, PointerKind, Pointers};
 use ui_paint::{Image, Surface};
 
@@ -236,6 +238,13 @@ fn cursor_px(h: usize) -> i32 {
     (h as i32 / 700).max(1)
 }
 
+/// How long after a screen couldn't be followed it's tried again.
+const AGAIN: Duration = Duration::from_secs(2);
+
+/// How many frames in a row can fail to show, while the screens are looked at again, before
+/// the loop gives up: some five seconds' worth.
+const MISSED: u32 = 20;
+
 /// How long `poll` waits with nothing happening, so [`Panel::tick`] still comes round.
 const TICK: i32 = 250;
 
@@ -266,14 +275,8 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
         // can't work: say how out.
         eprintln!("{name}: not on a console: {} quits, VT switching is off", o.quit_keys);
     }
-    let (w, h) = scr.size();
-    eprintln!("{name}: {} at {w}×{h} @ {} Hz", scr.output(), scr.mode().vrefresh);
-    let scale = scr.scale();
-    if panel.scales() {
-        let (mm_w, mm_h) = scr.mm();
-        eprintln!("{name}: the screen is {mm_w}×{mm_h} mm: scale {scale}");
-        panel.scale(scale);
-    }
+    let (mut w, mut h) = scr.size();
+    let scale = say_screen(name, &scr, panel);
     let mut ptr = if !o.pointer {
         None
     } else {
@@ -290,13 +293,19 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
             }
         }
     };
-    let cursor_px = if panel.scales() { cursor_px(h).max(scale.round() as i32) } else { cursor_px(h) };
+    let mut arrow = arrow_px(panel.scales(), h, scale);
     if keys.is_empty() {
         eprintln!("{name}: no keyboard yet: plug one in");
     }
     // Keyboards and pointers plugged in later.
     let mut plug = Hotplug::new().map_err(|e| eprintln!("{name}: no hotplug: {e}")).ok();
     let under = ui_keys::under_frame();
+    // Screens plugged in or out.
+    let mut watch = scr.watch().map_err(|e| eprintln!("{name}: no screen hotplug: {e}")).ok();
+    // Whether the screens are to be looked at again, when to retry that, and whether there's
+    // none to draw on.
+    let (mut look, mut again, mut gone) = (false, None::<Instant>, false);
+    let mut missed = 0;
 
     let mut canvas = Image::new(w, h);
     let mut away = false;
@@ -329,12 +338,44 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
         let mut inputs = keys.fds();
         inputs.extend(ptr.as_ref().map(|p| p.fds()).unwrap_or_default());
         inputs.extend(plug.as_ref().map(|h| h.fd()));
+        inputs.extend(watch.as_ref().map(|w| w.fd()));
         fds.extend(inputs.into_iter().map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }));
         fds.push(libc::pollfd { fd: scr.fd(), events: libc::POLLIN, revents: 0 });
         // SAFETY: a vector of pollfds of its own length.
         unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, TICK) };
         if fds.last().is_some_and(|p| p.revents & libc::POLLIN != 0) {
             let _ = scr.read_events();
+        }
+        look |= watch.as_mut().is_some_and(|w| w.read());
+        if again.is_some_and(|at| Instant::now() >= at) {
+            (again, look) = (None, true);
+        }
+        // Not while another VT has the card: it's looked at on the way back.
+        if look && !away {
+            look = false;
+            match scr.replug() {
+                Ok(ui_kms::Plug::Same) => (gone, dirty) = (false, true),
+                Ok(ui_kms::Plug::Changed) => {
+                    (w, h) = scr.size();
+                    let scale = say_screen(name, &scr, panel);
+                    canvas = Image::new(w, h);
+                    arrow = arrow_px(panel.scales(), h, scale);
+                    if let Some(p) = &mut ptr {
+                        p.resize(w, h);
+                    }
+                    (gone, dirty) = (false, true);
+                }
+                Ok(ui_kms::Plug::Gone) => {
+                    if !gone {
+                        eprintln!("{name}: no screen: waiting for one");
+                    }
+                    gone = true;
+                }
+                Err(e) => {
+                    eprintln!("{name}: the screen: {e}");
+                    (gone, again) = (true, Some(Instant::now() + AGAIN));
+                }
+            }
         }
         wake.drain();
         dirty |= panel.take();
@@ -394,21 +435,32 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
         dirty |= panel.tick();
 
         let cursor = ptr.as_ref().and_then(|p| p.cursor());
-        if dirty || cursor != shown_cursor {
+        if !gone && (dirty || cursor != shown_cursor) {
             // Drawn in memory, then copied: a KMS buffer is slow to read, and blending reads. The
             // pointer goes on the copy, so moving it doesn't draw the panel again.
             if dirty {
                 panel.draw(&mut canvas.surface());
             }
-            let fr = scr.back()?;
-            let mut sf = Surface { w: fr.width, h: fr.height, stride: fr.stride, px: fr.px };
-            sf.copy_from(&canvas.surface());
-            if let Some((x, y)) = cursor {
-                ui_paint::cursor(&mut sf, x, y, cursor_px);
+            let shown = scr.back().map(|fr| {
+                let mut sf = Surface { w: fr.width, h: fr.height, stride: fr.stride, px: fr.px };
+                sf.copy_from(&canvas.surface());
+                if let Some((x, y)) = cursor {
+                    ui_paint::cursor(&mut sf, x, y, arrow);
+                }
+            });
+            match shown.and_then(|()| scr.present()) {
+                Ok(()) => {
+                    missed = 0;
+                    dirty = false;
+                    shown_cursor = cursor;
+                }
+                // A screen pulled out can fail before the kernel has said so: look, and try again.
+                Err(e) if watch.is_some() && missed < MISSED => {
+                    (missed, look) = (missed + 1, true);
+                    eprintln!("{name}: the screen: {e}");
+                }
+                Err(e) => return Err(e),
             }
-            scr.present()?;
-            dirty = false;
-            shown_cursor = cursor;
         }
     }
     drop(keys);
@@ -416,6 +468,24 @@ pub fn run(o: &Options, wake: &Wake, panel: &mut impl Panel) -> io::Result<()> {
     drop(scr);
     drop(console);
     Ok(())
+}
+
+/// Says what screen is held, and tells a panel that sizes itself how dense it is.
+fn say_screen(name: &str, scr: &ui_kms::Screen, panel: &mut impl Panel) -> f32 {
+    let (w, h) = scr.size();
+    eprintln!("{name}: {} at {w}×{h} @ {} Hz", scr.output(), scr.mode().vrefresh);
+    let scale = scr.scale();
+    if panel.scales() {
+        let (mm_w, mm_h) = scr.mm();
+        eprintln!("{name}: the screen is {mm_w}×{mm_h} mm: scale {scale}");
+        panel.scale(scale);
+    }
+    scale
+}
+
+/// [`cursor_px`], no smaller than the scale for a panel that sizes itself by it.
+fn arrow_px(scales: bool, h: usize, scale: f32) -> i32 {
+    if scales { cursor_px(h).max(scale.round() as i32) } else { cursor_px(h) }
 }
 
 #[cfg(test)]
