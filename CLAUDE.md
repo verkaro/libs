@@ -88,8 +88,8 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   to it, so a fresh clone of the tool builds. Cargo fetches the pinned commit before applying
   the local patch.
 - **Watch for breakage:** changing a public interface breaks every tool patched to this folder.
-  Run the affected tools' tests too, or note the change for their next pin bump. In the audio
-  family: `brr`, `dexter-tape`, `dexter-ducky` and `dexter`, whose `crates/panel` is `dexter-kms`
-  (all under `../dexter-family/`). In the office family, which no check here or there runs:
-  `tally` (quoin), `webber`, `grr`, and `folio`, `debi`, `callboard` and `lattice` (moving from the
-  audio family, 2026-12-13), with `sash` planned (all under `../office-family/`). `debi` and `till` are to use the `db` group (`PLAN.md`, "Where each tool stands").
+  Run the affected tools' tests too, or note the change for their next pin bump. Each family's
+  `family.sh` does it: `../dexter-family/family.sh check libs` runs libs and every audio tool on
+  it, and `../office-family/family.sh check libs` runs every office tool on it (their lists are
+  each script's `pins`). **Run both**: the audio one doesn't list the office tools (2026-12-15).
+  `debi` and `till` are to use the `db` group (`PLAN.md`, "Where each tool stands").
