@@ -133,8 +133,10 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   `jack-midi` were written for it. Its panel is on `ui-panel`, `ui-paint` and `ui-keys`, and its
   tests on `core-scratch`.
 - **mogi** (2026-12-14) was born on libs and holds no copies: the `synth` group and
-  `dsp-resample`'s `twice` were written for it. `jack-play` takes MIDI (written for solana);
-  its audio input is still to come, for mogi.
+  `dsp-resample`'s `twice` were written for it. `jack-play` takes MIDI (written for solana) and
+  an audio input (written for mogi, `ac0054a`). Its server is on `web-serve` and `jack-play`,
+  its panel file on `core-settings`, its sound's ceiling on `synth-out`, and its tests on
+  `core-scratch` and `jack-server`.
 - **solana** (2026-12-14) was born on libs and holds no copies: `synth-osc`'s `divide` and
   `synth-env`'s `keyer` were written for it, and `dsp-delay`; `synth-out`'s ceiling came from
   mogi.
