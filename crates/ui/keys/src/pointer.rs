@@ -62,6 +62,15 @@ pub enum Pointer {
         y: i32,
         button: Button,
     },
+    /// How far the cursor was asked to move, in screen pixels (right and down positive), before
+    /// the screen's edge held it. Sent ahead of the [`Pointer::Move`] it goes with, and when the
+    /// cursor is held at an edge, with no `Move` at all: a control held by the pointer is turned
+    /// by this, and goes on turning there. From a mouse and a touchpad's one finger; a
+    /// touchscreen or an absolute pointer has no such travel, and sends none.
+    Motion {
+        dx: f32,
+        dy: f32,
+    },
     /// A wheel's notches: up positive.
     Wheel {
         x: i32,
@@ -355,6 +364,7 @@ impl Pointers {
     /// One device's report, its changes since the last, as what the pointer did.
     fn report(&mut self, d: &mut Device, out: &mut Vec<Pointer>) {
         let before = self.at();
+        let mut moved = (0.0f32, 0.0f32);
         match d.kind {
             PointerKind::Mouse => {
                 if d.dx != 0 || d.dy != 0 {
@@ -363,8 +373,9 @@ impl Pointers {
                     let speed = (dx * dx + dy * dy).sqrt();
                     let k =
                         (1.0 + (speed - 4.0).max(0.0) * 0.08).min(3.0) * (self.w as f32 / 1920.0).max(0.6);
-                    self.x += dx * k;
-                    self.y += dy * k;
+                    moved = (dx * k, dy * k);
+                    self.x += moved.0;
+                    self.y += moved.1;
                     self.show = true;
                 }
             }
@@ -390,6 +401,7 @@ impl Pointers {
                             d.rest.0 += mx * SCROLL;
                             d.rest.1 += my * SCROLL;
                         } else {
+                            moved = (mx, my);
                             self.x += mx;
                             self.y += my;
                         }
@@ -429,6 +441,9 @@ impl Pointers {
         }
         self.clamp();
         let (x, y) = self.at();
+        if moved != (0.0, 0.0) {
+            out.push(Pointer::Motion { dx: moved.0, dy: moved.1 });
+        }
         if (x, y) != before {
             out.push(Pointer::Move { x, y });
         }
@@ -529,7 +544,10 @@ mod tests {
     fn one_finger_moves_the_cursor() {
         let mut p = Pad::new();
         assert_eq!(p.report(&ONE_DOWN, (100, 100)), []);
-        assert_eq!(p.report(&[], (110, 120)), [Pointer::Move { x: 512, y: 424 }]);
+        assert_eq!(
+            p.report(&[], (110, 120)),
+            [Pointer::Motion { dx: 12.0, dy: 24.0 }, Pointer::Move { x: 512, y: 424 }]
+        );
     }
 
     #[test]
@@ -572,11 +590,60 @@ mod tests {
         // The first lifts, and the place given is the other's, far off.
         let left = [(BTN_TOOL_DOUBLETAP, 0), (BTN_TOOL_FINGER, 1)];
         assert_eq!(p.report(&left, (900, 900)), []);
-        assert_eq!(p.report(&[], (910, 900)), [Pointer::Move { x: 512, y: 400 }]);
+        assert_eq!(
+            p.report(&[], (910, 900)),
+            [Pointer::Motion { dx: 12.0, dy: 0.0 }, Pointer::Move { x: 512, y: 400 }]
+        );
         assert_eq!(p.report(&ONE_UP, (910, 900)), []);
         // Down again where one axis is as it was, which the kernel doesn't send again.
         p.report(&ONE_DOWN, (910, 300));
-        assert_eq!(p.report(&[], (910, 310)), [Pointer::Move { x: 512, y: 412 }]);
+        assert_eq!(
+            p.report(&[], (910, 310)),
+            [Pointer::Motion { dx: 0.0, dy: 12.0 }, Pointer::Move { x: 512, y: 412 }]
+        );
+    }
+
+    /// A mouse on a screen 1000 × 800, the cursor at its top left corner.
+    fn mouse_at_the_corner() -> (Pointers, Device) {
+        let all = Pointers { devs: Vec::new(), w: 1000, h: 800, x: 0.0, y: 0.0, show: false, want: false };
+        let file = File::open("/dev/null").unwrap();
+        let dev = Device::unread(PathBuf::new(), file, PointerKind::Mouse, Axis::default(), Axis::default());
+        (all, dev)
+    }
+
+    fn rel(all: &mut Pointers, dev: &mut Device, dx: i32, dy: i32) -> Vec<Pointer> {
+        let mut out = Vec::new();
+        all.event(dev, EV_REL, REL_X, dx, &mut out);
+        all.event(dev, EV_REL, REL_Y, dy, &mut out);
+        all.event(dev, EV_SYN, SYN_REPORT, 0, &mut out);
+        out
+    }
+
+    #[test]
+    fn a_mouse_held_at_the_edge_still_says_how_far_it_went() {
+        let (mut all, mut dev) = mouse_at_the_corner();
+        // Up and left of the corner: the cursor can't move, and no `Move` is sent, but the hand did.
+        let out = rel(&mut all, &mut dev, -3, -2);
+        assert_eq!((all.x, all.y), (0.0, 0.0));
+        assert!(matches!(out.as_slice(), [Pointer::Motion { dx, dy }] if *dx < 0.0 && *dy < 0.0), "{out:?}");
+    }
+
+    #[test]
+    fn a_mouse_says_its_travel_ahead_of_the_move_it_makes() {
+        let (mut all, mut dev) = mouse_at_the_corner();
+        let out = rel(&mut all, &mut dev, 3, 2);
+        let [Pointer::Motion { dx, dy }, Pointer::Move { x, y }] = out.as_slice() else { panic!("{out:?}") };
+        // The cursor went where the travel says, to the pixel.
+        assert_eq!((*x, *y), (*dx as i32, *dy as i32));
+        // And a report that moved nothing says nothing.
+        assert_eq!(rel(&mut all, &mut dev, 0, 0), []);
+    }
+
+    #[test]
+    fn two_fingers_and_a_touch_have_no_motion() {
+        let mut p = Pad::new();
+        p.report(&TWO_DOWN, (100, 100));
+        assert!(p.report(&[], (150, 200)).iter().all(|e| !matches!(e, Pointer::Motion { .. })));
     }
 
     #[test]

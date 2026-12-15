@@ -4,6 +4,19 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-15
+
+- `ui-keys`: a new `Pointer::Motion { dx, dy }`, how far a mouse or a touchpad's one finger
+  asked the cursor to go, in screen pixels, before the screen's edge held it. It comes ahead of
+  the `Move` it goes with, and alone when the cursor is held at an edge, so a control held by the
+  pointer can go on turning there (sonorack's EQ knobs, in the top left corner). A touchscreen,
+  an absolute pointer and two fingers' scroll send none, and under sway `wayland` sends none, as
+  the compositor goes on sending positions while a button is held. **A tool that matches
+  `Pointer` with no `_` arm adds one:** none in libs did; `kms-fed` has matches on `Pointer`
+  (it handles `Scroll`) and needs the arm, and isn't in `family.sh check`'s run. A touchpad's
+  one-finger move now sends a `Motion` before its `Move`: a test that counts a panel's pointer
+  events sees one more.
+
 ## 2026-12-14
 
 - `jack-play`: an optional audio input. A player with `const AUDIO_IN: bool = true` has a port,
