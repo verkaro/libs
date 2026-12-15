@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-14
 
+- `jack-play`: an optional audio input. A player with `const AUDIO_IN: bool = true` has a port,
+  `in`, and is handed each period's samples in `Player::input`, or `None` when nothing is
+  plugged in, before `period`. `Audio::audio_sources` lists what can be, and `Audio::fed` says
+  whether something is. A player that doesn't say has no port and nothing to do.
 - `db-core`: an `Add` with a reference to a record that isn't there is refused by the field typed
   (`lines 3, product: refers to …`), with every other problem, where it named the new record by an
   id never kept and only once the fields passed. Nothing for a tool to do.

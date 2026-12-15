@@ -8,12 +8,14 @@ use std::io;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use crate::{Graph, Keeper, MIDI_IN, OUT, Player, PortInfo, pair, reconcile};
+use crate::{AUDIO_IN, Graph, Keeper, MIDI_IN, OUT, Player, PortInfo, pair, reconcile};
 
 pub const RATE: u32 = 48_000;
 pub const PERIOD: usize = 512;
 /// The simulated graph's one MIDI source. Nothing ever comes from it.
 const KEYBOARD: &str = "system:midi_capture_1";
+/// What can be plugged into the audio input. Nothing is ever heard from them.
+const CAPTURES: [&str; 2] = ["system:capture_1", "system:capture_2"];
 
 /// The simulated graph's ports that take audio in.
 fn studio() -> Vec<PortInfo> {
@@ -67,6 +69,11 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
         ports.insert(KEYBOARD.to_string());
         ports.insert(format!("{}:{MIDI_IN}", k.name));
     }
+    if P::AUDIO_IN {
+        k.status.set_feeds(CAPTURES.map(String::from).to_vec());
+        ports.extend(CAPTURES.map(String::from));
+        ports.insert(format!("{}:{AUDIO_IN}", k.name));
+    }
     let mut graph = SimGraph { ports, links: BTreeSet::new() };
     let (mut rt, mut handle) = pair((k.make)(RATE), k.inputs);
     k.status.attached.store(true, Ordering::Release);
@@ -87,9 +94,11 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
                 k.note(&line);
             }
             cuts.clear();
+            let me = format!("{}:{AUDIO_IN}", k.name);
+            k.status.fed.store(graph.links.iter().any(|(_, to)| *to == me), Ordering::Release);
         }
         k.forward(&mut handle);
-        rt.period(&mut l, &mut r);
+        rt.period(None, &mut l, &mut r);
         next += period;
         let now = Instant::now();
         if next > now {

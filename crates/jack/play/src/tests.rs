@@ -174,3 +174,43 @@ fn midi_is_handed_over_only_when_asked_for() {
         assert_eq!(handed, if midi { played } else { 0 });
     }
 }
+
+/// Counts what it's told of its input.
+struct Plugged(Arc<AtomicU32>);
+
+impl Player for Plugged {
+    type In = ();
+    type Out = ();
+    const AUDIO_IN: bool = true;
+    fn take(&mut self, _: ()) {}
+    fn input(&mut self, input: Option<&[f32]>) {
+        assert!(input.is_none(), "nothing is heard in the simulation");
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+    fn period(&mut self, _: &mut [f32], _: &mut [f32]) {}
+    fn done(&mut self) -> Option<()> {
+        None
+    }
+}
+
+#[test]
+fn the_simulation_has_an_input_to_plug_into() {
+    let told = Arc::new(AtomicU32::new(0));
+    let t = told.clone();
+    let audio = Audio::sim("mogi", BTreeSet::new(), move |_| Plugged(t.clone()));
+    let start = Instant::now();
+    let wait = |ok: &dyn Fn() -> bool| {
+        while !ok() {
+            assert!(start.elapsed() < Duration::from_secs(3));
+            thread::sleep(Duration::from_millis(5));
+        }
+    };
+    wait(&|| told.load(Ordering::Relaxed) > 0);
+    assert_eq!(audio.audio_sources(), ["system:capture_1", "system:capture_2"]);
+    assert!(!audio.fed());
+    audio.want(BTreeSet::from([("system:capture_1".to_string(), format!("mogi:{AUDIO_IN}"))]));
+    wait(&|| audio.fed());
+    audio.want(BTreeSet::new());
+    wait(&|| !audio.fed());
+    audio.stop();
+}

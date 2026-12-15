@@ -1,4 +1,4 @@
-//! A JACK client of two outputs and, if asked, a MIDI input, kept (moved into the suite from place's `crates/jack`, itself
+//! A JACK client of two outputs and, if asked, a MIDI input and an audio one, kept (moved into the suite from place's `crates/jack`, itself
 //! scape's, `VENDORED.md`; made generic over what plays, where place's played its own engine).
 //!
 //! [`Audio`] runs the keeper, a thread of its own. It opens the client on the server
@@ -18,6 +18,11 @@
 //! is handed to [`Player::midi`], each message at its frame, before [`Player::period`]. Its
 //! connections are wanted like any other, and [`Audio::midi_sources`] says what there is to
 //! connect. A tool that doesn't ask has no MIDI port.
+//!
+//! An instrument with an external input asks for that too ([`Player::AUDIO_IN`], 2026-12-14, for
+//! mogi): the client has a port, [`AUDIO_IN`], and each period [`Player::input`] is handed what
+//! came in, or `None` when nothing's plugged into it, before [`Player::period`].
+//! [`Audio::audio_sources`] says what there is to plug in.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -42,6 +47,8 @@ pub use sim::{PERIOD as SIM_PERIOD, RATE as SIM_RATE};
 pub const OUT: [&str; 2] = ["out_L", "out_R"];
 /// The client's MIDI input, when it has one ([`Inputs::midi`]).
 pub const MIDI_IN: &str = "midi_in";
+/// The client's audio input, when its player has one ([`Player::AUDIO_IN`]).
+pub const AUDIO_IN: &str = "in";
 /// How many MIDI messages a period can hold, and their bytes in all. More are dropped.
 pub const MIDI_EVENTS: usize = 1024;
 pub const MIDI_BYTES: usize = 16 * 1024;
@@ -66,12 +73,18 @@ pub trait Player: Send + 'static {
     type In: Send + 'static;
     /// What it's done with (an engine replaced), handed back to be dropped off JACK's thread.
     type Out: Send + 'static;
+    /// Whether the client has an audio input, [`AUDIO_IN`], handed to [`Player::input`].
+    const AUDIO_IN: bool = false;
     /// Something sent.
     fn take(&mut self, m: Self::In);
     /// What arrived on the MIDI input in the period about to be played: each message at its
     /// frame of it, in order, all on port 0. Called every period, before [`Player::period`],
     /// and only if a MIDI input was asked for ([`Inputs::midi`]); empty in `--sim`.
     fn midi(&mut self, _events: &Batch) {}
+    /// What came in on the audio input in the period about to be played, or `None` when nothing
+    /// is connected to it. Called every period, before [`Player::period`] and as long as it,
+    /// and only if the player has one ([`Player::AUDIO_IN`]); always `None` in `--sim`.
+    fn input(&mut self, _input: Option<&[f32]>) {}
     /// A period's frames, left and right (the same length).
     fn period(&mut self, l: &mut [f32], r: &mut [f32]);
     /// Something it's done with, if any.
@@ -124,10 +137,13 @@ pub struct Status {
     pub xruns: AtomicU64,
     /// JACK's DSP load, percent, as an `f32`'s bits ([`Audio::load`]). 0 simulated.
     pub load: AtomicU32,
-    /// Moves when the ports change, outputs' or MIDI's.
+    /// Something's plugged into the audio input.
+    pub fed: AtomicBool,
+    /// Moves when the ports change, outputs', inputs' or MIDI's.
     pub ports_gen: AtomicU64,
     ports: Mutex<Vec<PortInfo>>,
     sources: Mutex<Vec<String>>,
+    feeds: Mutex<Vec<String>>,
 }
 
 impl jack_client::Counts for Status {
@@ -150,9 +166,18 @@ impl Status {
     }
 
     /// The ports MIDI comes out of, for a client that takes it in.
-    fn set_sources(&self, mut p: Vec<String>) {
+    fn set_sources(&self, p: Vec<String>) {
+        self.set_names(&self.sources, p);
+    }
+
+    /// The ports audio comes out of, for a client with an input.
+    fn set_feeds(&self, p: Vec<String>) {
+        self.set_names(&self.feeds, p);
+    }
+
+    fn set_names(&self, list: &Mutex<Vec<String>>, mut p: Vec<String>) {
         p.sort_by_cached_key(|n| natural(n));
-        let mut now = self.sources.lock().unwrap_or_else(|e| e.into_inner());
+        let mut now = list.lock().unwrap_or_else(|e| e.into_inner());
         if *now != p {
             *now = p;
             self.ports_gen.fetch_add(1, Ordering::Release);
@@ -334,6 +359,17 @@ impl<P: Player> Audio<P> {
         self.status.sources.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// The ports audio comes out of, what the audio input can be connected from, when the
+    /// client has one; [`Status::ports_gen`] moves when they change.
+    pub fn audio_sources(&self) -> Vec<String> {
+        self.status.feeds.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Whether something's plugged into the audio input, as of the keeper's last look.
+    pub fn fed(&self) -> bool {
+        self.status.fed.load(Ordering::Acquire)
+    }
+
     /// JACK's DSP load, percent: of the whole server, not this client alone.
     pub fn load(&self) -> f32 {
         f32::from_bits(self.status.load.load(Ordering::Relaxed))
@@ -370,12 +406,15 @@ struct Rt<P: Player> {
 }
 
 impl<P: Player> Rt<P> {
-    fn period(&mut self, l: &mut [f32], r: &mut [f32]) {
+    fn period(&mut self, input: Option<&[f32]>, l: &mut [f32], r: &mut [f32]) {
         while let Ok(m) = self.rx.pop() {
             self.player.take(m);
         }
         if let Some(midi) = &self.midi {
             self.player.midi(midi);
+        }
+        if P::AUDIO_IN {
+            self.player.input(input);
         }
         self.player.period(l, r);
         while let Some(o) = self.held.take().or_else(|| self.player.done()) {
