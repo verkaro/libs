@@ -130,7 +130,8 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
 - **till** (office family) is to start on `db-core` and `db-serve`.
 - **BRR, Tape, ducky, irma, like110, focusrite-ctrl** were born on the suite and hold no copies.
 - **midl** (2026-12-14) was born on libs and holds no copies: `core-midi`, `file-smf` and
-  `jack-midi` were written for it.
+  `jack-midi` were written for it. Its panel is on `ui-panel`, `ui-paint` and `ui-keys`, and its
+  tests on `core-scratch`.
 - **mogi** (2026-12-14) was born on libs and holds no copies: the `synth` group and
   `dsp-resample`'s `twice` were written for it. `jack-play` takes MIDI (written for solana);
   its audio input is still to come, for mogi.
