@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-16
 
+- `dsp-conv`: a new `Convolver::clear`, as new to the bit with nothing allocated, and a new module,
+  `gate`: a room that's shut in time and opened again fresh, for loot's ROOM OFF. A convolver now
+  passes over what it hasn't heard yet, so it costs less until it has run its IR's length. The bits
+  are the same, and there's nothing for a tool to do.
+- `dsp-seam`: a new module, `settle`: a loop played round after round until a round is the same as the
+  one before to a set level, and from which round that's so. `analyze-testkit` has `signal::levels`,
+  a tone in steps of level, and a new module, `rooms`: IRs whose echoes or decay are known. Nothing
+  for a tool to do.
 - New: `dsp-hit`, a sound played once from a place (its beat, lead-in, trim, tune, and a cut or a
   fade), and `analyze-onset`, a sound's strikes and a guess at its beat, both for loot.
   `analyze-testkit` has a new module, `strikes`: sounds whose strikes are known to the frame, and

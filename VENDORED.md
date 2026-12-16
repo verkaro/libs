@@ -361,3 +361,6 @@ Written for loot, 2026-12-16, not moved:
 - `crates/analyze/onset` (`analyze-onset`): a rise in power between two windows, its textbook form;
   no GPL code read.
 - `crates/analyze/testkit/src/strikes.rs`: the coins, the till and the rest, made by code.
+- `crates/dsp/conv/src/gate.rs`: a room that stops, over `Convolver` and its new `clear`.
+- `crates/dsp/seam/src/settle.rs`: the round to keep of a loop that goes on settling.
+- `crates/analyze/testkit/src/rooms.rs`: IRs with a known answer.

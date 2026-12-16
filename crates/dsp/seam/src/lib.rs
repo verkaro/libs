@@ -4,8 +4,12 @@
 //!
 //! Moved into the suite from scape's `crates/core/src/seam.rs` (`VENDORED.md`); a sound is its
 //! channels, one slice each, all one length, where scape had its `Sample`.
+//!
+//! [`settle`] is the other way to no seam: a thing that rings, played round until it repeats.
 
 use std::f64::consts::FRAC_PI_2;
+
+pub mod settle;
 
 #[cfg(test)]
 mod tests;

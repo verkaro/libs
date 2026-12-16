@@ -174,7 +174,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   dial), and `check`, which a unit's tests run over its list; and `Ramp`, a setting's linear ramp
   over whole samples.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
-- `dsp-conv`: zero-latency convolution, the same at any block size.
+- `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
+  and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:
   trimmed, tuned, and stopped by a cut or a fade. It keeps nothing between blocks, so any size
   gives the same bits and there are no voices to run out of.
@@ -185,7 +186,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   sampler tunes, about 100 dB clean; and twice the rate and back (`twice`), a polyphase IIR
   half-band a few samples late, for an instrument run at twice the rate.
 - `dsp-seam`: a LOOP's seam: its join, the crossfade's law matched to how alike its sides are,
-  and FIND.
+  and FIND; and which round of a loop is the one to keep, once it has settled (`settle`).
 
 ### synth: an instrument's parts: oscillators, the ladder filter, contours
 
@@ -288,7 +289,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 - `analyze-testkit`: acceptance tests for a process: test signals, a synthetic corpus of
   speech-like and other sounds (including `speech`, a voice with speech's long-term spectrum,
   and `phrases`, that gated into phrases), short sounds whose strikes are known to the frame
-  (`strikes`), and the measurements (tone, THD, products, nulls).
+  (`strikes`), IRs whose echoes or decay are known (`rooms`), and the measurements (tone, THD,
+  products, nulls).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

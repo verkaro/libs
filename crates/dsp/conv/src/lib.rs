@@ -12,7 +12,10 @@
 //! the convolved paths line up with the dry ones, with no delay to make up anywhere.
 //!
 //! Made off JACK's thread (the IR's spectra are worked out in [`Convolver::new`]); it never
-//! allocates once made.
+//! allocates once made. [`Convolver::clear`] forgets all it's heard, for a room to start fresh,
+//! and is cheap enough for JACK's thread. [`gate`] is a room that's shut in time and opened again.
+
+pub mod gate;
 
 use std::sync::Arc;
 
@@ -71,6 +74,8 @@ struct Level {
     /// The spectra of the last blocks in, newest at `newest`, one for each partition.
     fdl: Vec<Vec<Complex<f32>>>,
     newest: usize,
+    /// How many of them were heard since it was last cleared: the rest are passed over.
+    heard: usize,
     acc: Vec<Complex<f32>>,
     /// What it adds to the block coming in, and to the next.
     cur: Vec<f32>,
@@ -121,6 +126,7 @@ impl Level {
             pos: 0,
             fdl: (0..n).map(|_| touched(bins)).collect(),
             newest: 0,
+            heard: 0,
             acc: touched(bins),
             cur: touched(l),
             next: touched(l),
@@ -133,6 +139,18 @@ impl Level {
             freq: touched(bins),
             scratch,
         })
+    }
+
+    /// As it was made, but for the spectra, which are only marked as not heard: they're most of
+    /// what it holds, and writing them all would be too much at once.
+    fn clear(&mut self) {
+        self.heard = 0;
+        self.pos = 0;
+        self.done = if self.eager { 0 } else { self.units };
+        for buf in [&mut self.lin, &mut self.win, &mut self.cur, &mut self.next] {
+            buf.fill(0.0);
+        }
+        self.acc.fill(Complex::default());
     }
 
     /// A frame in; what this level adds to it out.
@@ -158,6 +176,9 @@ impl Level {
 
     /// acc += the spectrum `k` blocks before the newest, times partition `part`.
     fn mac(&mut self, k: usize, part: usize) {
+        if k >= self.heard {
+            return;
+        }
         let n = self.fdl.len();
         let x = &self.fdl[(self.newest + n - k) % n];
         for ((a, x), h) in self.acc.iter_mut().zip(x).zip(&self.parts[part]) {
@@ -168,6 +189,7 @@ impl Level {
     /// The spectrum of the window in `time`, as the newest.
     fn spectrum(&mut self) {
         let n = self.fdl.len();
+        self.heard = (self.heard + 1).min(n);
         self.newest = (self.newest + 1) % n;
         let s = &mut self.fdl[self.newest];
         self.fwd.process_with_scratch(&mut self.time, s, &mut self.scratch).expect("fft sizes");
@@ -239,6 +261,16 @@ impl Convolver {
             pos: 0,
             short: Level::new(short, p, true, &mut planner),
             long: Level::new(long, LONG * p, false, &mut planner),
+        }
+    }
+
+    /// Forgets everything it's heard: from here it gives what a new one would, to the bit.
+    /// Allocates nothing, and takes the same short time however long the IR.
+    pub fn clear(&mut self) {
+        self.lin.fill(0.0);
+        self.pos = 0;
+        for level in [&mut self.short, &mut self.long].into_iter().flatten() {
+            level.clear();
         }
     }
 

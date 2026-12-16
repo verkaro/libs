@@ -55,6 +55,19 @@ pub fn stepped(freqs: &[f64], amp: f64, settle: f64, measure: f64, rate: u32) ->
     (x, steps)
 }
 
+/// A tone of `hz` that steps from level to level, each in dB of full scale and held `each`
+/// seconds, its phase unbroken: for what a compressor does, and how fast. Returns the frame each
+/// step starts at.
+pub fn levels(hz: f64, dbs: &[f64], each: f64, rate: u32) -> (Vec<f64>, Vec<usize>) {
+    let n = (each * rate as f64) as usize;
+    let mut x = sine(hz, 1.0, n * dbs.len(), rate);
+    for (x, db) in x.chunks_mut(n.max(1)).zip(dbs) {
+        let g = crate::level(*db);
+        x.iter_mut().for_each(|v| *v *= g);
+    }
+    (x, (0..dbs.len()).map(|k| k * n).collect())
+}
+
 /// A unit impulse at `at` in `n` samples of zero, `amp` high.
 pub fn impulse(n: usize, at: usize, amp: f64) -> Vec<f64> {
     let mut x = vec![0.0; n];
@@ -112,4 +125,19 @@ pub fn torture(rate: u32, secs: f64) -> Vec<(&'static str, Vec<f64>)> {
         ("0 dBFS 20 kHz sine", sine(20_000.0, 1.0, n, rate)),
         ("isolated float spikes to +24 dBFS", spikes),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tone_steps_where_it_says_to_the_level_it_says() {
+        let (x, at) = levels(1000.0, &[-20.0, -6.0, -40.0], 0.1, 48_000);
+        assert_eq!((x.len(), at.clone()), (14_400, vec![0, 4800, 9600]));
+        for (from, db) in at.into_iter().zip([-20.0, -6.0, -40.0]) {
+            let a = crate::measure::tone(&x, 1000.0, 48_000, from, 4800).0;
+            assert!((crate::db(a) - db).abs() < 1e-9);
+        }
+    }
 }

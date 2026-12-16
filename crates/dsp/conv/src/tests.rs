@@ -89,3 +89,18 @@ fn an_impulse_passes_a_sound_bit_for_bit() {
     long[0] = 1.0;
     assert_eq!(convolve(&long, 64, &x, 100), x);
 }
+
+#[test]
+fn cleared_it_is_as_new_to_the_bit_wherever_it_was() {
+    let x = Rng(5).noise(60_000);
+    let h = decaying(6, 30_000);
+    let want = convolve(&h, 256, &x, 512);
+    for before in [1, 255, 256, 8191, 8192, 20_000, 60_000] {
+        let mut c = Convolver::new(&h, 256);
+        let mut y = vec![0.0; x.len()];
+        c.run(&x[..before], &mut y[..before]);
+        c.clear();
+        c.run(&x, &mut y);
+        assert!(y == want, "after {before}");
+    }
+}

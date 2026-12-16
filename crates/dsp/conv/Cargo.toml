@@ -7,4 +7,5 @@ rust-version.workspace = true
 description = "Zero-latency partitioned convolution, the same at any block size, allocating nothing once made"
 
 [dependencies]
+libm.workspace = true
 realfft.workspace = true
