@@ -1,11 +1,14 @@
-//! An SFZ instrument written as text, and checked as it's written, so a name or a value that
+//! An SFZ instrument written as text and read back ([`read`], 2026-12-16), checked as it's written, so a name or a value that
 //! would break a sampler's reading is an error here, not a silent bad file. Written for
 //! dexter-like110, 2026-11-04; scape may read SFZ one day, so the types are plain.
 
 use std::fmt;
 
+mod read;
 #[cfg(test)]
 mod tests;
+
+pub use read::{Instrument, LoopMode, OffMode, Region, Unknown, Unread, instrument, parse};
 
 /// An SFZ file: comments first, then sections.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

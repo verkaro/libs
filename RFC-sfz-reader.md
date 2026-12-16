@@ -5,6 +5,23 @@ Debian, and like110's step 9 has Warren listen to the first bank as a sampler pl
 the loops, the release after a held note, the level from key to key. So the family reads an SFZ
 and plays it, written fresh. A rough plan, with notes; nothing built yet.
 
+## Built (2026-12-16, from belinda)
+
+The reader is in `file-sfz` and the player is `crates/synth/sampler`, `synth-sampler`. Where the
+text below says `as-sfz`, `as-sampler`, `as-resample` or `as-wav`, read `file-sfz`,
+`synth-sampler`, `dsp-resample` and `file-wav`.
+
+- **Questions 1 to 3, settled** (Warren, 2026-12-16, for belinda): the player in its own crate;
+  an unknown opcode refused, with a way to pass over and list; comments read back.
+- **Questions 4 to 6 are still open.** 5, the release's shape, has a stopgap in `synth-sampler`:
+  decay and release as `exp(-8 t/T)`, which sfzformat.com gives as ARIA's. sfizz's source
+  wasn't read. 6 is the host's: the cap is a parameter.
+- **The reader takes more than the table below:** `<master>`, `master`'s nearness, and the drum
+  opcodes `key`, `pan`, `seq_length`, `seq_position`, `lorand`, `hirand`, `group`, `off_by`,
+  `off_mode`, `off_time`, `amp_velcurve_N`, `ampeg_hold`, `ampeg_decay`, `trigger=attack` and
+  `output`, as sfzformat.com's opcode pages define them (read 2026-12-16). It reads loops.
+- **Not built:** loops in the player, so like110's audition (step 3) waits on them.
+
 ## What it is, and what it isn't
 
 **An SFZ reader for the files the family writes, and a little more.** like110's banks use a dozen

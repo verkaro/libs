@@ -140,7 +140,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   against the old, journalled, renamed over).
 - `file-tar`: a tar written and read as it streams (ustar, with PAX for long paths and big
   files), for packing a tool's work.
-- `file-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked.
+- `file-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked; and read
+  back (`parse`), or read into regions with the headers above them resolved (`instrument`), an
+  unknown opcode refused with its line, or passed over and listed.
 - `file-smf`: Standard MIDI Files, types 0 and 1, read and written with everything in them
   kept: a conforming file comes back byte for byte.
 - `file-provenance`: what a processed file says about itself: a CodingHistory tag, a filename
@@ -204,6 +206,9 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   organ key's keyer, rising and falling by dB.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
+- `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,
+  round robin, random), the hits sounding on `dsp-hit`, each one's envelope and level, and
+  `group` and `off_by`. Loops are refused. Nothing allocates once it's made.
 
 ### room: rooms: an opening, a sweep measured, an IR made ready
 

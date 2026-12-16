@@ -1228,6 +1228,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "synth-sampler"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "core-rng",
+ "core-scratch",
+ "dsp-hit",
+ "dsp-resample",
+ "file-flac",
+ "file-sfz",
+ "file-wav",
+ "libm",
+]
+
+[[package]]
 name = "toml"
 version = "1.1.8+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

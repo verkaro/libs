@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-16
 
+- New: `synth-sampler`, SFZ instruments played one-shot, written for belinda. `file-sfz` reads as
+  well as writes (`parse`, `instrument`, and types for them); what it writes, and `Sfz` and
+  `Section`, are as they were. Nothing for a tool to do.
 - `dsp-conv`: a new `Convolver::clear`, as new to the bit with nothing allocated, and a new module,
   `gate`: a room that's shut in time and opened again fresh, for loot's ROOM OFF. A convolver now
   passes over what it hasn't heard yet, so it costs less until it has run its IR's length. The bits

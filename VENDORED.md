@@ -364,3 +364,7 @@ Written for loot, 2026-12-16, not moved:
 - `crates/dsp/conv/src/gate.rs`: a room that stops, over `Convolver` and its new `clear`.
 - `crates/dsp/seam/src/settle.rs`: the round to keep of a loop that goes on settling.
 - `crates/analyze/testkit/src/rooms.rs`: IRs with a known answer.
+- `crates/synth/sampler` (`synth-sampler`, 2026-12-16, for belinda): written here, not moved. The
+  list of hits sounding, the cutting of the oldest and the stop at a frame were belinda's mixer's,
+  written that day and moved here before anything else took it. The same day `file-sfz` gained its
+  reader, written here from `RFC-sfz-reader.md` and sfzformat.com's opcode pages.

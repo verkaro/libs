@@ -64,6 +64,7 @@ room-sweep = { path = "crates/room/sweep" }
 synth-env = { path = "crates/synth/env" }
 synth-ladder = { path = "crates/synth/ladder" }
 synth-osc = { path = "crates/synth/osc" }
+synth-sampler = { path = "crates/synth/sampler" }
 synth-out = { path = "crates/synth/out" }
 ui-keys = { path = "crates/ui/keys" }
 ui-kms = { path = "crates/ui/kms" }
@@ -161,6 +162,8 @@ opt-level = 3
 opt-level = 2
 
 # A synth's arithmetic is a sample at a time, at twice the rate.
+[profile.dev.package.synth-sampler]
+opt-level = 3
 [profile.dev.package.synth-osc]
 opt-level = 3
 [profile.dev.package.synth-ladder]
