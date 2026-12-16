@@ -140,6 +140,8 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
 - **solana** (2026-12-14) was born on libs and holds no copies: `synth-osc`'s `divide` and
   `synth-env`'s `keyer` were written for it, and `dsp-delay`; `synth-out`'s ceiling came from
   mogi.
+- **loot** (2026-12-16) was born on libs and holds no copies: `dsp-hit`, `analyze-onset` and
+  `analyze-testkit`'s `strikes` were written for it.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its

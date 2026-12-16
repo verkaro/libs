@@ -81,6 +81,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "analyze-onset"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "core-units",
+]
+
+[[package]]
 name = "analyze-pitch"
 version = "0.1.0"
 
@@ -398,6 +406,15 @@ dependencies = [
  "core-units",
  "dsp-biquad",
  "dsp-control",
+ "libm",
+]
+
+[[package]]
+name = "dsp-hit"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "dsp-resample",
  "libm",
 ]
 

@@ -15,6 +15,7 @@ analyze-bands = { path = "crates/analyze/bands" }
 analyze-bench = { path = "crates/analyze/bench" }
 analyze-defects = { path = "crates/analyze/defects" }
 analyze-loudness = { path = "crates/analyze/loudness" }
+analyze-onset = { path = "crates/analyze/onset" }
 analyze-pitch = { path = "crates/analyze/pitch" }
 analyze-speech = { path = "crates/analyze/speech" }
 analyze-testkit = { path = "crates/analyze/testkit" }
@@ -35,6 +36,7 @@ dsp-conv = { path = "crates/dsp/conv" }
 dsp-delay = { path = "crates/dsp/delay" }
 dsp-dynamics = { path = "crates/dsp/dynamics" }
 dsp-eq = { path = "crates/dsp/eq" }
+dsp-hit = { path = "crates/dsp/hit" }
 dsp-resample = { path = "crates/dsp/resample" }
 dsp-seam = { path = "crates/dsp/seam" }
 dsp-tilt = { path = "crates/dsp/tilt" }
@@ -138,6 +140,10 @@ opt-level = 3
 [profile.dev.package.libm]
 opt-level = 3
 [profile.dev.package.analyze-wave]
+opt-level = 3
+[profile.dev.package.analyze-onset]
+opt-level = 3
+[profile.dev.package.dsp-hit]
 opt-level = 3
 # ui-text's layout is held to Prose's, pixel for pixel, on hundreds of made-up pages.
 [profile.dev.package.ui-text]

@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-16
 
+- New: `dsp-hit`, a sound played once from a place (its beat, lead-in, trim, tune, and a cut or a
+  fade), and `analyze-onset`, a sound's strikes and a guess at its beat, both for loot.
+  `analyze-testkit` has a new module, `strikes`: sounds whose strikes are known to the frame, and
+  one that counts its own frames. Nothing for a tool to do.
 - `jack-midi`: `Transport` has a new `starting`: JACK holding the transport before it rolls, a period
   or more, at a start and when it's moved as it rolls. Not `rolling` was read as stopped, and isn't
   always: stopped is neither. A tool that makes a `Transport` itself gives the field.

@@ -175,6 +175,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   over whole samples.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
 - `dsp-conv`: zero-latency convolution, the same at any block size.
+- `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:
+  trimmed, tuned, and stopped by a cut or a fade. It keeps nothing between blocks, so any size
+  gives the same bits and there are no voices to run out of.
 - `dsp-delay`: a delay line read between its samples (third-order Lagrange), its read free to
   move every sample, as a chorus's does.
 - `dsp-resample`: a whole sound converted to another rate, as sox's `rate -v`, its taps the
@@ -273,6 +276,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   (`analyze-bands`), against the stem's own noise floor.
 - `analyze-loudness`: integrated loudness (BS.1770-4, gated) at any rate, its per-channel mean
   beside the standard's sum, a linked group's, true peak, and the trim to a reference.
+- `analyze-onset`: where a sound strikes, to the frame, and a guess at which strike is its beat,
+  which says when it isn't sure (noise that swells).
 - `analyze-pitch`: a tone's pitch by YIN and a staged long-lag refinement, good to a few cents from
   A0 to C8; and a frame-by-frame track for vibrato.
 - `analyze-defects`: clicks and single-sample errors found by where and how high, so they're fixed
@@ -282,7 +287,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   with a cache in the tool's own folder; and, in its doc, the `view` and `wave` messages.
 - `analyze-testkit`: acceptance tests for a process: test signals, a synthetic corpus of
   speech-like and other sounds (including `speech`, a voice with speech's long-term spectrum,
-  and `phrases`, that gated into phrases), and the measurements (tone, THD, products, nulls).
+  and `phrases`, that gated into phrases), short sounds whose strikes are known to the frame
+  (`strikes`), and the measurements (tone, THD, products, nulls).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

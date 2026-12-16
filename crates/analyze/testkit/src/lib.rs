@@ -11,10 +11,13 @@
 //!   plosives, a boom and a lav of one voice, a sweep, impacts, a bed, room tone, silence; and,
 //!   added 2026-11-02 for ducky, `speech` (a voice with speech's spectrum) and `phrases` (that,
 //!   gated into phrases).
+//! - [`strikes`]: coins, a till, a tear and others, with the frame of every strike in them, and a
+//!   sound that counts its own frames (2026-12-16, for loot).
 
 pub mod corpus;
 pub mod measure;
 pub mod signal;
+pub mod strikes;
 
 /// A level as dB (1.0 is 0 dB).
 pub use core_units::gain_to_db as db;

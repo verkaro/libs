@@ -354,3 +354,10 @@ this one.
 
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.
+
+Written for loot, 2026-12-16, not moved:
+
+- `crates/dsp/hit` (`dsp-hit`): a hit's voice, over `dsp-resample`'s `read`.
+- `crates/analyze/onset` (`analyze-onset`): a rise in power between two windows, its textbook form;
+  no GPL code read.
+- `crates/analyze/testkit/src/strikes.rs`: the coins, the till and the rest, made by code.
