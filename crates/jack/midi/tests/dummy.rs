@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use core_midi::{Batch, msg};
 use jack::{ClientOptions, MidiIn, MidiOut, RawMidi};
-use jack_midi::{Client, Period, Process};
+use jack_midi::{Client, Period, Process, Transport};
 use jack_server::{Dummy, eventually};
 
 /// The dummy server is `miditest-<pid>` (`jack_server::Dummy`).
@@ -187,5 +187,54 @@ fn dummy_nothing_connected_unasked_and_reattached() {
         assert!(eventually(Duration::from_secs(5), attached), "reattached");
         assert_eq!(c.status().session.load(Ordering::Relaxed), 2);
         c.stop();
+    });
+}
+
+/// Passes on where the transport is, with the period it was said for.
+struct Reader(Sender<(Transport, Period)>, Transport);
+
+impl Process for Reader {
+    fn transport(&mut self, t: Transport) {
+        self.1 = t;
+    }
+    fn process(&mut self, period: Period, _: &Batch, _: &mut Batch) {
+        let _ = self.0.send((self.1, period));
+    }
+}
+
+/// The transport is read at each period's first frame: where it was put, then on by exactly a
+/// period at a time, then held.
+#[test]
+fn dummy_transport_read_each_period() {
+    with_server(|_jackd| {
+        let (tx, rx) = channel();
+        let c =
+            Client::jack("mid", &[], &[], BTreeSet::new(), move |_| Reader(tx.clone(), Transport::default()));
+        // Another client moves it: this one never does.
+        let (dj, _) = jack::Client::new("dj", ClientOptions::NO_START_SERVER).unwrap();
+        let dj = dj.activate_async((), ()).unwrap();
+        let wait = Duration::from_secs(5);
+        let until = |want: &dyn Fn(Transport) -> bool| loop {
+            let got = rx.recv_timeout(wait).expect("a period");
+            if want(got.0) {
+                return got;
+            }
+        };
+        assert!(!until(&|_| true).0.rolling);
+        dj.as_client().transport().locate(96_000).unwrap();
+        until(&|t| t.frame == 96_000);
+        dj.as_client().transport().start().unwrap();
+        let (mut last, mut period) = until(&|t| t.rolling);
+        assert_eq!(last.frame, 96_000, "nothing missed of the start");
+        for _ in 0..50 {
+            let (t, p) = rx.recv_timeout(wait).unwrap();
+            assert_eq!((t.rolling, t.frame), (true, last.frame + period.frames));
+            (last, period) = (t, p);
+        }
+        dj.as_client().transport().stop().unwrap();
+        let held = until(&|t| !t.rolling).0;
+        assert_eq!(rx.recv_timeout(wait).unwrap().0, held);
+        c.stop();
+        drop(dj);
     });
 }

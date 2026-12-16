@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-15
 
+- `jack-midi`: a processor is told where JACK's transport is, before each period, in a new
+  `Process::transport` (`Transport`: rolling, and the frame). One that doesn't say has nothing to
+  do. For a processor that plays in time with it, which `jack-transport`'s look every 10 ms is too
+  coarse for. Read, never moved.
 - `ui-keys`: a new `Pointer::Motion { dx, dy }`, how far a mouse or a touchpad's one finger
   asked the cursor to go, in screen pixels, before the screen's edge held it. It comes ahead of
   the `Move` it goes with, and alone when the cursor is held at an edge, so a control held by the

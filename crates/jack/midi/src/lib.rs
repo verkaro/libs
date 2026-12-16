@@ -6,6 +6,9 @@
 //! out of the wanted ones, never someone else's, and none unless asked; and when jackd comes
 //! back the client is opened again, with a new processor.
 //!
+//! A processor that wants it is told where JACK's transport is, each period ([`Transport`]):
+//! exactly, where `jack-transport` looks every 10 ms. It's never moved from here.
+//!
 //! What a processor is sent from other threads, and what it sends back, are its own rings.
 //! [`Client::ports`] lists the graph's MIDI ports, for a tool to offer.
 
@@ -19,7 +22,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use core_midi::Batch;
-use jack::{Control, MidiIn, MidiOut, Port, PortFlags, ProcessScope, RawMidi};
+use jack::{Control, MidiIn, MidiOut, Port, PortFlags, ProcessScope, RawMidi, TransportState};
 use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 
 #[cfg(test)]
@@ -45,8 +48,21 @@ pub struct Period {
     pub rate: u32,
 }
 
+/// JACK's transport at a period's first frame. Read, never moved.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Transport {
+    /// Going. Not while it waits for a slow client to be ready: it starts when they all are.
+    pub rolling: bool,
+    /// Where it is, in frames: 32 bits, as JACK has it.
+    pub frame: u32,
+}
+
 /// What runs on JACK's thread.
 pub trait Process: Send + 'static {
+    /// Where JACK's transport is, said before each period's [`process`](Process::process). It
+    /// may allocate, lock and block no more than that may.
+    fn transport(&mut self, _: Transport) {}
+
     /// One period. `input` holds what arrived, in the order of its frames, `port` counting the
     /// inputs as they were named. What's pushed to `output`, in any order, goes out on the
     /// output `port` at that frame (the last frame, if past the period). Nothing here may
@@ -116,7 +132,7 @@ struct Handler<P> {
 }
 
 impl<P: Process> jack::ProcessHandler for Handler<P> {
-    fn process(&mut self, _: &jack::Client, ps: &ProcessScope) -> Control {
+    fn process(&mut self, client: &jack::Client, ps: &ProcessScope) -> Control {
         let frames = ps.n_frames();
         let period = Period { start: self.clock.at(ps.last_frame_time()), frames, rate: self.rate };
         self.input.clear();
@@ -127,6 +143,10 @@ impl<P: Process> jack::ProcessHandler for Handler<P> {
         }
         self.input.sort();
         self.output.clear();
+        if let Ok(t) = client.transport().query() {
+            let rolling = t.state == TransportState::Rolling;
+            self.process.transport(Transport { rolling, frame: t.pos.frame() });
+        }
         self.process.process(period, &self.input, &mut self.output);
         self.output.sort();
         let mut lost = u64::from(self.input.dropped()) + u64::from(self.output.dropped());
