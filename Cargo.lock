@@ -675,6 +675,7 @@ name = "jack-client"
 version = "0.1.0"
 dependencies = [
  "jack",
+ "jack-sys",
  "libc",
 ]
 
@@ -696,6 +697,7 @@ dependencies = [
  "jack",
  "jack-client",
  "jack-server",
+ "jack-sys",
  "rtrb",
 ]
 

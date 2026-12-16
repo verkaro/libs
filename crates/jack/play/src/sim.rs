@@ -111,7 +111,17 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
             k.status.fed.store(graph.links.iter().any(|(_, to)| *to == me), Ordering::Release);
         }
         k.forward(&mut handle);
+        if let Some(reply) = k.asked.take() {
+            // No one else to have it.
+            if k.status.master.swap(k.master, Ordering::AcqRel) != k.master {
+                rt.player.mastering(k.master);
+            }
+            let _ = reply.send(true);
+        }
         if k.more.transport {
+            if !k.status.master.load(Ordering::Acquire) {
+                at.bbt = None;
+            }
             rt.player.position(at);
         }
         rt.period(None, &mut l, &mut r);
@@ -131,6 +141,9 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
                     None => break,
                 }
             }
+        }
+        if k.status.master.load(Ordering::Acquire) {
+            at.bbt = rt.player.bbt(at.frame);
         }
         next += period;
         let now = Instant::now();

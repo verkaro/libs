@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-16
 
+- `jack-play` and `jack-client`, for belinda: the timebase. `Audio::timebase` takes it if no
+  client has it, `Status::master` says whether it's held, and `Player` gains `bbt` and
+  `mastering`, both with defaults. `jack-client` gains `Ruler`, `take_timebase`,
+  `release_timebase` and `Bbt::bar_start_tick` (a `Bbt` built by hand needs it; no tool does but
+  belinda). `jack-client` now depends on `jack-sys`. Nothing for a tool to do.
 - `jack-play`, for belinda: `Audio::jack_more` and `sim_more` with `More` (outputs of a tool's
   own naming, a MIDI output, the transport), `Audio::midi_sinks`, and five `Player` methods that
   have defaults (`frames`, `position`, `extra`, `midi_out`, `moves`). `jack-client` gains `position`,

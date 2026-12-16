@@ -1,12 +1,15 @@
 //! The JACK client: opening it (never starting jackd), the callback, the graph as the keeper
 //! sees it, and noticing JACK going away. place's (`VENDORED.md`), its player generic.
 
+use std::cell::UnsafeCell;
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use jack::{AudioIn, AudioOut, Control, MidiIn, MidiOut, Port, PortFlags, ProcessScope, RawMidi};
-use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
+use jack_client::{
+    Bbt, JackGraph, Notices, Notify, Ruler, lock_memory, reconcile, release_timebase, take_timebase,
+};
 
 use crate::{
     AUDIO_IN, Handle, Keeper, MIDI_IN, MIDI_OUT, MOVES, Move, OUT, Player, PortInfo, RETRY, Rt, Status, TICK,
@@ -45,6 +48,57 @@ struct Session<P: Player> {
     handle: Handle<P>,
     /// The player's [`Player::when_lost`].
     lost: Option<Box<dyn FnOnce() + Send>>,
+    /// The player, held here too: the timebase callback has its address.
+    cell: Arc<Cell<P>>,
+}
+
+/// The player, for the process callback and the timebase callback. JACK calls them on one
+/// thread, one after the other; the flag holds that to be so without waiting on it.
+struct Cell<P: Player> {
+    busy: AtomicBool,
+    /// Times the timebase callback has been called.
+    said: AtomicU32,
+    rt: UnsafeCell<Rt<P>>,
+}
+
+// SAFETY: `rt` is only reached through `with`, which lets one at a time in.
+unsafe impl<P: Player> Sync for Cell<P> {}
+
+impl<P: Player> Cell<P> {
+    fn with<T>(&self, f: impl FnOnce(&mut Rt<P>) -> T) -> Option<T> {
+        if self.busy.swap(true, Ordering::Acquire) {
+            return None;
+        }
+        // SAFETY: the flag was down, so no one else has it until it's down again.
+        let done = f(unsafe { &mut *self.rt.get() });
+        self.busy.store(false, Ordering::Release);
+        Some(done)
+    }
+}
+
+impl<P: Player> Ruler for Cell<P> {
+    fn bbt(&self, frame: u32) -> Option<Bbt> {
+        self.said.fetch_add(1, Ordering::Relaxed);
+        self.with(|rt| rt.player.bbt(frame)).flatten()
+    }
+}
+
+/// Takes the timebase, and says so if it can't be had.
+fn take<P: Player>(k: &Keeper<P>, client: &jack::Client, cell: &Arc<Cell<P>>) -> bool {
+    // SAFETY: the session and the handler both hold the cell until the client's deactivated.
+    let had = match unsafe { take_timebase(client, Arc::as_ptr(cell)) } {
+        Ok(true) => true,
+        Ok(false) => {
+            k.note("another client is JACK's timebase master");
+            false
+        }
+        Err(e) => {
+            k.note(&e.to_string());
+            false
+        }
+    };
+    k.status.master.store(had, Ordering::Release);
+    had
 }
 
 impl<P: Player> Session<P> {
@@ -82,7 +136,21 @@ impl<P: Player> Session<P> {
         player.frames(client.buffer_size());
         let (rt, handle) = pair(player, k.inputs, k.more.midi_out);
         let transport = k.more.transport;
-        let handler = Handler { out, extra, midi, midi_out, input, transport, status: k.status.clone(), rt };
+        let cell = Arc::new(Cell { busy: AtomicBool::new(false), said: AtomicU32::new(0), rt: rt.into() });
+        k.status.master.store(false, Ordering::Release);
+        let handler = Handler {
+            out,
+            extra,
+            midi,
+            midi_out,
+            input,
+            transport,
+            status: k.status.clone(),
+            cell: cell.clone(),
+            master: false,
+            said: 0,
+            quiet: 0,
+        };
         lock_memory(|m| k.note(m));
         let notices = Notices::new(k.status.clone());
         let (rate, period) = (client.sample_rate(), client.buffer_size());
@@ -93,7 +161,10 @@ impl<P: Player> Session<P> {
         k.status.period.store(period, Ordering::Relaxed);
         k.status.attached.store(true, Ordering::Release);
         k.note(&format!("attached to JACK: {rate} Hz, {period} frames"));
-        Ok(Session { active, notices, handle, lost })
+        if k.master {
+            take(k, active.as_client(), &cell);
+        }
+        Ok(Session { active, notices, handle, lost, cell })
     }
 
     /// Keeps the client until it's stopped or JACK goes away.
@@ -104,6 +175,9 @@ impl<P: Player> Session<P> {
         loop {
             if k.stopping() {
                 k.status.attached.store(false, Ordering::Release);
+                if k.status.master.swap(false, Ordering::AcqRel) {
+                    release_timebase(self.active.as_client());
+                }
                 if let Ok((c, _, _)) = self.active.deactivate() {
                     drop(c);
                 }
@@ -114,6 +188,7 @@ impl<P: Player> Session<P> {
                     lost();
                 }
                 k.status.attached.store(false, Ordering::Release);
+                k.status.master.store(false, Ordering::Release);
                 k.note("JACK went away; waiting for it to come back");
                 // The server is gone: closing would wait on it.
                 std::mem::forget(self.active);
@@ -149,6 +224,19 @@ impl<P: Player> Session<P> {
             if let Some(c) = k.wait(TICK) {
                 cuts.extend(c);
                 dirty = true;
+            }
+            if let Some(reply) = k.asked.take() {
+                let done = if k.master {
+                    take(k, self.active.as_client(), &self.cell)
+                } else {
+                    if k.status.master.swap(false, Ordering::AcqRel) {
+                        release_timebase(self.active.as_client());
+                    }
+                    true
+                };
+                // Refused, it isn't wanted any more.
+                k.master &= done;
+                let _ = reply.send(done);
             }
         }
     }
@@ -215,58 +303,91 @@ struct Handler<P: Player> {
     transport: bool,
     input: Option<Port<AudioIn>>,
     status: Arc<Status>,
-    rt: Rt<P>,
+    cell: Arc<Cell<P>>,
+    /// What the player was last told of the timebase.
+    master: bool,
+    /// The callback's count when it last moved, and the rolling periods since.
+    said: u32,
+    quiet: u32,
 }
+
+/// Rolling periods with no call to the timebase callback before another is taken to have it.
+const QUIET: u32 = 16;
 
 impl<P: Player> jack::ProcessHandler for Handler<P> {
     fn buffer_size(&mut self, _: &jack::Client, frames: jack::Frames) -> Control {
-        self.rt.player.frames(frames);
+        self.cell.with(|rt| rt.player.frames(frames));
         Control::Continue
     }
 
     fn process(&mut self, client: &jack::Client, ps: &ProcessScope) -> Control {
-        if self.transport
-            && let Some(at) = jack_client::position(client)
-        {
-            self.rt.player.position(at);
-        }
-        if let Some((port, batch)) = self.midi.as_ref().zip(self.rt.midi.as_mut()) {
-            batch.clear();
-            for m in port.iter(ps) {
-                batch.push(0, m.time, m.bytes);
+        let cell = &*self.cell;
+        // Never taken: the timebase callback runs after this, on this thread.
+        let done = cell.with(|rt| {
+            if self.transport
+                && let Some(at) = jack_client::position(client)
+            {
+                let mut master = self.status.master.load(Ordering::Acquire);
+                // One that takes the timebase over isn't announced: ours is just not asked.
+                let said = cell.said.load(Ordering::Relaxed);
+                if !master || !at.rolling || said != self.said {
+                    (self.said, self.quiet) = (said, 0);
+                } else {
+                    self.quiet += 1;
+                    if self.quiet > QUIET {
+                        master = false;
+                        self.status.master.store(false, Ordering::Release);
+                    }
+                }
+                if master != self.master {
+                    self.master = master;
+                    rt.player.mastering(master);
+                }
+                rt.player.position(at);
             }
-            batch.sort();
-        }
-        // Whether it's plugged in is the keeper's to find out: the graph isn't asked here.
-        let fed = self.status.fed.load(Ordering::Acquire);
-        let input = self.input.as_ref().filter(|_| fed).map(|p| p.as_slice(ps));
-        let [l, r] = &mut self.out;
-        self.rt.period(input, l.as_mut_slice(ps), r.as_mut_slice(ps));
-        for (i, port) in self.extra.iter_mut().enumerate() {
-            let out = port.as_mut_slice(ps);
-            out.fill(0.0);
-            self.rt.player.extra(i, out);
-        }
-        if let Some((port, batch)) = self.midi_out.as_mut().zip(self.rt.out.as_ref()) {
-            // A writer clears the port's buffer, so there's one every period.
-            let mut w = port.writer(ps);
-            let last = ps.n_frames().saturating_sub(1);
-            for e in batch.iter() {
-                // One too many for the port's buffer is lost.
-                let _ = w.write(&RawMidi { time: e.frame.min(last), bytes: e.bytes });
+            if let Some((port, batch)) = self.midi.as_ref().zip(rt.midi.as_mut()) {
+                batch.clear();
+                for m in port.iter(ps) {
+                    batch.push(0, m.time, m.bytes);
+                }
+                batch.sort();
             }
-        }
-        if self.transport {
-            for _ in 0..MOVES {
-                let Some(m) = self.rt.player.moves() else { break };
-                let t = client.transport();
-                // An error means the client's gone, or JACK won't: nothing to do from here.
-                let _ = match m {
-                    Move::Start => t.start(),
-                    Move::Stop => t.stop(),
-                    Move::Locate(frame) => t.locate(frame),
-                };
+            // Whether it's plugged in is the keeper's to find out: the graph isn't asked here.
+            let fed = self.status.fed.load(Ordering::Acquire);
+            let input = self.input.as_ref().filter(|_| fed).map(|p| p.as_slice(ps));
+            let [l, r] = &mut self.out;
+            rt.period(input, l.as_mut_slice(ps), r.as_mut_slice(ps));
+            for (i, port) in self.extra.iter_mut().enumerate() {
+                let out = port.as_mut_slice(ps);
+                out.fill(0.0);
+                rt.player.extra(i, out);
             }
+            if let Some((port, batch)) = self.midi_out.as_mut().zip(rt.out.as_ref()) {
+                // A writer clears the port's buffer, so there's one every period.
+                let mut w = port.writer(ps);
+                let last = ps.n_frames().saturating_sub(1);
+                for e in batch.iter() {
+                    // One too many for the port's buffer is lost.
+                    let _ = w.write(&RawMidi { time: e.frame.min(last), bytes: e.bytes });
+                }
+            }
+            if self.transport {
+                for _ in 0..MOVES {
+                    let Some(m) = rt.player.moves() else { break };
+                    let t = client.transport();
+                    // An error means the client's gone, or JACK won't: nothing to do from here.
+                    let _ = match m {
+                        Move::Start => t.start(),
+                        Move::Stop => t.stop(),
+                        Move::Locate(frame) => t.locate(frame),
+                    };
+                }
+            }
+        });
+        if done.is_none() {
+            let [l, r] = &mut self.out;
+            l.as_mut_slice(ps).fill(0.0);
+            r.as_mut_slice(ps).fill(0.0);
         }
         Control::Continue
     }

@@ -109,6 +109,8 @@ fn waiting<P: Player>(send: impl IntoIterator<Item = P::In>, make: fn() -> P) ->
         rx,
         links: BTreeSet::new(),
         waiting: VecDeque::new(),
+        master: false,
+        asked: None,
         make: Box::new(move |_| make()),
     };
     for m in send {

@@ -8,4 +8,5 @@ description = "What every JACK client in the suite does alike: opening on the se
 
 [dependencies]
 jack.workspace = true
+jack-sys.workspace = true
 libc.workspace = true

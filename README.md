@@ -248,10 +248,10 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 
 - `jack-client`: what the suite's JACK clients do alike: opening on the server named,
   never starting one; locking memory; JACK's notices counted; the wanted connections kept, cut first, or made first when
-  asked; and JACK's transport read, with its bar and beat.
+  asked; and JACK's transport read, with its bar and beat, and said as its timebase master.
 - `jack-play`: a JACK client of two outputs and, if asked, outputs of its own naming, MIDI in and
   out, an audio input and JACK's transport, told and moved; its player on JACK's thread, its
-  connections kept, reattaching to jackd; and `--sim`.
+  connections kept, reattaching to jackd; the timebase taken if asked and free; and `--sim`.
 - `jack-midi`: a JACK client of MIDI ports, as many as named: a processor on JACK's thread,
   handed what arrived at its frames and saying what goes out at its frames; connections kept
   (none unasked), reattaching to jackd; JACK's transport told it each period, to the frame, and

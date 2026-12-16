@@ -11,6 +11,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use jack::{ClientOptions, Control, PortFlags, TransportState};
 
+mod timebase;
+
+pub use timebase::{Ruler, release_timebase, take_timebase};
+
 #[cfg(test)]
 mod tests;
 
@@ -125,7 +129,10 @@ pub struct Bbt {
     pub beats_per_bar: f32,
     /// The note a beat is: 4 a quarter.
     pub beat_type: f32,
+    /// In beats of `beat_type` a minute.
     pub bpm: f64,
+    /// Ticks from the top to this bar's first beat.
+    pub bar_start_tick: f64,
 }
 
 /// JACK's transport at a period's first frame.
@@ -165,6 +172,7 @@ fn bbt(b: jack::TransportBBT) -> Option<Bbt> {
         beats_per_bar: b.sig_num,
         beat_type: b.sig_denom,
         bpm: b.bpm,
+        bar_start_tick: b.bar_start_tick,
     })
 }
 

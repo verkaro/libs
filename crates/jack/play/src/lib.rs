@@ -144,6 +144,16 @@ pub trait Player: Send + 'static {
         None
     }
 
+    /// Where bar and beat are at `frame`, asked while this client is JACK's timebase master
+    /// ([`Audio::timebase`]), after the period, for the next one's first frame.
+    fn bbt(&mut self, _frame: u32) -> Option<Bbt> {
+        None
+    }
+
+    /// Whether this client is the timebase master, said before the first period it changes for,
+    /// so that its own word isn't taken for another's.
+    fn mastering(&mut self, _: bool) {}
+
     // The three below are not called on JACK's thread.
 
     /// Whether `new`, just sent, takes the place of `waiting`, sent before it and not yet handed
@@ -191,6 +201,8 @@ pub struct Status {
     pub xruns: AtomicU64,
     /// JACK's DSP load, percent, as an `f32`'s bits ([`Audio::load`]). 0 simulated.
     pub load: AtomicU32,
+    /// This client is JACK's timebase master.
+    pub master: AtomicBool,
     /// Something's plugged into the audio input.
     pub fed: AtomicBool,
     /// Moves when the ports change, outputs', inputs' or MIDI's.
@@ -299,6 +311,8 @@ enum Msg<I> {
     Links(BTreeSet<(String, String)>),
     /// For the player.
     Play(I),
+    /// To be the timebase master or not, and where to say whether it's so.
+    Timebase(bool, Sender<bool>),
 }
 
 /// The audio, running.
@@ -394,6 +408,8 @@ impl<P: Player> Audio<P> {
             rx,
             links,
             waiting: VecDeque::new(),
+            master: false,
+            asked: None,
             make,
         };
         let thread = thread::Builder::new().name("keeper".into()).spawn(move || keep(k)).expect("a thread");
@@ -408,6 +424,15 @@ impl<P: Player> Audio<P> {
     /// For the player. Dropped while JACK is away.
     pub fn send(&self, m: P::In) {
         let _ = self.tx.send(Msg::Play(m));
+    }
+
+    /// Takes JACK's timebase, if no other client has it, or gives it up: whether it's now as
+    /// asked. Waits for the answer, a second at most. A client that asked for no transport
+    /// ([`More`]) can't have it. Asked for, it's taken again when JACK comes back.
+    pub fn timebase(&self, want: bool) -> bool {
+        let (tx, rx) = channel();
+        let _ = self.tx.send(Msg::Timebase(want, tx));
+        rx.recv_timeout(Duration::from_secs(1)).unwrap_or(false)
     }
 
     pub fn status(&self) -> &Status {
@@ -550,6 +575,10 @@ struct Keeper<P: Player> {
     links: BTreeSet<(String, String)>,
     /// What's waiting for the player.
     waiting: VecDeque<P::In>,
+    /// The timebase is wanted.
+    master: bool,
+    /// Where the answer to the last asking goes.
+    asked: Option<Sender<bool>>,
     make: Box<dyn FnMut(u32) -> P + Send>,
 }
 
@@ -575,6 +604,10 @@ impl<P: Player> Keeper<P> {
                 k.waiting.retain(|w| !P::supersedes(&m, w));
                 k.waiting.push_back(m);
             }
+            Msg::Timebase(want, reply) => {
+                k.master = want && k.more.transport;
+                k.asked = Some(reply);
+            }
         };
         take(self, first);
         while let Ok(m) = self.rx.try_recv() {
@@ -594,6 +627,8 @@ impl<P: Player> Keeper<P> {
                 cuts.extend(c);
             }
             self.waiting.clear();
+            // Not to be had while JACK is away: dropped, which says so.
+            self.asked = None;
             left = left.saturating_sub(t);
         }
         cuts
