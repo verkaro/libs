@@ -4,6 +4,12 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-16
+
+- `jack-midi`: `Transport` has a new `starting`: JACK holding the transport before it rolls, a period
+  or more, at a start and when it's moved as it rolls. Not `rolling` was read as stopped, and isn't
+  always: stopped is neither. A tool that makes a `Transport` itself gives the field.
+
 ## 2026-12-15
 
 - `jack-midi`: a processor is told where JACK's transport is, before each period, in a new

@@ -231,8 +231,13 @@ fn dummy_transport_read_each_period() {
             assert_eq!((t.rolling, t.frame), (true, last.frame + period.frames));
             (last, period) = (t, p);
         }
+        // Moved as it rolls, it waits there a period, and never stops.
+        dj.as_client().transport().locate(960_000).unwrap();
+        assert_eq!(until(&|t| !t.rolling).0, Transport { rolling: false, starting: true, frame: 960_000 });
+        assert_eq!(until(&|t| !t.starting).0, Transport { rolling: true, starting: false, frame: 960_000 });
         dj.as_client().transport().stop().unwrap();
         let held = until(&|t| !t.rolling).0;
+        assert!(!held.starting);
         assert_eq!(rx.recv_timeout(wait).unwrap().0, held);
         c.stop();
         drop(dj);

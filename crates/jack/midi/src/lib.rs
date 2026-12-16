@@ -51,8 +51,10 @@ pub struct Period {
 /// JACK's transport at a period's first frame. Read, never moved.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Transport {
-    /// Going. Not while it waits for a slow client to be ready: it starts when they all are.
     pub rolling: bool,
+    /// About to roll, held at `frame` until every client is ready: a period at least, at a start
+    /// and when it's moved as it rolls. Neither this nor `rolling` is stopped.
+    pub starting: bool,
     /// Where it is, in frames: 32 bits, as JACK has it.
     pub frame: u32,
 }
@@ -144,8 +146,9 @@ impl<P: Process> jack::ProcessHandler for Handler<P> {
         self.input.sort();
         self.output.clear();
         if let Ok(t) = client.transport().query() {
-            let rolling = t.state == TransportState::Rolling;
-            self.process.transport(Transport { rolling, frame: t.pos.frame() });
+            let (rolling, starting) =
+                (t.state == TransportState::Rolling, t.state == TransportState::Starting);
+            self.process.transport(Transport { rolling, starting, frame: t.pos.frame() });
         }
         self.process.process(period, &self.input, &mut self.output);
         self.output.sort();
