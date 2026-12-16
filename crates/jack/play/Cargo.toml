@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "A JACK client of two outputs and, if asked, a MIDI and an audio input: a player on JACK's thread, its connections kept, reattaching to jackd, and --sim"
+description = "A JACK client of two outputs and, if asked, more, MIDI in and out, an audio input and the transport: a player on JACK's thread, its connections kept, reattaching to jackd, and --sim"
 
 [dependencies]
 core-midi.workspace = true

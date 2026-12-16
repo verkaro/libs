@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-16
 
+- `jack-play`, for belinda: `Audio::jack_more` and `sim_more` with `More` (outputs of a tool's
+  own naming, a MIDI output, the transport), `Audio::midi_sinks`, and five `Player` methods that
+  have defaults (`frames`, `position`, `extra`, `midi_out`, `moves`). `jack-client` gains `position`,
+  `Position` and `Bbt`, which `jack-midi` now reads the transport through. All added to; nothing
+  for a tool to do.
 - New: `synth-sampler`, SFZ instruments played one-shot, written for belinda. `file-sfz` reads as
   well as writes (`parse`, `instrument`, and types for them); what it writes, and `Sfz` and
   `Section`, are as they were. Nothing for a tool to do.

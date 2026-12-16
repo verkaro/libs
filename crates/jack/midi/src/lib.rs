@@ -22,7 +22,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use core_midi::Batch;
-use jack::{Control, MidiIn, MidiOut, Port, PortFlags, ProcessScope, RawMidi, TransportState};
+use jack::{Control, MidiIn, MidiOut, Port, PortFlags, ProcessScope, RawMidi};
 use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 
 #[cfg(test)]
@@ -145,10 +145,8 @@ impl<P: Process> jack::ProcessHandler for Handler<P> {
         }
         self.input.sort();
         self.output.clear();
-        if let Ok(t) = client.transport().query() {
-            let (rolling, starting) =
-                (t.state == TransportState::Rolling, t.state == TransportState::Starting);
-            self.process.transport(Transport { rolling, starting, frame: t.pos.frame() });
+        if let Some(t) = jack_client::position(client) {
+            self.process.transport(Transport { rolling: t.rolling, starting: t.starting, frame: t.frame });
         }
         self.process.process(period, &self.input, &mut self.output);
         self.output.sort();

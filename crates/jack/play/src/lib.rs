@@ -23,6 +23,12 @@
 //! mogi): the client has a port, [`AUDIO_IN`], and each period [`Player::input`] is handed what
 //! came in, or `None` when nothing's plugged into it, before [`Player::period`].
 //! [`Audio::audio_sources`] says what there is to plug in.
+//!
+//! An instrument with more to say ([`More`], 2026-12-16, for belinda) asks for it at
+//! [`Audio::jack_more`]: outputs of its own naming besides the two, each filled by
+//! [`Player::extra`] after the period; a MIDI output, [`MIDI_OUT`], for what [`Player::midi_out`]
+//! puts at the period's frames; and JACK's transport, told to [`Player::position`] before the
+//! period and moved as [`Player::moves`] asks. `--sim` has a transport of its own.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -34,6 +40,7 @@ use std::time::Duration;
 use jack_client::{Graph, reconcile};
 
 pub use core_midi::{Batch, Event as MidiEvent};
+pub use jack_client::{Bbt, Position};
 
 mod client;
 mod sim;
@@ -49,6 +56,8 @@ pub const OUT: [&str; 2] = ["out_L", "out_R"];
 pub const MIDI_IN: &str = "midi_in";
 /// The client's audio input, when its player has one ([`Player::AUDIO_IN`]).
 pub const AUDIO_IN: &str = "in";
+/// The client's MIDI output, when it has one ([`More::midi_out`]).
+pub const MIDI_OUT: &str = "midi_out";
 /// How many MIDI messages a period can hold, and their bytes in all. More are dropped.
 pub const MIDI_EVENTS: usize = 1024;
 pub const MIDI_BYTES: usize = 16 * 1024;
@@ -59,6 +68,29 @@ pub struct Inputs {
     /// A MIDI input, [`MIDI_IN`], handed to [`Player::midi`].
     pub midi: bool,
 }
+/// What a client has besides what [`Inputs`] says. Nothing, unsaid.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct More {
+    /// Outputs after [`OUT`], by port name, each handed to [`Player::extra`] by its place here.
+    pub outs: Vec<String>,
+    /// A MIDI output, [`MIDI_OUT`], filled by [`Player::midi_out`].
+    pub midi_out: bool,
+    /// JACK's transport: told to [`Player::position`], and moved by [`Player::moves`].
+    pub transport: bool,
+}
+
+/// A request of the transport.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Move {
+    Start,
+    Stop,
+    /// To a frame.
+    Locate(u32),
+}
+
+/// The most [`Move`]s taken from a player in a period.
+const MOVES: usize = 4;
+
 /// How often the keeper looks at the graph, and tries JACK again while it's away.
 const TICK: Duration = Duration::from_millis(100);
 /// How often it tries to open the client while JACK is away.
@@ -89,6 +121,28 @@ pub trait Player: Send + 'static {
     fn period(&mut self, l: &mut [f32], r: &mut [f32]);
     /// Something it's done with, if any.
     fn done(&mut self) -> Option<Self::Out>;
+
+    /// The most frames a period will be from now on: said before the first, and again if JACK's
+    /// period changes. It's the one method a player may allocate in, to size what it renders into.
+    fn frames(&mut self, _: u32) {}
+
+    // These four only for a client that asked for them ([`More`]).
+
+    /// The transport at the first frame of the period about to be played, before
+    /// [`Player::period`].
+    fn position(&mut self, _: Position) {}
+    /// The output [`More::outs`]`[port]`'s frames of the period just played: as long as it, and
+    /// silent unless written. Called for each in turn, after [`Player::period`].
+    fn extra(&mut self, _port: usize, _out: &mut [f32]) {}
+    /// What goes out on the MIDI output in the period just played: each message pushed with its
+    /// frame of it, in any order, the port ignored. `out` comes empty, and holds
+    /// [`MIDI_EVENTS`].
+    fn midi_out(&mut self, _out: &mut Batch) {}
+    /// A request of the transport, asked after the period until there's none (four at most, the
+    /// rest next period). JACK acts on it a period or two later.
+    fn moves(&mut self) -> Option<Move> {
+        None
+    }
 
     // The three below are not called on JACK's thread.
 
@@ -143,6 +197,7 @@ pub struct Status {
     pub ports_gen: AtomicU64,
     ports: Mutex<Vec<PortInfo>>,
     sources: Mutex<Vec<String>>,
+    sinks: Mutex<Vec<String>>,
     feeds: Mutex<Vec<String>>,
 }
 
@@ -168,6 +223,11 @@ impl Status {
     /// The ports MIDI comes out of, for a client that takes it in.
     fn set_sources(&self, p: Vec<String>) {
         self.set_names(&self.sources, p);
+    }
+
+    /// The ports MIDI goes into, for a client that sends it.
+    fn set_sinks(&self, p: Vec<String>) {
+        self.set_names(&self.sinks, p);
     }
 
     /// The ports audio comes out of, for a client with an input.
@@ -267,7 +327,19 @@ impl<P: Player> Audio<P> {
         links: BTreeSet<(String, String)>,
         make: impl FnMut(u32) -> P + Send + 'static,
     ) -> Audio<P> {
-        Audio::start(name, inputs, links, Box::new(make), client::keep)
+        Audio::start(name, inputs, More::default(), links, Box::new(make), client::keep)
+    }
+
+    /// [`Audio::jack_with`], and [`More`]. The outputs are named when the client's opened, so
+    /// other ones are another client.
+    pub fn jack_more(
+        name: &str,
+        inputs: Inputs,
+        more: More,
+        links: BTreeSet<(String, String)>,
+        make: impl FnMut(u32) -> P + Send + 'static,
+    ) -> Audio<P> {
+        Audio::start(name, inputs, more, links, Box::new(make), client::keep)
     }
 
     /// No JACK: fake ports, the player run on a timer at [`SIM_RATE`] in periods of
@@ -287,12 +359,25 @@ impl<P: Player> Audio<P> {
         links: BTreeSet<(String, String)>,
         make: impl FnMut(u32) -> P + Send + 'static,
     ) -> Audio<P> {
-        Audio::start(name, inputs, links, Box::new(make), sim::keep)
+        Audio::start(name, inputs, More::default(), links, Box::new(make), sim::keep)
+    }
+
+    /// [`Audio::sim_with`], and [`More`]: the extra outputs are ports of the fake graph, MIDI
+    /// goes out to nothing, and the transport is one of its own, from frame 0, stopped.
+    pub fn sim_more(
+        name: &str,
+        inputs: Inputs,
+        more: More,
+        links: BTreeSet<(String, String)>,
+        make: impl FnMut(u32) -> P + Send + 'static,
+    ) -> Audio<P> {
+        Audio::start(name, inputs, more, links, Box::new(make), sim::keep)
     }
 
     fn start(
         name: &str,
         inputs: Inputs,
+        more: More,
         links: BTreeSet<(String, String)>,
         make: Box<dyn FnMut(u32) -> P + Send>,
         keep: fn(Keeper<P>),
@@ -303,6 +388,7 @@ impl<P: Player> Audio<P> {
         let k = Keeper {
             name: name.to_string(),
             inputs,
+            more,
             status: status.clone(),
             stop: stop.clone(),
             rx,
@@ -359,6 +445,12 @@ impl<P: Player> Audio<P> {
         self.status.sources.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// The ports MIDI goes into, what a MIDI output can be connected to, when the client has
+    /// one; [`Status::ports_gen`] moves when they change.
+    pub fn midi_sinks(&self) -> Vec<String> {
+        self.status.sinks.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     /// The ports audio comes out of, what the audio input can be connected from, when the
     /// client has one; [`Status::ports_gen`] moves when they change.
     pub fn audio_sources(&self) -> Vec<String> {
@@ -399,6 +491,8 @@ struct Rt<P: Player> {
     player: P,
     /// The period's MIDI, filled by the client before the period; None with no MIDI input.
     midi: Option<Batch>,
+    /// The period's MIDI to go out; None with no MIDI output.
+    out: Option<Batch>,
     rx: rtrb::Consumer<P::In>,
     back: rtrb::Producer<P::Out>,
     /// Done with, waiting for room in the ring back.
@@ -417,6 +511,11 @@ impl<P: Player> Rt<P> {
             self.player.input(input);
         }
         self.player.period(l, r);
+        if let Some(out) = &mut self.out {
+            out.clear();
+            self.player.midi_out(out);
+            out.sort();
+        }
         while let Some(o) = self.held.take().or_else(|| self.player.done()) {
             if let Err(rtrb::PushError::Full(o)) = self.back.push(o) {
                 self.held = Some(o);
@@ -432,17 +531,19 @@ struct Handle<P: Player> {
     back: rtrb::Consumer<P::Out>,
 }
 
-fn pair<P: Player>(player: P, inputs: Inputs) -> (Rt<P>, Handle<P>) {
+fn pair<P: Player>(player: P, inputs: Inputs, midi_out: bool) -> (Rt<P>, Handle<P>) {
     let (tx, rx) = rtrb::RingBuffer::new(RING);
     let (btx, brx) = rtrb::RingBuffer::new(RING);
     let midi = inputs.midi.then(|| Batch::with_capacity(MIDI_EVENTS, MIDI_BYTES));
-    (Rt { player, midi, rx, back: btx, held: None }, Handle { tx, back: brx })
+    let out = midi_out.then(|| Batch::with_capacity(MIDI_EVENTS, MIDI_BYTES));
+    (Rt { player, midi, out, rx, back: btx, held: None }, Handle { tx, back: brx })
 }
 
 /// The keeper's side.
 struct Keeper<P: Player> {
     name: String,
     inputs: Inputs,
+    more: More,
     status: Arc<Status>,
     stop: Arc<AtomicBool>,
     rx: Receiver<Msg<P::In>>,

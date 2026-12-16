@@ -9,7 +9,7 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use jack::{ClientOptions, Control, PortFlags};
+use jack::{ClientOptions, Control, PortFlags, TransportState};
 
 #[cfg(test)]
 mod tests;
@@ -111,6 +111,61 @@ impl<S: Counts> jack::NotificationHandler for Notify<S> {
         self.0.status.rate(rate);
         Control::Continue
     }
+}
+
+/// Where JACK's transport says the bar and beat are, when its timebase master says.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bbt {
+    /// From 1.
+    pub bar: u32,
+    /// Of the bar, from 1.
+    pub beat: u32,
+    pub tick: u32,
+    pub ticks_per_beat: f64,
+    pub beats_per_bar: f32,
+    /// The note a beat is: 4 a quarter.
+    pub beat_type: f32,
+    pub bpm: f64,
+}
+
+/// JACK's transport at a period's first frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Position {
+    pub rolling: bool,
+    /// About to roll, held at `frame` until every client is ready. Neither this nor `rolling`
+    /// is stopped.
+    pub starting: bool,
+    /// In frames: 32 bits, as JACK has it.
+    pub frame: u32,
+    /// `None` with no timebase master, or one that says something that can't be.
+    pub bbt: Option<Bbt>,
+}
+
+/// Where the transport is. It reads only, and may be asked on JACK's thread.
+pub fn position(client: &jack::Client) -> Option<Position> {
+    let t = client.transport().query().ok()?;
+    Some(Position {
+        rolling: t.state == TransportState::Rolling,
+        starting: t.state == TransportState::Starting,
+        frame: t.pos.frame(),
+        bbt: t.pos.bbt().and_then(bbt),
+    })
+}
+
+/// What a master said, if it can be worked with: a tempo of nothing or of no number can't, and
+/// `jack`'s own check lets both by.
+fn bbt(b: jack::TransportBBT) -> Option<Bbt> {
+    let sound = |v: f64| v.is_finite() && v > 0.0;
+    let measures = [b.bpm, b.ticks_per_beat, f64::from(b.sig_num), f64::from(b.sig_denom)];
+    (b.bar >= 1 && b.beat >= 1 && measures.into_iter().all(sound)).then_some(Bbt {
+        bar: b.bar as u32,
+        beat: b.beat as u32,
+        tick: b.tick as u32,
+        ticks_per_beat: b.ticks_per_beat,
+        beats_per_bar: b.sig_num,
+        beat_type: b.sig_denom,
+        bpm: b.bpm,
+    })
 }
 
 /// A graph of ports and connections, JACK's or a simulation's.

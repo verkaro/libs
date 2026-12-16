@@ -8,12 +8,16 @@ use std::io;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use crate::{AUDIO_IN, Graph, Keeper, MIDI_IN, OUT, Player, PortInfo, pair, reconcile};
+use crate::{
+    AUDIO_IN, Graph, Keeper, MIDI_IN, MIDI_OUT, MOVES, Move, OUT, Player, PortInfo, Position, pair, reconcile,
+};
 
 pub const RATE: u32 = 48_000;
 pub const PERIOD: usize = 512;
 /// The simulated graph's one MIDI source. Nothing ever comes from it.
 const KEYBOARD: &str = "system:midi_capture_1";
+/// The simulated graph's one place for MIDI to go.
+const SYNTH: &str = "system:midi_playback_1";
 /// What can be plugged into the audio input. Nothing is ever heard from them.
 const CAPTURES: [&str; 2] = ["system:capture_1", "system:capture_2"];
 
@@ -61,8 +65,13 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
     k.status.rate.store(RATE, Ordering::Relaxed);
     k.status.period.store(PERIOD as u32, Ordering::Relaxed);
     let mut ports: BTreeSet<String> = others.into_iter().map(|p| p.name).collect();
-    for o in OUT {
+    for o in OUT.iter().copied().chain(k.more.outs.iter().map(String::as_str)) {
         ports.insert(format!("{}:{o}", k.name));
+    }
+    if k.more.midi_out {
+        k.status.set_sinks(vec![SYNTH.to_string()]);
+        ports.insert(SYNTH.to_string());
+        ports.insert(format!("{}:{MIDI_OUT}", k.name));
     }
     if k.inputs.midi {
         k.status.set_sources(vec![KEYBOARD.to_string()]);
@@ -75,7 +84,11 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
         ports.insert(format!("{}:{AUDIO_IN}", k.name));
     }
     let mut graph = SimGraph { ports, links: BTreeSet::new() };
-    let (mut rt, mut handle) = pair((k.make)(RATE), k.inputs);
+    let mut player = (k.make)(RATE);
+    player.frames(PERIOD as u32);
+    let (mut rt, mut handle) = pair(player, k.inputs, k.more.midi_out);
+    let mut at = Position::default();
+    let mut extra = vec![0.0f32; PERIOD];
     k.status.attached.store(true, Ordering::Release);
     k.note(&format!("simulating JACK: {RATE} Hz, {PERIOD} frames"));
     let (mut l, mut r) = (vec![0.0f32; PERIOD], vec![0.0f32; PERIOD]);
@@ -98,7 +111,27 @@ pub(crate) fn keep<P: Player>(mut k: Keeper<P>) {
             k.status.fed.store(graph.links.iter().any(|(_, to)| *to == me), Ordering::Release);
         }
         k.forward(&mut handle);
+        if k.more.transport {
+            rt.player.position(at);
+        }
         rt.period(None, &mut l, &mut r);
+        for i in 0..k.more.outs.len() {
+            extra.fill(0.0);
+            rt.player.extra(i, &mut extra);
+        }
+        if k.more.transport {
+            if at.rolling {
+                at.frame = at.frame.wrapping_add(PERIOD as u32);
+            }
+            for _ in 0..MOVES {
+                match rt.player.moves() {
+                    Some(Move::Start) => at.rolling = true,
+                    Some(Move::Stop) => at.rolling = false,
+                    Some(Move::Locate(frame)) => at.frame = frame,
+                    None => break,
+                }
+            }
+        }
         next += period;
         let now = Instant::now();
         if next > now {

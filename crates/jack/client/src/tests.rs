@@ -70,3 +70,18 @@ fn asked_to_make_first_the_new_source_is_there_before_the_old_is_cut() {
     let said = moved(reconcile_make_first);
     assert_eq!(said, vec!["connected recv:track_9 > card:playback_1", "cut recv:track_3 > card:playback_1"]);
 }
+
+#[test]
+fn a_bar_and_beat_that_cant_be_worked_with_is_none() {
+    let good = jack::TransportBBT { bar: 2, beat: 3, bpm: 96.0, ..Default::default() };
+    assert_eq!(bbt(good).map(|b| (b.bar, b.beat, b.bpm, b.beats_per_bar)), Some((2, 3, 96.0, 4.0)));
+    for bad in [
+        jack::TransportBBT { bpm: 0.0, ..good },
+        jack::TransportBBT { bpm: f64::NAN, ..good },
+        jack::TransportBBT { ticks_per_beat: f64::INFINITY, ..good },
+        jack::TransportBBT { sig_denom: 0.0, ..good },
+        jack::TransportBBT { bar: 0, ..good },
+    ] {
+        assert_eq!(bbt(bad), None, "{bad:?}");
+    }
+}

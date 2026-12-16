@@ -103,6 +103,7 @@ fn waiting<P: Player>(send: impl IntoIterator<Item = P::In>, make: fn() -> P) ->
     let mut k = Keeper {
         name: "tool".into(),
         inputs: Inputs::default(),
+        more: More::default(),
         status: Arc::default(),
         stop: Arc::default(),
         rx,
@@ -212,5 +213,74 @@ fn the_simulation_has_an_input_to_plug_into() {
     wait(&|| audio.fed());
     audio.want(BTreeSet::new());
     wait(&|| !audio.fed());
+    audio.stop();
+}
+
+/// What the simulation told and took: frames rolled to, extra outputs asked for, and the MIDI
+/// output's sinks.
+struct Full {
+    moves: VecDeque<Move>,
+    seen: Arc<std::sync::Mutex<Seen>>,
+}
+
+#[derive(Default, Clone)]
+struct Seen {
+    at: Position,
+    extra: [usize; 2],
+    midi: usize,
+}
+
+impl Player for Full {
+    type In = Move;
+    type Out = ();
+    fn take(&mut self, m: Move) {
+        self.moves.push_back(m);
+    }
+    fn period(&mut self, _: &mut [f32], _: &mut [f32]) {}
+    fn done(&mut self) -> Option<()> {
+        None
+    }
+    fn position(&mut self, at: Position) {
+        self.seen.lock().unwrap().at = at;
+    }
+    fn extra(&mut self, port: usize, out: &mut [f32]) {
+        assert!(out.iter().all(|v| *v == 0.0), "silent unless written");
+        out.fill(1.0);
+        self.seen.lock().unwrap().extra[port] += 1;
+    }
+    fn midi_out(&mut self, out: &mut Batch) {
+        assert!(out.is_empty(), "it comes empty");
+        out.push(0, 0, &[0xf8]);
+        self.seen.lock().unwrap().midi += 1;
+    }
+    fn moves(&mut self) -> Option<Move> {
+        self.moves.pop_front()
+    }
+}
+
+#[test]
+fn the_simulation_has_more_outputs_midi_out_and_a_transport() {
+    let seen: Arc<std::sync::Mutex<Seen>> = Arc::default();
+    let s = seen.clone();
+    let more = More { outs: vec!["kick".into(), "snare".into()], midi_out: true, transport: true };
+    let audio = Audio::sim_more("drum", Inputs::default(), more, BTreeSet::new(), move |_| Full {
+        moves: VecDeque::with_capacity(8),
+        seen: s.clone(),
+    });
+    let start = Instant::now();
+    let wait = |ok: &dyn Fn(Seen) -> bool| {
+        while !ok(seen.lock().unwrap().clone()) {
+            assert!(start.elapsed() < Duration::from_secs(5));
+            thread::sleep(Duration::from_millis(5));
+        }
+    };
+    wait(&|s| s.extra[1] > 2 && s.midi > 2);
+    assert_eq!(seen.lock().unwrap().at, Position::default(), "stopped, unmoved");
+    assert_eq!(audio.midi_sinks(), ["system:midi_playback_1"]);
+    audio.send(Move::Locate(1000));
+    audio.send(Move::Start);
+    wait(&|s| s.at.rolling && s.at.frame > 1000);
+    audio.send(Move::Stop);
+    wait(&|s| !s.at.rolling);
     audio.stop();
 }
