@@ -6,6 +6,16 @@ the git log.
 
 ## 2026-12-16
 
+- `ui-panel`: the command bar remembers. In a bar opened with `choose_or`, `↑` and `↓` bring back
+  the lines typed as they are before, and `Bar::history` and `Bar::remember` give and take them,
+  for a tool that keeps them between runs. A bar opened with `choose` is as it was. All added to;
+  nothing for a tool to do.
+
+- `dsp-dynamics`: a new module, `gate`: a gate run once over a sound that's a file, for loot's noise
+  floors. Threshold, attack (also the look ahead, so a strike's first edge is whole), hold, release
+  and depth; both channels follow one gain; the length is as it was. It isn't one of the shaping
+  units and has none of their state. All added to; nothing for a tool to do.
+
 - `ui-panel`: a new module, `files`: a file chosen from the folders, by key or click, for loot's
   sounds and rooms. All added to; nothing for a tool to do.
 - `ui-paint`: a new `Pen::bare_wave`, a sound's columns in a box of any size with no well, axis or

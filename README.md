@@ -170,7 +170,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   Listen; `opto`, an optical compressor with a light, a cell of two releases and a memory, its
   RACK voicing; `fet`, a FET compressor with an offset-tanh stage whose colour rises with the
   reduction, its RACK voicing on the 1176's figures as commonly published, not checked against a
-  manual (attack 20 µs to 800 µs, release 50 ms to 1.1 s, 4, 8, 12, 20 and ALL).
+  manual (attack 20 µs to 800 µs, release 50 ms to 1.1 s, 4, 8, 12, 20 and ALL). And `gate`, not a unit: a
+  gate run once over a sound that's a file, with a look ahead, hold, release and depth (loot's noise floors).
 - `dsp-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
   anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
   dial), and `check`, which a unit's tests run over its list; and `Ramp`, a setting's linear ramp
@@ -385,7 +386,7 @@ debi's engine, made the family's on 2026-12-14 (Warren) so that till's work on i
   panel's own key and pointer handling, then drawn once. What takes keys is here too: the
   command bar along the footer (`bar::Bar`), a line being typed (`line::Line`), and `?`, a
   tool's keys over the screen (`keys::keys_over`), and the patch sheet, FROM, the verb and TO
-  with the lines staged (`sheet::Picker`). `files::Files` is a file chosen from the folders, by key or click (loot's, 2026-12-16). `cargo run -p ui-panel --example parts --
+  with the lines staged (`sheet::Picker`). `files::Files` is a file chosen from the folders, by key or click (loot's, 2026-12-16). The bar remembers the lines typed as they are (`Bar::history`, `remember`; `↑` `↓`). `cargo run -p ui-panel --example parts --
   out.png` draws every part.
 - `ui-term`: a terminal's emulator, written fresh for transom (Warren, 2026-11-13), with no
   dependencies. `Term` reads the bytes a shell writes and keeps what they draw: a grid of cells

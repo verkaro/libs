@@ -112,6 +112,8 @@ struct Choosing {
     /// What Enter on typed words that match no option is given to the tool as: an
     /// [`Act::Typed`] with this id (`choose_or`).
     other: Option<String>,
+    /// Which of the bar's remembered lines is shown, counting back from the last.
+    recall: Option<usize>,
 }
 
 impl Choosing {
@@ -127,6 +129,7 @@ impl Choosing {
 
     fn fresh(&mut self) {
         self.typed.clear();
+        self.recall = None;
         self.sel = None;
         self.wrong = None;
         self.opened = Instant::now();
@@ -141,7 +144,12 @@ const SETTLE: Duration = Duration::from_millis(300);
 #[derive(Clone, Debug, Default)]
 pub struct Bar {
     s: Option<Use>,
+    /// Lines typed as they are (`choose_or`), the oldest first.
+    history: Vec<String>,
 }
+
+/// How many typed lines the bar remembers.
+const REMEMBERED: usize = 200;
 
 impl Bar {
     pub fn new() -> Bar {
@@ -150,6 +158,19 @@ impl Bar {
 
     pub fn is_open(&self) -> bool {
         self.s.is_some()
+    }
+
+    /// The lines typed as they are and gone through, the oldest first: ↑ and ↓ bring them back
+    /// in a bar opened with [`choose_or`](Bar::choose_or). A tool that keeps them between runs
+    /// saves these and gives them back by [`remember`](Bar::remember).
+    pub fn history(&self) -> &[String] {
+        &self.history
+    }
+
+    /// The lines of an earlier run, the oldest first.
+    pub fn remember(&mut self, lines: Vec<String>) {
+        let skip = lines.len().saturating_sub(REMEMBERED);
+        self.history = lines.into_iter().skip(skip).filter(|l| !l.trim().is_empty()).collect();
     }
 
     /// Whether a line is being typed: the one use that a click elsewhere, or anything else,
@@ -206,6 +227,7 @@ impl Bar {
             wrong: None,
             opened: Instant::now(),
             other: None,
+            recall: None,
         }));
     }
 
@@ -276,9 +298,14 @@ impl Bar {
                     && found.is_empty()
                     && let Some(id) = c.other.clone()
                 {
-                    let act = Act::Typed { id, value: c.typed.clone() };
+                    let value = c.typed.clone();
                     self.s = None;
-                    return Some(act);
+                    // Said again, it isn't another line: it's the last one.
+                    self.history.retain(|l| *l != value);
+                    self.history.push(value.clone());
+                    let over = self.history.len().saturating_sub(REMEMBERED);
+                    self.history.drain(..over);
+                    return Some(Act::Typed { id, value });
                 }
                 if !c.typed.is_empty() && found.is_empty() {
                     c.wrong = Some(format!("no {} here", c.typed));
@@ -368,6 +395,25 @@ impl Bar {
                                 (Some(i), true) => (i + n - 1) % n,
                             });
                         }
+                    }
+                    // The lines typed before, where the bar takes a line as it's typed.
+                    "ArrowUp" | "ArrowDown" if c.other.is_some() => {
+                        let all = &self.history;
+                        match (name == "ArrowUp", c.recall) {
+                            (true, r) => {
+                                let i = r.map_or(0, |i| i + 1);
+                                if i < all.len() {
+                                    (c.recall, c.typed) = (Some(i), all[all.len() - 1 - i].clone());
+                                }
+                            }
+                            (false, Some(0)) => (c.recall, c.typed) = (None, String::new()),
+                            (false, Some(i)) => {
+                                (c.recall, c.typed) = (Some(i - 1), all[all.len() - i].clone());
+                            }
+                            (false, None) => {}
+                        }
+                        c.sel = None;
+                        c.wrong = None;
                     }
                     // On an empty bar it does nothing, so a held one can't run on into the
                     // tool's own Backspace.
@@ -598,6 +644,40 @@ mod tests {
             ),
             Opt::new("plain", "plain"),
         ]
+    }
+
+    #[test]
+    fn lines_typed_as_they_are_come_back_with_up_and_down() {
+        let said = |v: &str| vec![Act::Typed { id: "words".into(), value: v.into() }];
+        let mut b = Bar::new();
+        for line in ["zz 4", "zz 5", "yy 1"] {
+            b.choose_or(options(), "words");
+            assert_eq!(typed(&mut b, &format!("{line}{{enter}}")).0, said(line));
+        }
+        assert_eq!(b.history(), ["zz 4", "zz 5", "yy 1"]);
+        // Up goes back, Down forward, and past the newest it's empty again.
+        b.choose_or(options(), "words");
+        typed(&mut b, "{up}");
+        assert!(matches!(&b.s, Some(Use::Choose(c)) if c.typed == "yy 1"));
+        typed(&mut b, "{up}{up}{up}");
+        assert!(matches!(&b.s, Some(Use::Choose(c)) if c.typed == "zz 4"), "it stops at the oldest");
+        typed(&mut b, "{down}");
+        assert!(matches!(&b.s, Some(Use::Choose(c)) if c.typed == "zz 5"));
+        typed(&mut b, "{down}{down}");
+        assert!(matches!(&b.s, Some(Use::Choose(c)) if c.typed.is_empty()));
+        // A recalled line is edited and sent as the newest; the same said again isn't twice.
+        typed(&mut b, "{up}{up}{backspace}9");
+        assert_eq!(typed(&mut b, "{enter}").0, said("zz 9"));
+        b.choose_or(options(), "words");
+        typed(&mut b, "{up}{up}{enter}");
+        assert_eq!(b.history(), ["zz 4", "zz 5", "zz 9", "yy 1"]);
+        // A bar that takes only its options has none to bring back, and kept lines are given back.
+        b.choose(options());
+        typed(&mut b, "{up}");
+        assert!(matches!(&b.s, Some(Use::Choose(c)) if c.typed.is_empty()));
+        let mut c = Bar::new();
+        c.remember(b.history().to_vec());
+        assert_eq!(c.history(), b.history());
     }
 
     #[test]
