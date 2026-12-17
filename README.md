@@ -385,7 +385,7 @@ debi's engine, made the family's on 2026-12-14 (Warren) so that till's work on i
   panel's own key and pointer handling, then drawn once. What takes keys is here too: the
   command bar along the footer (`bar::Bar`), a line being typed (`line::Line`), and `?`, a
   tool's keys over the screen (`keys::keys_over`), and the patch sheet, FROM, the verb and TO
-  with the lines staged (`sheet::Picker`). `cargo run -p ui-panel --example parts --
+  with the lines staged (`sheet::Picker`). `files::Files` is a file chosen from the folders, by key or click (loot's, 2026-12-16). `cargo run -p ui-panel --example parts --
   out.png` draws every part.
 - `ui-term`: a terminal's emulator, written fresh for transom (Warren, 2026-11-13), with no
   dependencies. `Term` reads the bytes a shell writes and keeps what they draw: a grid of cells

@@ -14,6 +14,7 @@
 //! ones after it. [`snapshot`] runs the same panel without a screen, for its tests.
 
 pub mod bar;
+pub mod files;
 pub mod keys;
 pub mod line;
 pub mod sheet;

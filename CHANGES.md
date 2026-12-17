@@ -6,6 +6,8 @@ the git log.
 
 ## 2026-12-16
 
+- `ui-panel`: a new module, `files`: a file chosen from the folders, by key or click, for loot's
+  sounds and rooms. All added to; nothing for a tool to do.
 - `ui-paint`: a new `Pen::bare_wave`, a sound's columns in a box of any size with no well, axis or
   markers, for loot's lanes and Tape's outline of a stem. Nothing else is drawn differently;
   nothing for a tool to do.
