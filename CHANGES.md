@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-16
 
+- `ui-paint`: a new `Pen::bare_wave`, a sound's columns in a box of any size with no well, axis or
+  markers, for loot's lanes and Tape's outline of a stem. Nothing else is drawn differently;
+  nothing for a tool to do.
 - `jack-play` and `jack-client`, for belinda: the timebase. `Audio::timebase` takes it if no
   client has it, `Status::master` says whether it's held, and `Player` gains `bbt` and
   `mastering`, both with defaults. `jack-client` gains `Ruler`, `take_timebase`,

@@ -11,6 +11,9 @@
 //! [`Whole`] sound with the window's place lit. Where the window runs past the sound's ends it's
 //! empty. `ui-page`'s `kitWave` is the same on a page, and the two are held to one table
 //! of numbers.
+//!
+//! [`Pen::bare_wave`] is the sound alone, in a box of any size, for a tool that draws its own
+//! surroundings: a piece lying in a lane, the outline of a whole stem.
 
 use crate::{Align, Pen, Rect, Rgb, skin};
 
@@ -220,6 +223,32 @@ impl Pen<'_, '_> {
         // silent too. The ground stays the well's, where the sound's colour reads in every skin.
         for y in [d.y, d.bottom() - thick] {
             self.sf.fill(Rect::new(d.x + a, y, b - a, thick), skin().dim);
+        }
+    }
+
+    /// A sound's columns in `r`, and nothing else: no well, axis or markers. `lo` and `hi` are
+    /// as a [`Wave`]'s, straight, and fitted to the pixels there are across. `full` reaches the
+    /// top and bottom of the box, silence is across its middle, and nothing is drawn outside
+    /// it. A column is never thinner than a line. A column where there's no sound at all is
+    /// NaN in both, and isn't drawn. A `full` of nothing draws every column as silence.
+    pub fn bare_wave(&mut self, r: Rect, lo: &[f32], hi: &[f32], full: f32, color: Rgb) {
+        let d = self.v.rect(r);
+        let n = lo.len().min(hi.len());
+        if d.w <= 0 || d.h <= 0 || n == 0 {
+            return;
+        }
+        let mid = r.y as f32 + r.h as f32 / 2.0;
+        let gain = if full > 0.0 && full.is_finite() { r.h as f32 / 2.0 / full } else { 0.0 };
+        let full = if gain > 0.0 { full } else { 0.0 };
+        for px in 0..d.w {
+            let (lo, hi) = fold(lo, hi, n, px as usize, d.w as usize);
+            if lo > hi {
+                continue;
+            }
+            let top = self.v.y(mid - hi.clamp(-full, full) * gain).clamp(d.y, d.bottom() - 1);
+            let end = self.v.y(mid - lo.clamp(-full, full) * gain);
+            let tall = (end - top).clamp(1, d.bottom() - top);
+            self.sf.fill(Rect::new(d.x + px, top, 1, tall), color);
         }
     }
 
@@ -469,6 +498,61 @@ mod tests {
         assert_eq!(w.time_at(R, plot.x as f32), 0.0);
         assert!((w.time_at(R, onset as f32) - 50.0).abs() < 1.0);
         assert_eq!(w.time_at(R, 5000.0), 500.0);
+    }
+
+    /// `bare_wave` alone on a blank picture `w` by `h`: the rows lit in each of its columns.
+    fn bare(w: usize, h: usize, r: Rect, lo: &[f32], hi: &[f32], full: f32) -> Option<Vec<Vec<i32>>> {
+        let fs = fonts()?;
+        let mut img = Image::new(w, h);
+        let mut sf = img.surface();
+        let mut p = Pen { sf: &mut sf, fonts: &fs, v: View::fit(w as i32, h as i32, w, h) };
+        p.bare_wave(r, lo, hi, full, dark::TAPE);
+        for y in 0..h {
+            for x in 0..w {
+                let inside =
+                    (r.x..r.right()).contains(&(x as i32)) && (r.y..r.bottom()).contains(&(y as i32));
+                assert!(inside || img.px[y * w + x] == 0, "outside the box: {x},{y}");
+            }
+        }
+        Some((r.x..r.right()).map(|x| sound(&img, x as usize).iter().map(|&y| y as i32).collect()).collect())
+    }
+
+    #[test]
+    fn a_bare_wave_fills_its_box_and_no_more() {
+        let r = Rect::new(2, 3, 4, 10);
+        // Full scale, silence, a half up only, and no sound at all.
+        let (lo, hi) = ([-0.5, 0.0, 0.0, f32::NAN], [0.5, 0.0, 0.25, f32::NAN]);
+        let Some(c) = bare(10, 20, r, &lo, &hi, 0.5) else { return };
+        assert_eq!(c[0], (3..13).collect::<Vec<_>>());
+        assert_eq!(c[1], [8], "silence is a line across the middle");
+        assert_eq!(c[2], (6..8).collect::<Vec<_>>(), "half of full scale, above it");
+        assert!(c[3].is_empty());
+        // Louder than full scale is held to the box, at either edge alone too.
+        let c = bare(10, 20, r, &[-9.0, 2.0, -9.0, 0.0], &[9.0, 3.0, -2.0, 0.0], 1.0).unwrap();
+        assert_eq!((c[0].len(), c[1].as_slice(), c[2].as_slice()), (10, &[3][..], &[12][..]));
+        // Full scale of nothing: every column that has sound is silence.
+        for full in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            let c = bare(10, 20, r, &lo, &hi, full).unwrap();
+            assert_eq!(c, [vec![8], vec![8], vec![8], vec![]], "{full}");
+        }
+    }
+
+    #[test]
+    fn a_bare_waves_columns_are_fitted_to_the_box() {
+        let r = Rect::new(1, 1, 4, 8);
+        // Twice the columns: the loudest of each two, and a gap only where both are.
+        let lo = [0.0, -1.0, 0.0, 0.0, f32::NAN, 0.0, f32::NAN, f32::NAN];
+        let hi = [0.0, 1.0, 0.0, 0.0, f32::NAN, 0.0, f32::NAN, f32::NAN];
+        let Some(c) = bare(6, 10, r, &lo, &hi, 1.0) else { return };
+        assert_eq!([c[0].len(), c[1].len(), c[2].len(), c[3].len()], [8, 1, 1, 0]);
+        // Fewer: each over more than one pixel.
+        let c = bare(6, 10, r, &[-1.0, 0.0], &[1.0, 0.0], 1.0).unwrap();
+        assert_eq!([c[0].len(), c[1].len(), c[2].len(), c[3].len()], [8, 8, 1, 1]);
+        // None, and boxes of a pixel.
+        assert!(bare(6, 10, r, &[], &[], 1.0).unwrap().iter().all(Vec::is_empty));
+        let one = bare(6, 10, Rect::new(1, 1, 1, 1), &[-1.0], &[1.0], 1.0).unwrap();
+        assert_eq!(one, [vec![1]]);
+        assert!(bare(6, 10, Rect::new(1, 1, 0, 0), &[-1.0], &[1.0], 1.0).unwrap().is_empty());
     }
 
     #[test]
