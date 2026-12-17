@@ -77,8 +77,9 @@ fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
   move "when it wants". A crate's tests use the suite's own harness (`jack_server::Dummy` for JACK).
 - **A session here ends with `../dexter-family/family.sh check libs`** (Warren, 2026-11-11): the
   audio family's tools patched to this folder are run before it's pushed. The check rewrites
-  their `Cargo.lock`s: put back those that were clean before it. `discvault`'s tests need room in
-  `/tmp`; short of it, run the check with `TMPDIR` on the disk.
+  their `Cargo.lock`s: put back those that were clean before it. `discvault` runs only its unit
+  tests there (Warren, 2026-12-16): after a change to how `core-keep` or `file-flac` behaves,
+  `../dexter-family/family.sh check discvault` runs the rest.
 - **Moving a tool in:** first bring anything the tool's copy has that the suite lacks into the
   suite, with a test. The tool's reference files must still match byte for byte (see
   `PLAN.md`, "Moving a tool in"). Update `PLAN.md`'s "Where each tool stands" when a tool moves (its numbers are `../dexter-family/family.sh pins` and `copies`).
