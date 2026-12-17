@@ -104,9 +104,14 @@ Every step ends the same way, so the next session can start cold:
 - **A figure that can't be met:** measure why, change the figure here with the date and the
   measurement, and go on. Never loosen a tolerance quietly, and never loosen one that protects
   something Warren will hear (a click, a null, a level that jumps) without asking him.
-- **Character is Warren's.** A knee, a bump, a release that sounds right: the spec gives a
-  starting figure and the test pins the shape, not the taste. Stop at his gates (sonorack's
-  steps) and say what to listen for. Never claim it was heard.
+- **Character is Warren's, and his ears come last** (Warren, 2026-12-17). A knee, a bump, a
+  release that sounds right: the spec gives a starting figure, or a range from a formula, a manual
+  or his hardware's measured figures, and the test pins the shape, not the taste. A session brings
+  the unit into that range by its tests (and, once it's built, assay: `../../assay/BRIEF-assay.md`)
+  and doesn't stop part-way to be listened to. His ears are used once, at sign-off, with plain
+  questions he can answer as an end user; a fault he hears that no test caught becomes a test.
+  Where this file or sonorack's steps name a listening gate, it is held to that sign-off unless he
+  says to stop there (they were written 2026-11-12, before this). Never claim it was heard.
 - **Determinism is the rule above the rest.** If a choice is between a faster path and the same
   bits everywhere, it's the same bits.
 
