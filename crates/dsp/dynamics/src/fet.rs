@@ -290,12 +290,12 @@ pub fn curve(s: &Settings, level_db: f64) -> f64 {
 }
 
 /// The stage: an offset tanh, unity at 0 and passing 0, its drive rising with the reduction `rho`
-/// (dB). `stage(0, ρ) = 0` exactly.
+/// (dB). `stage(0, ρ) = 0` exactly. The curve is `dsp-drive`'s (2026-12-19), the same operations in the
+/// same order, so every output keeps its bits.
 #[inline]
 pub fn stage(f: &Figures, v: f64, rho: f64) -> f64 {
     let k = f.drive * (1.0 + f.per_db * rho);
-    let tb = libm::tanh(k * f.offset);
-    (libm::tanh(k * (v + f.offset)) - tb) / (k * (1.0 - tb * tb))
+    dsp_drive::curve::offset_tanh(k, f.offset, v)
 }
 
 /// What the last block read.

@@ -177,6 +177,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   dial), and `check`, which a unit's tests run over its list; and `Ramp`, a setting's linear ramp
   over whole samples.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
+- `dsp-drive`: the curves that bend a sound, soft, offset tanh, hard clip and fold, each with its
+  antiderivative, as pure functions (futz's Drive; the unit comes later). `dsp-dynamics`' FET stage
+  is its offset tanh.
 - `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
   and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:

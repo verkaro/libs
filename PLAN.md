@@ -216,6 +216,11 @@ move, never copied from one tool to another.
   done:** 0 (`as-bench`, 2026-11-12), 1 (`as-control`, 2026-11-12), 2 (`as-biquad`'s matched
   designs, 2026-11-12), 3 (`as-eq`, 2026-11-12), 4 (`as-dynamics`' core, 2026-11-12), 5 (`deess`, 2026-11-12), 6 (`opto`, RACK, 2026-11-12), 7 (`fet`, RACK, 2026-11-12): all eight built.
 
+- **Drive,** futz's first new effect, as `dsp-drive` (`../dexter-family/BRIEF-futz-drive.md`,
+  steps D1 to D6, one a session). **D1 done 2026-12-19:** the four curves
+  and their antiderivatives, and `fet::stage` on `offset_tanh`. D2 (the unit) is next; D3
+  (solana's `overload`) waits on its BBD golden.
+
 Staying in their tools: foley's UCS table, place's positions and its opening played by hand,
 and Tape's and ducky's engines.
 

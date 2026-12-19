@@ -4,6 +4,16 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-19
+
+- `dsp-drive`: a new crate, `dsp`, for futz's Drive: the soft, offset-tanh, hard and fold curves
+  and an antiderivative for each, as pure functions (`BRIEF-futz-drive.md`, step D1). The unit is
+  step D2. All added to; nothing for a tool to do.
+- `dsp-dynamics`: `fet::stage` is now a call to `dsp_drive::curve::offset_tanh`: the same operations in
+  the same order, every output the same bits (a test pins it). `dsp-dynamics` depends on
+  `dsp-drive`. Nothing for a tool to do. solana's `bbd::overload` is the same curve and is to move
+  onto it after its BBD golden (step D3).
+
 ## 2026-12-16
 
 - `ui-panel`: the command bar remembers. In a bar opened with `choose_or`, `↑` and `↓` bring back

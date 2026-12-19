@@ -388,6 +388,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-drive"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "dsp-dynamics"
 version = "0.1.0"
 dependencies = [
@@ -395,6 +402,7 @@ dependencies = [
  "core-units",
  "dsp-biquad",
  "dsp-control",
+ "dsp-drive",
  "libm",
  "realfft",
 ]

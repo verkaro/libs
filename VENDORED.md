@@ -355,6 +355,11 @@ this one.
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.
 
+`crates/dsp/drive` (`dsp-drive`), 2026-12-19, for futz's Drive (`BRIEF-futz-drive.md`, step D1):
+written here, not moved. The offset tanh is the FET's stage, `dsp-dynamics::fet::stage`, with
+the same operations in the same order; solana's `bbd::overload` is to follow (step D3). The
+rest, textbook curves and their antiderivatives.
+
 Written for loot, 2026-12-16, not moved:
 
 - `crates/dsp/hit` (`dsp-hit`): a hit's voice, over `dsp-resample`'s `read`.
