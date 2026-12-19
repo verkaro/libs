@@ -138,6 +138,8 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.dsp-dynamics]
 opt-level = 3
+[profile.dev.package.dsp-drive]
+opt-level = 3
 [profile.dev.package.dsp-control]
 opt-level = 3
 [profile.dev.package.libm]

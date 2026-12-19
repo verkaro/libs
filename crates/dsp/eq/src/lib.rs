@@ -21,7 +21,7 @@
 //! order: the same input and settings give the same bits at any block size, on any machine.
 
 use dsp_biquad::{Biquad, First};
-use dsp_control::{Control, Kind, Ramp, Scale, Unit};
+use dsp_control::{Control, FADE_S, Kind, RAMP_S, Ramp, Scale, Unit, samples};
 use std::f64::consts::PI;
 
 /// The most bands a layout has (the 551E, later, has five and a high-pass).
@@ -32,10 +32,6 @@ pub const SHELF_Q: f64 = 1.0;
 
 /// The base Q of the low and high bands in bell mode.
 pub const BELL_Q: f64 = 0.7;
-
-/// A crossfade's length, and a gain ramp's.
-const FADE_S: f64 = 0.010;
-const RAMP_S: f64 = 0.005;
 
 /// How much input a new filter set is run over before it's faded to: 100 ms (Warren,
 /// 2026-11-12), enough for a 30 Hz shelf at +15 dB to settle within 0.2%.
@@ -433,13 +429,13 @@ impl Eq {
             live: 0,
             built: [s; 2],
             fading: None,
-            fade_len: libm::round(FADE_S * rate) as usize,
+            fade_len: samples(FADE_S, rate),
             hist: [0, 1].map(|_| vec![0.0; (libm::round(PRE_ROLL_S * rate) as usize).max(1)]),
             pos: 0,
             chans: 1,
             waiting: None,
             sent: s,
-            trim: Ramp::new(1.0, libm::round(RAMP_S * rate) as usize),
+            trim: Ramp::new(1.0, samples(RAMP_S, rate)),
             readouts: Readouts { in_peak_db: -300.0, out_peak_db: -300.0, gr_db: 0.0 },
             fresh: true,
             #[cfg(test)]

@@ -12,12 +12,12 @@
 //! - [`peak_db`], [`MeanSquare`]: the detectors, sine-referenced.
 //! - [`gain`]: a reduction as a gain, exactly 1.0 at none, so a unit at rest passes to the bit.
 //! - [`Fade`]: the 10 ms equal-gain crossfade (In, a mode, a voicing), which runs to its end, the
-//!   latest target waiting. A gain or a level setting ramps by [`dsp_control::Ramp`].
+//!   latest target waiting. A gain or a level setting ramps by [`Ramp`]. Both are `dsp-control`'s.
 //!
 //! Numbers are `f64`, a sample at a time, transcendentals through `libm`, arithmetic in a fixed
 //! order: the same input and settings give the same bits at any block size, on any machine.
 
-pub use dsp_control::Ramp;
+pub use dsp_control::{FADE_S, Fade, RAMP_S, Ramp, samples};
 
 pub mod deess;
 pub mod fet;
@@ -32,17 +32,8 @@ mod tests;
 /// The most reduction any unit takes, in dB.
 pub const MAX_GR_DB: f64 = 40.0;
 
-/// A crossfade's length, and a ramp's.
-pub const FADE_S: f64 = 0.010;
-pub const RAMP_S: f64 = 0.005;
-
 /// A releasing reduction below this, in dB, is set to exactly 0.
 const RHO_FLOOR: f64 = 1e-12;
-
-/// `t · rate` in whole samples, as every ramp and fade counts.
-pub fn samples(t: f64, rate: f64) -> usize {
-    libm::round(t * rate) as usize
-}
 
 /// A gain computer: a threshold and a knee width in dB, a ratio from input to output.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -252,82 +243,4 @@ impl Follower {
 #[inline]
 pub fn gain(rho: f64) -> f64 {
     if rho == 0.0 { 1.0 } else { core_units::db_to_gain(-rho) }
-}
-
-/// The 10 ms equal-gain crossfade (`specs/shared.md`, "Ramps"): between two states of a unit (In
-/// and out, a mode, a voicing), `(1 − t)·from + t·to`, `t = k/N`. It runs to its end; a target
-/// that comes meanwhile waits, the latest replacing any waiting, and starts the next fade when it
-/// ends. A target set before the fade has run a sample replaces it, as if the first never came.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Fade<T> {
-    from: T,
-    to: T,
-    k: usize,
-    n: usize,
-    waiting: Option<T>,
-}
-
-impl<T: Copy + PartialEq> Fade<T> {
-    /// Settled at `at`, fading over `n` samples (`samples(FADE_S, rate)`).
-    pub fn new(at: T, n: usize) -> Fade<T> {
-        Fade { from: at, to: at, k: n, n, waiting: None }
-    }
-
-    /// A new target, in force from the next sample.
-    pub fn set(&mut self, v: T) {
-        if self.k == self.n {
-            if v != self.to {
-                (self.from, self.to, self.k) = (self.to, v, 0);
-            }
-        } else if self.k == 0 {
-            // Started but not yet run: replaced.
-            if v == self.from {
-                (self.to, self.k) = (v, self.n);
-            } else {
-                self.to = v;
-            }
-        } else {
-            self.waiting = if v == self.to { None } else { Some(v) };
-        }
-    }
-
-    /// Settled at `v` at once: nothing to fade from (a unit that has run nothing yet).
-    pub fn jump(&mut self, v: T) {
-        (self.from, self.to, self.k, self.waiting) = (v, v, self.n, None);
-    }
-
-    /// The next sample: what it fades from, to, and `t`, the weight of `to`. Settled, `t` is 1.0
-    /// and `from` is `to`.
-    #[inline]
-    pub fn advance(&mut self) -> (T, T, f64) {
-        if self.k == self.n
-            && let Some(w) = self.waiting.take()
-        {
-            (self.from, self.to, self.k) = (self.to, w, 0);
-        }
-        if self.k < self.n {
-            self.k += 1;
-            if self.k == self.n {
-                self.from = self.to;
-                return (self.to, self.to, 1.0);
-            }
-            return (self.from, self.to, self.k as f64 / self.n as f64);
-        }
-        (self.to, self.to, 1.0)
-    }
-
-    /// The state in force once the fade ends: the latest target, waiting or running.
-    pub fn target(&self) -> T {
-        self.waiting.unwrap_or(self.to)
-    }
-
-    /// Whether no fade runs or waits.
-    pub fn done(&self) -> bool {
-        self.k == self.n && self.waiting.is_none()
-    }
-
-    /// Whether a fade is running: a unit needs `from`'s path only while it is.
-    pub fn fading(&self) -> bool {
-        self.k < self.n
-    }
 }

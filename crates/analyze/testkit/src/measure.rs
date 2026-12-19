@@ -47,13 +47,20 @@ pub fn spectrum(x: &[f64]) -> Vec<f64> {
 /// bin. Bins within `guard` of a harmonic aren't counted, nor anything below 20 Hz (DC, and a
 /// high-pass settling: not products anyone hears).
 pub fn worst_product(x: &[f64], hz: f64, rate: u32, guard: usize) -> (f64, f64) {
+    worst_product_below(x, hz, rate, guard, rate as f64)
+}
+
+/// [`worst_product`], counting only what's at `below` Hz or under: for a process run at twice the
+/// rate, whose half-band promises nothing between 20 kHz and Nyquist.
+pub fn worst_product_below(x: &[f64], hz: f64, rate: u32, guard: usize, below: f64) -> (f64, f64) {
     let s = spectrum(x);
     let bin = rate as f64 / x.len() as f64;
     let h = (hz / bin).round() as usize;
     let fundamental = s[h];
     let audible = (20.0 / bin).ceil() as usize;
+    let top = (below / bin).floor() as usize;
     let mut worst = (0.0, 0.0);
-    for (k, &a) in s.iter().enumerate().skip(audible.max(guard + 1)) {
+    for (k, &a) in s.iter().enumerate().take(top + 1).skip(audible.max(guard + 1)) {
         let m = (k + h / 2) / h;
         let harmonic = m >= 1 && k.abs_diff(m * h) <= guard;
         if !harmonic && a > worst.0 {
@@ -113,5 +120,8 @@ mod tests {
         let (ratio, at) = worst_product(&x, 15_000.0, r, 0);
         assert!((crate::db(ratio) + 80.0).abs() < 0.01, "{}", crate::db(ratio));
         assert_eq!(at, 9000.0);
+        // Counted up to it, and not from under it.
+        assert_eq!(worst_product_below(&x, 15_000.0, r, 0, 9000.0), (ratio, at));
+        assert!(worst_product_below(&x, 15_000.0, r, 0, 8990.0).0 < 1e-9);
     }
 }

@@ -174,12 +174,14 @@ command) is its words for a person, a `String`, or a type of its own that implem
   gate run once over a sound that's a file, with a look ahead, hold, release and depth (loot's noise floors).
 - `dsp-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
   anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
-  dial), and `check`, which a unit's tests run over its list; and `Ramp`, a setting's linear ramp
-  over whole samples.
+  dial), and `check`, which a unit's tests run over its list; and `Ramp` and `Fade`, a setting's
+  linear ramp and a crossfade, over whole samples.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
-- `dsp-drive`: the curves that bend a sound, soft, offset tanh, hard clip and fold, each with its
-  antiderivative, as pure functions (futz's Drive; the unit comes later). `dsp-dynamics`' FET stage
-  is its offset tanh.
+- `dsp-drive`: futz's Drive. `Drive`, a sound bent through a curve, soft, lopsided, hard or fold,
+  its quiet parts left as they were: worked at eight times the rate and averaged between samples
+  (ADAA), so little folds back; a drive, a bias, an output trim and a mix whose dry side stays in
+  phase; 7 samples late. And `curve`: the curves and their antiderivatives as pure functions.
+  `dsp-dynamics`' FET stage is its offset tanh.
 - `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
   and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:

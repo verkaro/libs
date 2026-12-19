@@ -215,8 +215,24 @@ pub fn held_key<U: Unit>(
     path: &[f64],
     what: &str,
 ) {
+    held_key_between(make, set, after, rate, path, &[], what);
+}
+
+/// [`held_key`], bounded by the unit held at each of `between` as well as at the ends: for a control
+/// that steps most, and is brightest, in the middle of its range with nothing moving (Drive's hard
+/// clip near 22 dB, its fold near 24; Warren, 2026-12-19). The burst's line is then the loudest of
+/// them held still, with no 3 dB over it.
+pub fn held_key_between<U: Unit>(
+    make: impl Fn() -> U,
+    set: impl Fn(&mut U, f64),
+    after: impl Fn(&U, f64),
+    rate: u32,
+    path: &[f64],
+    between: &[f64],
+    what: &str,
+) {
     let x = faded(sine(1000.0, level(-12.0), held_key_len(rate), rate), rate as usize / 50);
-    held_key_on(&x, 4000.0, make, set, after, rate, path, what);
+    held_key_by(&x, 4000.0, make, set, after, rate, path, between, what);
 }
 
 /// The held key on a signal of the unit's own ([`held_key_len`] long), the burst checked above
@@ -232,6 +248,21 @@ pub fn held_key_on<U: Unit>(
     after: impl Fn(&U, f64),
     rate: u32,
     path: &[f64],
+    what: &str,
+) {
+    held_key_by(x, above, make, set, after, rate, path, &[], what);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn held_key_by<U: Unit>(
+    x: &[f64],
+    above: f64,
+    make: impl Fn() -> U,
+    set: impl Fn(&mut U, f64),
+    after: impl Fn(&U, f64),
+    rate: u32,
+    path: &[f64],
+    between: &[f64],
     what: &str,
 ) {
     let r = rate as usize;
@@ -275,11 +306,17 @@ pub fn held_key_on<U: Unit>(
         bound = bound.max(1.1 * largest_step(&h, from));
         base = base.max(loudest_above(&h, from, rate, above));
     }
+    for &v in between {
+        let h = held(v);
+        bound = bound.max(1.1 * largest_step(&h, from));
+        base = base.max(loudest_above(&h, from, rate, above));
+    }
     let step = largest_step(&y, from);
     assert!(step <= bound, "{what} at {rate}: a step of {step:e} against {bound:e}");
     let burst = loudest_above(&y, from, rate, above);
-    let line = if base < -80.0 { -80.0 } else { base + 3.0 };
-    eprintln!("held key {what} at {rate}: the ends {base:.1} dB above {above} Hz, the line {line:.1}");
+    let room = if between.is_empty() { 3.0 } else { 0.0 };
+    let line = if base < -80.0 { -80.0 } else { base + room };
+    eprintln!("held key {what} at {rate}: held still {base:.1} dB above {above} Hz, the line {line:.1}");
     assert!(burst < line, "{what} at {rate}: {burst:.1} dB above {above} Hz, the line {line:.1}");
 }
 

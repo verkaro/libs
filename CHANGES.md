@@ -6,6 +6,15 @@ the git log.
 
 ## 2026-12-19
 
+- `dsp-drive`: the `Drive` unit, with `Settings`, `Voicing`, `Readouts`, `controls` and `LATENCY` (7
+  samples) (`BRIEF-futz-drive.md`, step D2). The curves are as they were. All added to; nothing for
+  a tool to do.
+- `dsp-control`: `Fade`, `FADE_S`, `RAMP_S` and `samples`, moved from `dsp-dynamics`, which still gives
+  them by the same names; `dsp-eq` uses them in place of its own two constants. The same bits.
+  Nothing for a tool to do.
+- `analyze-testkit`: `measure::worst_product_below`, `worst_product` counting only up to a frequency:
+  for what's run at twice the rate or more, whose half-band promises nothing over 20 kHz. All added
+  to; nothing for a tool to do.
 - `dsp-drive`: a new crate, `dsp`, for futz's Drive: the soft, offset-tanh, hard and fold curves
   and an antiderivative for each, as pure functions (`BRIEF-futz-drive.md`, step D1). The unit is
   step D2. All added to; nothing for a tool to do.

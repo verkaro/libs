@@ -391,6 +391,11 @@ dependencies = [
 name = "dsp-drive"
 version = "0.1.0"
 dependencies = [
+ "analyze-testkit",
+ "core-units",
+ "dsp-biquad",
+ "dsp-control",
+ "dsp-resample",
  "libm",
 ]
 

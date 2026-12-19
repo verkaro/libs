@@ -14,10 +14,12 @@
 //!
 //! Written here, not moved.
 
+mod fade;
 mod ramp;
 #[cfg(test)]
 mod tests;
 
+pub use fade::{FADE_S, Fade, RAMP_S, samples};
 pub use ramp::Ramp;
 
 /// One control of a unit.

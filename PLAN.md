@@ -218,8 +218,11 @@ move, never copied from one tool to another.
 
 - **Drive,** futz's first new effect, as `dsp-drive` (`../dexter-family/BRIEF-futz-drive.md`,
   steps D1 to D6, one a session). **D1 done 2026-12-19:** the four curves
-  and their antiderivatives, and `fet::stage` on `offset_tanh`. D2 (the unit) is next; D3
-  (solana's `overload`) waits on its BBD golden.
+  and their antiderivatives, and `fet::stage` on `offset_tanh`. **D2 done 2026-12-19:** the `Drive`
+  unit, at 8× and not 4× (Warren; the brief's section 5 has why), with no advisor asked (Warren).
+  Next: D3 (solana's `overload`) waits on its BBD golden, D4 (futz's stage) on the survey's steps 1
+  and 3, D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
+  Warren's word.
 
 Staying in their tools: foley's UCS table, place's positions and its opening played by hand,
 and Tape's and ducky's engines.

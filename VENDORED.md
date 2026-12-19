@@ -358,7 +358,9 @@ this one.
 `crates/dsp/drive` (`dsp-drive`), 2026-12-19, for futz's Drive (`BRIEF-futz-drive.md`, step D1):
 written here, not moved. The offset tanh is the FET's stage, `dsp-dynamics::fet::stage`, with
 the same operations in the same order; solana's `bbd::overload` is to follow (step D3). The
-rest, textbook curves and their antiderivatives.
+rest, textbook curves and their antiderivatives. The unit (step D2, the same day) is written here
+too, over `dsp-resample::twice`; first-order ADAA is Parker, Zavalishin and Le Bivic's (DAFx-16),
+from its published form.
 
 Written for loot, 2026-12-16, not moved:
 
