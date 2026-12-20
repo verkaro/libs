@@ -229,7 +229,10 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   forgetting as it goes; the most the rest could cancel from one of them with the voice left as
   it was, under a limit on what it does to noise it never heard, and what each is worth; each
   one's delay, polarity and level from a voice, and its distance and direct sound alone from a
-  looped sweep. With the Hermitian solver under it (`matrix`).
+  looped sweep. And cleaned: one fixed filter a take (`clean`) takes the noise out of that mic,
+  learned from room tone, the voice held still by its phrases and a room print (`voice`); and
+  what came off in the take's own pauses, and whether the noise has changed (`witness`). With the
+  Hermitian solver under it (`matrix`).
 
 ### hw: hardware: Focusrite interfaces, MIDI, Mackie Control surfaces
 

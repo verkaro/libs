@@ -386,6 +386,8 @@ Written for moldymike, 2026-12-19, not moved:
 - `crates/dsp/stft` (`dsp-stft`): weighted overlap-add, from its textbook form (Griffin and Lim's
   synthesis window); no GPL code read.
 - `crates/room/array` (`room-array`): written from the textbook forms: Cholesky's and Jacobi's
-  methods, the MVDR filter with diagonal loading, and GCC-PHAT (Knapp and Carter, 1976).
+  methods, the MVDR filter with diagonal loading, the voice by a whitened covariance's main
+  eigenvector, overlap-save, and GCC-PHAT (Knapp and Carter, 1976). Its filters were compared
+  with moldymike's `hard_room.py`'s on the same takes (2026-12-19).
   `testdata/reach_reference.txt` is moldymike's `array_reference.py`'s output, by
   `reach_reference.py` beside it. No GPL code read.

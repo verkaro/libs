@@ -36,6 +36,16 @@ impl Settled {
     }
 }
 
+/// What comes out of `weights`, `Σ w̄ⱼ·xⱼ`, where the covariance is `r`.
+pub(crate) fn power(r: &[Complex<f64>], weights: &[Complex<f64>]) -> f64 {
+    let n = weights.len();
+    let row = |(i, w): (usize, &Complex<f64>)| {
+        let x: Complex<f64> = r[i * n..i * n + n].iter().zip(weights).map(|(r, w)| r * w).sum();
+        (w.conj() * x).re
+    };
+    weights.iter().enumerate().map(row).sum()
+}
+
 /// The reach over a band: what's taken off the power of all of it, dB.
 pub fn over<'a>(band: impl IntoIterator<Item = &'a Settled>) -> f64 {
     let (a, b) = band.into_iter().fold((0.0, 0.0), |(a, b), s| (a + s.before, b + s.after));
@@ -136,13 +146,7 @@ fn settle_without(
         }
     }
     let (w, stray) = best;
-    let m = l.mics.len();
-    let mut after = 0.0;
-    for i in 0..m {
-        for j in 0..m {
-            after += (w[i].conj() * l.r[i * m + j] * w[j]).re;
-        }
-    }
+    let after = power(&l.r, &w);
     let before = r[0].re;
     let mut weights = vec![Complex::new(0.0, 0.0); n];
     for ((j, size), w) in l.mics.iter().zip(&l.size).zip(&w) {

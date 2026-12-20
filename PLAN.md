@@ -145,7 +145,8 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   and `analyze-testkit`'s `rooms`.
 - **moldymike** (2026-12-19, not yet a crate) is being built libs first, by its
   `BRIEF-moldymike.md`, section 8. Step 1, `analyze-testkit`'s `field`, step 2,
-  `dsp-stft`, and step 3, `room-array`'s measuring, are done (2026-12-19); step 4 is its cleaning.
+  `dsp-stft`, and steps 3 and 4, `room-array`, measuring and cleaning, are done (2026-12-19);
+  step 5 is the tool itself, in its own repository.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its

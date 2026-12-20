@@ -9,6 +9,8 @@ use analyze_testkit::signal::Rng;
 use dsp_stft::Stft;
 use std::sync::OnceLock;
 
+mod clean;
+
 type C = Complex<f64>;
 
 /// The mouth is at the origin for what's worked out from a formula.

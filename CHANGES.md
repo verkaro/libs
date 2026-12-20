@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-19
 
+- `room-array`: the cleaning (moldymike's `BRIEF-moldymike.md`, step 4): `Filter`, one fixed
+  filter a take, learned from room tone, the phrases and a room print, and run a piece at a time;
+  `Print`, `Phrases`, and `Witness`, which says what came off in the pauses and whether the noise
+  has changed. `matrix::Cholesky` has `whiten` and `colour`. All added to; nothing for a tool to do.
 - `room-array`: a new crate, `room`, for moldymike (its `BRIEF-moldymike.md`, step 3): several mics in
   one room measured, live or over a file with the same code: covariance, coherence, ceiling,
   reach, stray and what each mic is worth; delay, polarity and level; distance and the direct

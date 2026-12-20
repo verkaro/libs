@@ -33,8 +33,8 @@ impl Cholesky {
         Some(Cholesky { n, l })
     }
 
-    /// The `x` for which the matrix times `x` is `b`.
-    pub fn solve(&self, b: &[Complex<f64>]) -> Vec<Complex<f64>> {
+    /// The `x` for which `L·x` is `b`: halfway there, and what makes noise of this covariance white.
+    pub fn whiten(&self, b: &[Complex<f64>]) -> Vec<Complex<f64>> {
         let n = self.n;
         assert_eq!(b.len(), n);
         let mut x = b.to_vec();
@@ -43,6 +43,19 @@ impl Cholesky {
             let sum: Complex<f64> = row[..i].iter().zip(&x).map(|(l, x)| l * x).sum();
             x[i] = (x[i] - sum) / row[i].re;
         }
+        x
+    }
+
+    /// `L·x`, back from [`Cholesky::whiten`].
+    pub fn colour(&self, x: &[Complex<f64>]) -> Vec<Complex<f64>> {
+        assert_eq!(x.len(), self.n);
+        self.l.chunks(self.n).map(|row| row.iter().zip(x).map(|(l, x)| l * x).sum()).collect()
+    }
+
+    /// The `x` for which the matrix times `x` is `b`.
+    pub fn solve(&self, b: &[Complex<f64>]) -> Vec<Complex<f64>> {
+        let n = self.n;
+        let mut x = self.whiten(b);
         for i in (0..n).rev() {
             let row = &self.l[i * n..i * n + n];
             x[i] /= row[i].re;
