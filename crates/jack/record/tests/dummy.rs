@@ -1,5 +1,5 @@
 //! The capture on a dummy JACK server of its own (never Warren's), with a client playing a
-//! counter into it. Only with `SUITE_JACK_TEST=1`. The server is
+//! counter into it: two channels, and eight (2026-12-20, moldymike). Only with `SUITE_JACK_TEST=1`. The server is
 //! `jack_server::Dummy`'s, `capturetest-<pid>`, stopped by its own pid.
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use jack::{AudioOut, ClientOptions};
-use jack_record::{Capture, Chunk, links};
+use jack_record::{Capture, Chunk, links, links_for};
 use jack_server::{Dummy, eventually};
 
 /// The dummy server is `capturetest-<pid>` (`jack_server::Dummy`).
@@ -182,6 +182,108 @@ fn dummy_sources() {
         let physical = found.iter().position(|p| p.starts_with("system:")).unwrap();
         let ours = found.iter().position(|p| p.starts_with("src:")).unwrap();
         assert!(physical < ours, "the sound card's first");
+        drop(src);
+    });
+}
+
+/// Eight channels, the most moldymike's rig has.
+const EIGHT: usize = 8;
+
+/// A client `src8` playing a counter on eight outputs: output `c` at frame `n` is
+/// (8n + c) / 2^24, n from 1, so every sample says which frame and which channel it is.
+fn source_eight() -> Source {
+    let (c, _) =
+        jack::Client::new("src8", ClientOptions::NO_START_SERVER | ClientOptions::USE_EXACT_NAME).unwrap();
+    let mut outs: Vec<_> =
+        (1..=EIGHT).map(|i| c.register_port(&format!("out_{i}"), AudioOut::default()).unwrap()).collect();
+    let n = Arc::new(AtomicU64::new(1));
+    let cb: Process = Box::new(move |_, ps| {
+        let base = n.fetch_add(ps.n_frames() as u64, Ordering::Relaxed);
+        for (ch, out) in outs.iter_mut().enumerate() {
+            for (i, v) in out.as_mut_slice(ps).iter_mut().enumerate() {
+                *v = ((base + i as u64) * EIGHT as u64 + ch as u64) as f32 * STEP;
+            }
+        }
+        jack::Control::Continue
+    });
+    c.activate_async((), jack::contrib::ClosureProcessHandler::new(cb)).unwrap()
+}
+
+fn eight_inputs() -> Vec<String> {
+    (1..=EIGHT).map(|i| format!("mic_{i}")).collect()
+}
+
+fn want_eight() -> std::collections::BTreeSet<(String, String)> {
+    let from: Vec<[String; 1]> = (1..=EIGHT).map(|i| [format!("src8:out_{i}")]).collect();
+    let from: Vec<&[String]> = from.iter().map(|f| &f[..]).collect();
+    links_for("cap8", &eight_inputs(), &from)
+}
+
+/// Reads for `secs`, returning every channel's frames, and what came that wasn't frames.
+fn read_eight_for(c: &mut Capture, secs: f64) -> (Vec<Vec<f32>>, Vec<Chunk>) {
+    let (mut chans, mut other) = (vec![Vec::new(); EIGHT], vec![]);
+    let start = Instant::now();
+    while start.elapsed().as_secs_f64() < secs {
+        match c.read_into(&mut chans, 4096) {
+            Chunk::Frames(_) => {}
+            o => other.push(o),
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    (chans, other)
+}
+
+/// From the first frame every channel carries (the connections are made one after the other):
+/// each channel one frame past its last, and each frame's channels the same frame. Returns how
+/// many frames that was.
+fn assert_frame_exact(chans: &[Vec<f32>]) -> usize {
+    let len = chans[0].len();
+    assert!(chans.iter().all(|c| c.len() == len), "every channel as long");
+    let first =
+        (0..len).position(|i| chans.iter().all(|c| c[i] != 0.0)).expect("the source's frames arrived");
+    for i in first..len {
+        for (ch, c) in chans.iter().enumerate() {
+            assert_eq!(c[i] - chans[0][i], ch as f32 * STEP, "channel {ch} against the first, frame {i}");
+            if i > first {
+                assert_eq!(c[i] - c[i - 1], EIGHT as f32 * STEP, "channel {ch}, frame {i}");
+            }
+        }
+    }
+    len - first
+}
+
+#[test]
+fn dummy_eight_ramp() {
+    with_server(|_jackd| {
+        let src = source_eight();
+        // A ring that isn't a whole number of periods (512), so periods are split at its end.
+        let mut c = Capture::inputs("cap8", &eight_inputs(), want_eight(), 1.01).unwrap();
+        assert!(eventually(Duration::from_secs(5), || c.status().attached.load(Ordering::Acquire)));
+        let (chans, other) = read_eight_for(&mut c, 2.5);
+        assert_eq!(other, [Chunk::Gap], "the new ring, once, and nothing lost after");
+        let n = assert_frame_exact(&chans);
+        assert!(n > 48_000, "two seconds read: {n}");
+        assert_eq!(c.status().dropped.load(Ordering::Relaxed), 0);
+        c.stop();
+        drop(src);
+    });
+}
+
+#[test]
+fn dummy_eight_gap() {
+    with_server(|_jackd| {
+        let src = source_eight();
+        let mut c = Capture::inputs("cap8", &eight_inputs(), want_eight(), 0.5).unwrap();
+        assert!(eventually(Duration::from_secs(5), || c.status().attached.load(Ordering::Acquire)));
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(c.status().dropped.load(Ordering::Relaxed) > 0, "frames were dropped");
+        let mut chans = vec![Vec::new(); EIGHT];
+        assert_eq!(c.read_into(&mut chans, 4096), Chunk::Gap, "the loss, once, first");
+        assert!(chans.iter().all(Vec::is_empty));
+        let (chans, other) = read_eight_for(&mut c, 1.0);
+        assert!(other.is_empty(), "no second gap: {other:?}");
+        assert!(assert_frame_exact(&chans) > 24_000);
+        c.stop();
         drop(src);
     });
 }

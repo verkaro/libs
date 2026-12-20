@@ -6,9 +6,13 @@
 //! else's; and when jackd goes away and comes back the client is opened again, with a new ring.
 //! Dexter could record through it.
 //!
-//! The callback pushes a whole period into the ring, or none of it, counting the frames it had
-//! no room for. [`Capture::read`] says [`Chunk::Gap`] whenever what's read next doesn't follow
-//! what was read before (frames lost, or a new ring after JACK came back).
+//! Any number of named inputs since 2026-12-20, for moldymike's eight mics ([`Capture::inputs`],
+//! [`Capture::read_into`], [`links_for`]). The two-input calls, [`Capture::jack`],
+//! [`Capture::read`] and [`links`], are as they were.
+//!
+//! The callback pushes a whole period of every input into the ring, or none of it, counting the
+//! frames it had no room for. [`Capture::read`] says [`Chunk::Gap`] whenever what's read next
+//! doesn't follow what was read before (frames lost, or a new ring after JACK came back).
 
 use std::collections::BTreeSet;
 use std::io;
@@ -24,7 +28,7 @@ use jack_client::{JackGraph, Notices, Notify, lock_memory, reconcile};
 #[cfg(test)]
 mod tests;
 
-/// The client's inputs.
+/// The inputs of [`Capture::jack`].
 pub const IN: [&str; 2] = ["in_L", "in_R"];
 const AUDIO_TYPE: &str = "32 bit float mono audio";
 /// How often the keeper looks at the graph.
@@ -48,7 +52,7 @@ pub struct Status {
 /// What [`Capture::read`] found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Chunk {
-    /// This many frames appended to `l` and `r` (possibly none).
+    /// This many frames appended to each input's samples (possibly none).
     Frames(usize),
     /// Frames were lost (the ring was full, or JACK went away and came back): what's read next
     /// doesn't follow what was read before. Returned once, before any frames after the loss.
@@ -59,13 +63,49 @@ pub enum Chunk {
 
 /// The connections for these sources: `left[i]` to `name:in_L`, `right[i]` to `name:in_R`.
 pub fn links(name: &str, left: &[String], right: &[String]) -> BTreeSet<(String, String)> {
+    links_for(name, &IN, &[left, right])
+}
+
+/// The connections for these sources: each of `from[c]` to `name:inputs[c]`.
+///
+/// # Panics
+///
+/// If `inputs` and `from` aren't the same length.
+pub fn links_for<I: AsRef<str>, S: AsRef<str>>(
+    name: &str,
+    inputs: &[I],
+    from: &[&[S]],
+) -> BTreeSet<(String, String)> {
+    assert_eq!(inputs.len(), from.len(), "a list of sources for each input");
     let mut out = BTreeSet::new();
-    for (input, from) in IN.iter().zip([left, right]) {
-        for f in from {
-            out.insert((f.clone(), format!("{name}:{input}")));
+    for (input, from) in inputs.iter().zip(from) {
+        for f in *from {
+            out.insert((f.as_ref().to_string(), format!("{name}:{}", input.as_ref())));
         }
     }
     out
+}
+
+/// What's wrong with these input names, if anything: there's at least one, none is empty or
+/// has a `:`, and no two are the same.
+pub fn check_inputs<I: AsRef<str>>(inputs: &[I]) -> Result<(), String> {
+    if inputs.is_empty() {
+        return Err("no inputs: a capture needs at least one".into());
+    }
+    let mut seen = BTreeSet::new();
+    for i in inputs {
+        let i = i.as_ref();
+        if i.is_empty() {
+            return Err("an input has no name".into());
+        }
+        if i.contains(':') {
+            return Err(format!("input {i:?}: a name can't hold a ':'"));
+        }
+        if !seen.insert(i) {
+            return Err(format!("input {i:?} is named twice"));
+        }
+    }
+    Ok(())
 }
 
 /// The audio ports of the JACK server that give audio out, which the inputs can be connected
@@ -88,6 +128,7 @@ enum Msg {
 
 /// The capture, running.
 pub struct Capture {
+    inputs: Vec<String>,
     status: Arc<Status>,
     tx: Sender<Msg>,
     stop: Arc<AtomicBool>,
@@ -99,16 +140,31 @@ pub struct Capture {
 }
 
 impl Capture {
-    /// The client `name`, opened now if JACK is there, else as soon as it is; its inputs kept
-    /// connected from the `links` (source port, `name:in_L` or `name:in_R`); a ring of `seconds`
-    /// at JACK's rate made each time it's opened.
+    /// The client `name` with the two inputs [`IN`], opened now if JACK is there, else as soon
+    /// as it is; its inputs kept connected from the `links` (source port, `name:in_L` or
+    /// `name:in_R`); a ring of `seconds` at JACK's rate made each time it's opened.
     pub fn jack(name: &str, links: BTreeSet<(String, String)>, seconds: f64) -> Capture {
+        Capture::inputs(name, &IN, links, seconds).expect("IN is two good names")
+    }
+
+    /// As [`Capture::jack`], with these inputs, in this order: the client's ports, and the
+    /// order [`Capture::read_into`] fills. `Err` says what's wrong with the names
+    /// ([`check_inputs`]).
+    pub fn inputs<I: AsRef<str>>(
+        name: &str,
+        inputs: &[I],
+        links: BTreeSet<(String, String)>,
+        seconds: f64,
+    ) -> Result<Capture, String> {
+        check_inputs(inputs)?;
+        let inputs: Vec<String> = inputs.iter().map(|i| i.as_ref().to_string()).collect();
         let status = Arc::new(Status::default());
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = channel();
         let (ring_tx, rings) = channel();
         let k = Keeper {
             name: name.to_string(),
+            inputs: inputs.clone(),
             status: status.clone(),
             stop: stop.clone(),
             rx,
@@ -117,7 +173,22 @@ impl Capture {
             rings: ring_tx,
         };
         let thread = thread::Builder::new().name("capture".into()).spawn(move || keep(k)).expect("a thread");
-        Capture { status, tx, stop, thread: Some(thread), rings, ring: None, gap: false, seen_dropped: 0 }
+        Ok(Capture {
+            inputs,
+            status,
+            tx,
+            stop,
+            thread: Some(thread),
+            rings,
+            ring: None,
+            gap: false,
+            seen_dropped: 0,
+        })
+    }
+
+    /// The inputs' names, in order.
+    pub fn input_names(&self) -> &[String] {
+        &self.inputs
     }
 
     /// From now on, these connections.
@@ -130,7 +201,27 @@ impl Capture {
     }
 
     /// Appends what's waiting (up to `max` frames) to `l` and `r`; never blocks.
+    ///
+    /// # Panics
+    ///
+    /// If the capture hasn't two inputs: [`Capture::read_into`] is for any number.
     pub fn read(&mut self, l: &mut Vec<f32>, r: &mut Vec<f32>, max: usize) -> Chunk {
+        assert_eq!(self.inputs.len(), 2, "read is for two inputs; read_into for any number");
+        let mut two = [std::mem::take(l), std::mem::take(r)];
+        let out = self.read_into(&mut two, max);
+        [*l, *r] = two;
+        out
+    }
+
+    /// Appends what's waiting (up to `max` frames) to each input's samples, `chans[c]` for the
+    /// input `c`, all by the same number of frames; never blocks.
+    ///
+    /// # Panics
+    ///
+    /// If `chans` isn't one for each input.
+    pub fn read_into(&mut self, chans: &mut [Vec<f32>], max: usize) -> Chunk {
+        let ch = self.inputs.len();
+        assert_eq!(chans.len(), ch, "one list of samples for each input");
         // A new ring after JACK came back: what it holds doesn't follow the old.
         while let Ok(c) = self.rings.try_recv() {
             self.ring = Some(c);
@@ -139,7 +230,6 @@ impl Capture {
         let dropped = self.status.dropped.load(Ordering::Acquire);
         let lost = dropped != self.seen_dropped;
         if self.gap || lost {
-            self.seen_dropped = dropped;
             self.gap = false;
             // What's in the ring is on either side of the loss and can't be told apart: it's
             // dropped, so what's read next follows the loss.
@@ -149,21 +239,27 @@ impl Capture {
                     chunk.commit_all();
                 }
             }
+            // Counted again once the ring is empty: a period dropped while it was still full is
+            // part of this loss, not another one.
+            self.seen_dropped = self.status.dropped.load(Ordering::Acquire);
             return Chunk::Gap;
         }
         let Some(c) = self.ring.as_mut() else { return Chunk::Away };
-        let n = (c.slots() / 2).min(max);
+        let n = (c.slots() / ch).min(max);
         if n == 0 {
             return if self.status.attached.load(Ordering::Acquire) { Chunk::Frames(0) } else { Chunk::Away };
         }
-        let chunk = c.read_chunk(2 * n).expect("slots were counted");
+        let chunk = c.read_chunk(ch * n).expect("slots were counted");
         let (a, b) = chunk.as_slices();
-        l.reserve(n);
-        r.reserve(n);
-        // The ring's capacity and every read are even, so a frame never straddles the two slices.
-        for s in a.as_chunks::<2>().0.iter().chain(b.as_chunks::<2>().0) {
-            l.push(s[0]);
-            r.push(s[1]);
+        for v in chans.iter_mut() {
+            v.reserve(n);
+        }
+        // The ring's capacity and every read and write are a whole number of frames, so a frame
+        // never straddles the two slices.
+        for frame in a.chunks_exact(ch).chain(b.chunks_exact(ch)) {
+            for (v, s) in chans.iter_mut().zip(frame) {
+                v.push(*s);
+            }
         }
         chunk.commit_all();
         Chunk::Frames(n)
@@ -191,6 +287,7 @@ impl Drop for Capture {
 /// The keeper's side.
 struct Keeper {
     name: String,
+    inputs: Vec<String>,
     status: Arc<Status>,
     stop: Arc<AtomicBool>,
     rx: Receiver<Msg>,
@@ -281,9 +378,9 @@ impl Session {
                 .register_port(name, AudioIn::default())
                 .map_err(|e| io::Error::other(format!("{name}: {e}")))
         };
-        let ins = [reg(IN[0])?, reg(IN[1])?];
+        let ins = k.inputs.iter().map(|i| reg(i)).collect::<io::Result<Vec<_>>>()?;
         let rate = client.sample_rate();
-        let slots = 2 * (k.seconds * rate as f64).ceil() as usize;
+        let slots = k.inputs.len() * (k.seconds * rate as f64).ceil() as usize;
         let (prod, cons) = rtrb::RingBuffer::new(slots);
         lock_memory(|m| k.note(m));
         let notices = Notices::new(k.status.clone());
@@ -339,22 +436,35 @@ impl Session {
     }
 }
 
-/// The process callback: the two inputs' buffers, pushed whole into the ring or not at all.
-/// Nothing here allocates, locks or blocks.
+/// The process callback: every input's buffer, interleaved, pushed whole into the ring or not
+/// at all. Nothing here allocates, locks or blocks.
 struct Handler {
-    ins: [Port<AudioIn>; 2],
+    ins: Vec<Port<AudioIn>>,
     prod: rtrb::Producer<f32>,
     status: Arc<Status>,
 }
 
 impl jack::ProcessHandler for Handler {
     fn process(&mut self, _: &jack::Client, ps: &ProcessScope) -> Control {
-        let l = self.ins[0].as_slice(ps);
-        let r = self.ins[1].as_slice(ps);
-        let n = l.len().min(r.len());
-        if self.prod.slots() >= 2 * n {
-            if let Ok(chunk) = self.prod.write_chunk_uninit(2 * n) {
-                chunk.fill_from_iter(l.iter().zip(r).flat_map(|(a, b)| [*a, *b]));
+        let ch = self.ins.len();
+        let n = ps.n_frames() as usize;
+        if self.prod.slots() >= ch * n {
+            if let Ok(mut chunk) = self.prod.write_chunk(ch * n) {
+                let (a, b) = chunk.as_mut_slices();
+                // The chunk is a whole number of frames on either side of the ring's end.
+                let fa = a.len() / ch;
+                for (c, port) in self.ins.iter().enumerate() {
+                    let s = port.as_slice(ps);
+                    let s = &s[..n.min(s.len())];
+                    let (sa, sb) = s.split_at(fa.min(s.len()));
+                    for (d, v) in a.iter_mut().skip(c).step_by(ch).zip(sa) {
+                        *d = *v;
+                    }
+                    for (d, v) in b.iter_mut().skip(c).step_by(ch).zip(sb) {
+                        *d = *v;
+                    }
+                }
+                chunk.commit_all();
             }
         } else {
             self.status.dropped.fetch_add(n as u64, Ordering::Release);

@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-20
 
+- `jack-record`: any number of named inputs (moldymike's `BRIEF-moldymike.md`, step 7):
+  `Capture::inputs`, `Capture::read_into`, `Capture::input_names`, `links_for` and `check_inputs`.
+  The two-input calls, `Capture::jack`, `read`, `links` and `IN`, are as they were; `read` panics on
+  a capture that hasn't two inputs. Nothing for a tool to do.
+- `jack-record`: a loss read while the ring was full is one `Chunk::Gap`, not two. A period the
+  callback dropped between the count and the emptying of the ring had been taken for a second loss,
+  and the good frames after the first thrown away (found by the eight-channel test). Nothing for a
+  tool to do but move its pin, to have the fix.
 - `room-array`: the room's tail taken off the anchor (moldymike's `BRIEF-moldymike.md`, step 6): `Tail`,
   learned on what a `Filter` leaves of a take, and put with it by `Filter::with`, so it's still one fixed
   filter a take. `Filter::mics` is new. With a tail, `Filter::taps` are longer than a frame and

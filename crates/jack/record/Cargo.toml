@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "A JACK client of two inputs read into a ring off JACK's thread, its connections kept, reattaching to jackd"
+description = "A JACK client of two inputs, or any number named, read into a ring off JACK's thread, its connections kept, reattaching to jackd"
 
 [dependencies]
 jack-client.workspace = true
