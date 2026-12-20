@@ -169,6 +169,19 @@ fn a_client_is_told_everything_then_hears_each_change() {
     assert!(run.tool.ticks.load(Ordering::Relaxed) > 0, "it ticks");
 }
 
+/// A browser's spare connection. An answer left on it would be taken for the next request's.
+#[test]
+fn a_connection_that_asks_nothing_is_closed_with_nothing_said() {
+    let run = start();
+    let mut s = TcpStream::connect(&run.addr).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut got = Vec::new();
+    s.read_to_end(&mut got).unwrap();
+    assert_eq!(String::from_utf8_lossy(&got), "");
+    // One that asks something that can't be read is still told so.
+    assert!(http(&run.addr, "junk\r\n\r\n").starts_with("HTTP/1.1 400"));
+}
+
 #[test]
 fn every_connection_is_checked_before_the_tool_sees_it() {
     let run = start();

@@ -4,6 +4,12 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-20
+
+- `web-serve`: a connection that says nothing for 5 seconds is closed with nothing said, where it was
+  answered "400 Bad Request". Browsers open spare connections, and took that for the answer to the
+  next click (found in quire). Nothing for a tool to do but move its pin, to have the fix.
+
 ## 2026-12-19
 
 - `room-array`: `witness::Verdict` has `frames`, which of the pauses' frames it goes by (moldymike, its

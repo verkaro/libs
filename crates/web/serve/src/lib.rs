@@ -25,7 +25,7 @@
 //! and, with the `kit` feature, [`kit`], two clients and a transcript for a tool's tests.
 
 use std::collections::HashMap;
-use std::io::{self, BufReader};
+use std::io::{self, BufRead, BufReader};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
@@ -52,6 +52,8 @@ pub use who::{By, May, Versions, Who, hostname, stale, when};
 
 /// How many messages can wait for one client.
 pub const QUEUE: usize = 256;
+/// How long a connection can say nothing before it's closed. Under test, less.
+const SILENT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
 /// How long the listener sleeps when nobody is connecting.
 const IDLE: Duration = Duration::from_millis(50);
 
@@ -264,6 +266,12 @@ impl<T: Tool> Server<T> {
         let Ok(mut w) = s.try_clone() else { return };
         let from = s.peer_addr().map_or("somewhere".to_string(), |a| a.ip().to_canonical().to_string());
         let mut r = BufReader::new(s);
+        // A browser opens connections before it has anything to ask. One that says nothing is
+        // closed with nothing said: an answer would be taken for the answer to its next request.
+        let _ = r.get_ref().set_read_timeout(Some(SILENT));
+        if !r.fill_buf().is_ok_and(|b| !b.is_empty()) {
+            return;
+        }
         let Ok(req) = web_http::read_head(&mut r) else {
             return web_http::error(&mut w, 400, "400 Bad Request", &[]);
         };
