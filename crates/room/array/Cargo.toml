@@ -1,0 +1,16 @@
+[package]
+name = "room-array"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Several mics in one room, measured: what noise they share, the most that could be cancelled from one of them without touching the voice, what each is worth, and where each stands"
+
+[dependencies]
+dsp-stft.workspace = true
+libm.workspace = true
+realfft.workspace = true
+room-sweep.workspace = true
+
+[dev-dependencies]
+analyze-testkit.workspace = true

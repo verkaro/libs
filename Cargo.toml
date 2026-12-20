@@ -60,6 +60,7 @@ jack-play = { path = "crates/jack/play" }
 jack-record = { path = "crates/jack/record" }
 jack-server = { path = "crates/jack/server" }
 jack-transport = { path = "crates/jack/transport" }
+room-array = { path = "crates/room/array" }
 room-ir = { path = "crates/room/ir" }
 room-opening = { path = "crates/room/opening" }
 room-sweep = { path = "crates/room/sweep" }
@@ -132,6 +133,8 @@ opt-level = 3
 [profile.dev.package.analyze-bands]
 opt-level = 3
 [profile.dev.package.analyze-bench]
+opt-level = 3
+[profile.dev.package.room-array]
 opt-level = 3
 [profile.dev.package.room-sweep]
 opt-level = 3

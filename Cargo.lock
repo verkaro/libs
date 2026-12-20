@@ -1006,6 +1006,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "room-array"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "dsp-stft",
+ "libm",
+ "realfft",
+ "room-sweep",
+]
+
+[[package]]
 name = "room-ir"
 version = "0.1.0"
 dependencies = [

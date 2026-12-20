@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-19
 
+- `room-array`: a new crate, `room`, for moldymike (its `BRIEF-moldymike.md`, step 3): several mics in
+  one room measured, live or over a file with the same code: covariance, coherence, ceiling,
+  reach, stray and what each mic is worth; delay, polarity and level; distance and the direct
+  sound alone from a looped sweep; a Cholesky solve and a Hermitian eigen-decomposition. The
+  cleaning is step 4. All added to; nothing for a tool to do.
 - `dsp-stft`: a new crate, `dsp`, for moldymike (its `BRIEF-moldymike.md`, step 2): a sound as short
   spectra and back, exactly, at any frame and hop, a piece at a time. Anything that wants a
   spectrum over time can use it. All added to; nothing for a tool to do.

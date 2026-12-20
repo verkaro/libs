@@ -225,6 +225,11 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 - `room-ir`: an IR made ready: true stereo folded, unit energy, its echoes without its direct
   sound. `numbers`: what it measures as, after ISO 3382-1 (RT, EDT, clarity, by octave).
 - `room-opening`: an opening between the outside and a room: its stops, its wall, its routes.
+- `room-array`: several mics in one room, measured: the noise they share, over a stretch or
+  forgetting as it goes; the most the rest could cancel from one of them with the voice left as
+  it was, under a limit on what it does to noise it never heard, and what each is worth; each
+  one's delay, polarity and level from a voice, and its distance and direct sound alone from a
+  looped sweep. With the Hermitian solver under it (`matrix`).
 
 ### hw: hardware: Focusrite interfaces, MIDI, Mackie Control surfaces
 
