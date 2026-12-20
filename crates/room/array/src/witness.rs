@@ -56,6 +56,10 @@ pub struct Verdict {
     pub heard: f64,
     /// The bands asked for, in order.
     pub cuts: Vec<Cut>,
+    /// Which of the pauses' frames it goes by, counted from 0 as they were given. Where it says the noise
+    /// has changed, these are what to listen to: a breath in every pause reads as a new noise, and only where
+    /// it comes from tells them apart.
+    pub frames: Vec<usize>,
 }
 
 impl Verdict {
@@ -134,8 +138,9 @@ impl Witness {
     /// What they say. None without room tone, or a frame quiet enough to go by.
     pub fn verdict(&self) -> Option<Verdict> {
         let level = middle(self.tone.iter().map(|f| f.heard));
-        let near = |level: f64| -> Vec<&Frame> {
-            self.pauses.iter().filter(|f| db(f.heard / level).abs() <= WITHIN).collect()
+        let near = |level: f64| -> Vec<usize> {
+            let heard = |k: &usize| self.pauses[*k].heard;
+            (0..self.pauses.len()).filter(|k| db(heard(k) / level).abs() <= WITHIN).collect()
         };
         if level <= 0.0 {
             return None;
@@ -146,7 +151,7 @@ impl Witness {
         let floor = part(self.pauses.iter().map(|f| f.heard), 0.02);
         let steady = near(floor);
         if by.len() as f64 * self.hop < ENOUGH
-            && db(middle(steady.iter().map(|f| f.heard)) / level).abs() > WITHIN
+            && db(middle(steady.iter().map(|k| self.pauses[*k].heard)) / level).abs() > WITHIN
             && 2 * steady.len() > self.pauses.len()
         {
             by = steady;
@@ -156,15 +161,16 @@ impl Witness {
         }
         let cuts = self.bands.iter().enumerate().map(|(i, (band, _))| {
             let tone = |f: fn(&(f64, f64)) -> f64| middle(self.tone.iter().map(|t| f(&t.bands[i])));
-            let seen = |f: fn(&(f64, f64)) -> f64| middle(by.iter().map(|t| f(&t.bands[i])));
+            let seen = |f: fn(&(f64, f64)) -> f64| middle(by.iter().map(|k| f(&self.pauses[*k].bands[i])));
             let (before, after) = (tone(|b| b.0), tone(|b| b.1));
             let (now, left) = (seen(|b| b.0), seen(|b| b.1));
             Cut { band: *band, tone: db(before / after), seen: db(now / left), louder: db(now / before) }
         });
         Some(Verdict {
             seconds: by.len() as f64 * self.hop,
-            heard: db(middle(by.iter().map(|f| f.heard)) / level),
+            heard: db(middle(by.iter().map(|k| self.pauses[*k].heard)) / level),
             cuts: cuts.collect(),
+            frames: by,
         })
     }
 }

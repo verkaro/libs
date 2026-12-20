@@ -374,6 +374,9 @@ fn the_pauses_bear_witness() {
     };
     let v = verdict(Conditions { breaths: Some(20.0), ..c }, 75.0);
     assert!(v.seconds > 5.0 && v.changed().is_empty(), "{v:?}");
+    // It says which frames those are, and they aren't all of them: there's a breath in every pause.
+    assert_eq!(v.frames.len() as f64 * 0.032, v.seconds);
+    assert!(v.frames.is_sorted() && v.frames.last() > Some(&v.frames.len()), "{:?}", v.frames);
     let v = verdict(Conditions { fan: Some(5.0), ..c }, 30.0);
     assert!(v.changed().contains(&witness::HEARD) && v.changed().contains(&(300.0, 500.0)), "{v:?}");
     assert!(Witness::new(&stft(), RATE, &BANDS).verdict().is_none());

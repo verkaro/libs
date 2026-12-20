@@ -6,6 +6,8 @@ the git log.
 
 ## 2026-12-19
 
+- `room-array`: `witness::Verdict` has `frames`, which of the pauses' frames it goes by (moldymike, its
+  step 5). Nothing for a tool to do, unless it makes a `Verdict` of its own.
 - `room-array`: the cleaning (moldymike's `BRIEF-moldymike.md`, step 4): `Filter`, one fixed
   filter a take, learned from room tone, the phrases and a room print, and run a piece at a time;
   `Print`, `Phrases`, and `Witness`, which says what came off in the pauses and whether the noise
