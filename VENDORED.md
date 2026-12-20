@@ -375,3 +375,11 @@ Written for loot, 2026-12-16, not moved:
   list of hits sounding, the cutting of the oldest and the stop at a frame were belinda's mixer's,
   written that day and moved here before anything else took it. The same day `file-sfz` gained its
   reader, written here from `RFC-sfz-reader.md` and sfzformat.com's opcode pages.
+
+Written for moldymike, 2026-12-19, not moved:
+
+- `crates/analyze/testkit/src/field/`: several mics in a room, from the formulas and figures in
+  moldymike's `reference/` scripts, which are the family's own. Image sources are Allen and
+  Berkley's (1979), from the published method; the covariance of first-order mics in a field from
+  everywhere is worked out from the spherical Bessel functions. `testdata/field_reference.txt` is
+  `array_reference.py`'s output, by `field_reference.py` beside it.
