@@ -511,6 +511,77 @@ impl Room {
         self.heard.iter().map(|h| &h.voice[0])
     }
 
+    /// What every mic hears of the mouth as it is `secs` into a take with a talker who sways, drawn with
+    /// `seed`: where the take's own parts split at 60 ms, this can be split anywhere.
+    pub fn voice_at(&self, seed: u64, secs: f64) -> Vec<Vec<f64>> {
+        let share = swayed(seed, secs);
+        let one = |h: &Heard| {
+            let mut out = vec![0.0; h.voice.iter().map(|v| v.direct.len()).max().unwrap_or(0)];
+            for (v, g) in h.voice.iter().zip(share) {
+                out.iter_mut().zip(v.whole()).for_each(|(y, x)| *y += g * x);
+            }
+            out
+        };
+        self.heard.iter().map(one).collect()
+    }
+
+    /// What becomes of a voice on its way `through` something that makes one sound of every mic's, always the
+    /// same way: how much louder what comes sooner than `after` s from its direct sound at the anchor is, and
+    /// what comes later, dB against the anchor's own, in the octave about each of `octaves`, Hz.
+    ///
+    /// The mouth is where it is at every half second of somebody talking in `take`, a talker who sways drawn
+    /// with `seed`, and each frequency counts as that voice has it.
+    pub fn early_and_late(
+        &self,
+        take: &Take,
+        seed: u64,
+        after: f64,
+        octaves: &[f64],
+        through: impl Fn(&[Vec<f64>]) -> Vec<f64>,
+    ) -> Vec<(f64, f64)> {
+        let rate = self.setup.rate as usize;
+        let away = length(super::less(self.mics[0].at, self.setup.mouth)) / SOUND;
+        // Silence first, for what reaches ahead.
+        let lead = rate / 10;
+        let split = lead + super::LEAD + ((away + after) * rate as f64) as usize;
+        let n = (4 * rate).next_power_of_two();
+        let fft = RealFftPlanner::<f64>::new().plan_fft_forward(n);
+        let power = |x: &[f64]| -> Vec<f64> {
+            let mut t = x.to_vec();
+            t.resize(n, 0.0);
+            let mut f = fft.make_output_vec();
+            fft.process(&mut t, &mut f).expect("sizes from the plan");
+            f.iter().map(|v| v.norm_sqr()).collect()
+        };
+        // The voice, 4 Hz by 4 Hz, from a second at a time of its direct sound.
+        let mut voice = vec![0.0; rate / 8 + 1];
+        for x in take.direct[0].chunks(rate) {
+            for (k, p) in power(x).iter().enumerate() {
+                voice[(k * rate / n / 4).min(rate / 8)] += p;
+            }
+        }
+        let mut sums = vec![[0.0; 4]; octaves.len()];
+        for half in (0..2 * take.speaking.len() / rate).filter(|h| take.speaking[h * rate / 2]) {
+            let mut h = self.voice_at(seed, half as f64 / 2.0);
+            for h in &mut h {
+                h.splice(0..0, vec![0.0; lead]);
+                h.resize(2 * rate, 0.0);
+            }
+            let y = through(&h);
+            for (i, x) in [&h[0][..split], &h[0][split..], &y[..split], &y[split..]].iter().enumerate() {
+                let p = power(x);
+                let k = |hz: f64| ((hz * n as f64 / rate as f64) as usize).min(p.len());
+                for (sums, hz) in sums.iter_mut().zip(octaves) {
+                    let r = std::f64::consts::SQRT_2;
+                    let says = |k: usize| voice[(k * rate / n / 4).min(rate / 8)];
+                    sums[i] += (k(hz / r)..k(hz * r)).map(|k| p[k] * says(k)).sum::<f64>();
+                }
+            }
+        }
+        let db = |r: f64| 10.0 * libm::log10(r);
+        sums.into_iter().map(|s| (db(s[2] / s[0]), db(s[3] / s[1]))).collect()
+    }
+
     fn measured(&self) -> Levels {
         let rate = self.setup.rate;
         let bed = fall(BED_KNEE);

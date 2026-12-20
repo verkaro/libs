@@ -49,7 +49,7 @@ fn less(a: &[f64], b: &[f64]) -> Vec<f64> {
 }
 
 /// A take's phrases, as a tool that had found them would have them.
-fn phrases(speaking: &[bool]) -> Phrases {
+pub(super) fn phrases(speaking: &[bool]) -> Phrases {
     let mut all: Vec<Range<usize>> = vec![];
     for k in (0..speaking.len()).filter(|k| speaking[*k]) {
         match all.last_mut() {
@@ -159,7 +159,7 @@ fn witness(f: &Filter, tone: &[Vec<f64>], take: &Take) -> Witness {
     w
 }
 
-fn slow() -> bool {
+pub(super) fn slow() -> bool {
     let yes = std::env::var_os("FAMILY_SLOW").is_some();
     if !yes {
         println!("skipped: slow, set FAMILY_SLOW=1 to run it");
@@ -434,7 +434,7 @@ fn one() -> (Filter, Vec<Vec<f64>>) {
     (f.clone(), (0..8).map(|j| analyze_testkit::signal::noise(20_000, 1.0, j)).collect())
 }
 
-fn loud(x: &[f64]) -> f64 {
+pub(super) fn loud(x: &[f64]) -> f64 {
     x.iter().map(|v| v * v).sum()
 }
 

@@ -13,11 +13,14 @@
 //! rather than hold it still, so where the phrases come out louder than they went in it's put aside
 //! ([`LOUDER`]).
 //!
+//! **The room's tail** can come off in the same pass: [`crate::tail`], learned on what this filter makes of a
+//! take and put with it ([`Filter::with`]).
+//!
 //! **Learn from room tone, never from the pauses.** A breath in a pause comes from the mouth, and learned
 //! as noise it teaches the filter to cancel the voice.
 
 use crate::reach::power;
-use crate::{Complex, Covariance, Print, Settled, db, settle, voice};
+use crate::{Complex, Covariance, Print, Settled, Tail, db, settle, voice};
 use dsp_stft::Stft;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 use std::ops::Range;
@@ -86,6 +89,8 @@ pub struct Filter {
     bins: Vec<Bin>,
     /// By mic, by bin: what's added to the anchor of each. All of them before the frame's window.
     added: Vec<Vec<Complex<f64>>>,
+    /// What takes the room's tail off as well, and how much of it.
+    tail: Option<(Arc<Tail>, f64)>,
 }
 
 impl Filter {
@@ -146,7 +151,18 @@ impl Filter {
             }
             bins.push(Bin { hz, settled, over, print: share, misfit });
         }
-        Filter { stft: stft.clone(), rate, mics, first: at.start, bins, added }
+        Filter { stft: stft.clone(), rate, mics, first: at.start, bins, added, tail: None }
+    }
+
+    /// This filter with the room's tail taken off as well, so much of it: 1 is all, and 0 this filter as it
+    /// was, to the bit. It takes the place of any tail there was.
+    pub fn with(&self, tail: &Arc<Tail>, share: f64) -> Filter {
+        assert_eq!(tail.taps().len(), self.mics, "the same mics");
+        Filter { tail: (share != 0.0).then(|| (tail.clone(), share)), ..self.clone() }
+    }
+
+    pub fn mics(&self) -> usize {
+        self.mics
     }
 
     /// How each bin was settled.
@@ -166,6 +182,7 @@ impl Filter {
     pub fn share(&self, share: f64) -> Filter {
         let mut f = self.clone();
         f.added.iter_mut().flatten().for_each(|v| *v *= share);
+        f.tail = f.tail.map(|(t, s)| (t, s * share)).filter(|(_, s)| *s != 0.0);
         f
     }
 
@@ -177,7 +194,8 @@ impl Filter {
         }
     }
 
-    /// What it makes of each mic in bin `k`, smoothed to fit its frame: what comes out is `Σ gⱼ·xⱼ`.
+    /// What it makes of each mic in bin `k`, smoothed to fit its frame: what comes out is `Σ gⱼ·xⱼ`. The
+    /// cancelling alone, without the tail: that's of what came before, and no one frame holds it.
     pub fn at(&self, k: usize) -> Vec<Complex<f64>> {
         let get = |a: &[Complex<f64>], k: Option<usize>| {
             k.and_then(|k| a.get(k.checked_sub(self.first)?)).copied().unwrap_or_default()
@@ -191,8 +209,8 @@ impl Filter {
         g
     }
 
-    /// The cut it would make from `lo` to `hi` Hz in noise whose covariance is `r`, dB. None if there's
-    /// none there.
+    /// The cut it would make from `lo` to `hi` Hz in noise whose covariance is `r`, dB, by the cancelling
+    /// alone. None if there's none there.
     pub fn cut(&self, r: &Covariance, lo: f64, hi: f64) -> Option<f64> {
         let (mut before, mut after) = (0.0, 0.0);
         for k in r.bins().filter(|k| (lo..hi).contains(&self.stft.hz(*k, self.rate))) {
@@ -203,39 +221,53 @@ impl Filter {
         (before > 0.0 && after > 0.0).then(|| db(before / after))
     }
 
-    /// The FIRs, a mic each, whose outputs are added to the anchor: a frame long, time zero at
-    /// [`Filter::centre`].
+    /// The FIRs, a mic each, whose outputs are added to the anchor: time zero at [`Filter::centre`], and a
+    /// frame long, or longer with a tail.
     pub fn taps(&self) -> Vec<Vec<f64>> {
         let n = self.stft.frame();
         let inverse = RealFftPlanner::<f64>::new().plan_fft_inverse(n);
-        let one = |added: &Vec<Complex<f64>>| {
+        let half = n / 2;
+        let one = |added: &Vec<Complex<f64>>| -> Vec<f64> {
             let mut f = inverse.make_input_vec();
             f[self.first..self.first + added.len()].copy_from_slice(added);
             let mut t = inverse.make_output_vec();
             inverse.process(&mut f, &mut t).expect("sizes from the plan");
             (0..n)
                 .map(|i| {
-                    let m = i as f64 - self.centre() as f64;
+                    let m = i as f64 - half as f64;
                     let w = 0.5 + 0.5 * libm::cos(std::f64::consts::TAU * m / n as f64);
-                    t[(i + n - self.centre()) % n] * w / n as f64
+                    t[(i + n - half) % n] * w / n as f64
                 })
                 .collect()
         };
-        self.added.iter().map(one).collect()
+        let all: Vec<Vec<f64>> = self.added.iter().map(one).collect();
+        let Some((tail, share)) = &self.tail else { return all };
+        let centre = self.centre();
+        let long = centre + (n - half).max(tail.taps()[0].len() - tail.ahead());
+        all.iter()
+            .zip(tail.taps())
+            .map(|(a, b)| {
+                let mut h = vec![0.0; long];
+                h[centre - half..][..n].copy_from_slice(a);
+                h[centre - tail.ahead()..].iter_mut().zip(b).for_each(|(h, b)| *h += b * share);
+                h
+            })
+            .collect()
     }
 
-    /// Half a frame, in samples: how far a tap can reach either way.
+    /// How far ahead a tap can reach, in samples: half a frame, or more with a tail that does.
     pub fn centre(&self) -> usize {
-        self.stft.frame() / 2
+        (self.stft.frame() / 2).max(self.tail.as_ref().map_or(0, |(t, _)| t.ahead()))
     }
 
     /// Ready to be given a take, a piece at a time.
     pub fn run(&self) -> Run {
-        let taps = self.stft.frame();
+        let idle = self.tail.is_none() && self.added.iter().flatten().all(|v| v.norm_sqr() == 0.0);
+        let all = if idle { vec![] } else { self.taps() };
+        let taps = all.first().map_or(self.stft.frame(), Vec::len);
         let size = (4 * taps).next_power_of_two();
         let mut p = RealFftPlanner::<f64>::new();
         let (fwd, inv) = (p.plan_fft_forward(size), p.plan_fft_inverse(size));
-        let idle = self.added.iter().flatten().all(|v| v.norm_sqr() == 0.0);
         let spectra = |h: Vec<f64>| {
             if h.iter().all(|v| *v == 0.0) {
                 return None;
@@ -247,7 +279,7 @@ impl Filter {
             Some(f)
         };
         Run {
-            taps: if idle { vec![None; self.mics] } else { self.taps().into_iter().map(spectra).collect() },
+            taps: if idle { vec![None; self.mics] } else { all.into_iter().map(spectra).collect() },
             idle,
             held: vec![vec![0.0; size]; self.mics],
             fresh: taps,

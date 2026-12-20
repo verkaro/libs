@@ -585,3 +585,41 @@ fn a_hard_room_at_48_khz() {
     assert!((level - BED_DB - 3.0).abs() < 1.5, "{level}");
     assert!(TOP < 24_000.0 && t.mics().iter().flatten().all(|v| v.abs() < 1.0));
 }
+
+/// The mouth as it is at a moment of a take: what the take has, worked out from the responses.
+#[test]
+fn the_mouth_where_it_has_swayed_to() {
+    let room = hard();
+    let still = room.voice_at(3, 2.0);
+    let (a, b) = (room.voice_at(3, 2.01), room.voice_at(3, 4.0));
+    assert!(crate::measure::null(&a[0], &still[0]) < 0.01 && crate::measure::null(&b[0], &still[0]) > 0.02);
+    // A quarter of a second of a steady voice is as loud a take as its response makes it.
+    let c = Conditions { sway: true, ..Conditions::ideal() };
+    let take = room.take(3.0, c, 3);
+    let at = (2.0 * RATE as f64) as usize..(2.25 * RATE as f64) as usize;
+    let (x, y) = (&take.voice()[2][at.clone()], &take.voice()[0][at]);
+    let heard = rms(x) / rms(y);
+    let power = |h: &[f64]| {
+        (1..20).map(|k| at_hz(h, 115.0 * k as f64, RATE).norm_sqr() / (k * k) as f64).sum::<f64>()
+    };
+    let told = (power(&still[2]) / power(&still[0])).sqrt();
+    assert!((heard / told).log10().abs() < 0.15, "{heard} {told}");
+}
+
+/// Something that leaves out what comes after 50 ms, and something that halves it all.
+#[test]
+fn early_and_late_are_told_apart() {
+    let (room, c) = (hard(), Conditions { sway: true, ..Conditions::ideal() });
+    let take = room.take(4.0, c, 3);
+    let away = length(less(room.mics()[0].at, room.setup().mouth)) / SOUND;
+    let at = RATE as usize / 10 + LEAD + ((away + 0.050) * RATE as f64) as usize;
+    let cut =
+        |x: &[Vec<f64>]| x[0].iter().enumerate().map(|(i, v)| if i < at { *v } else { 0.1 * v }).collect();
+    for (early, late) in room.early_and_late(&take, 3, 0.050, &[500.0, 1000.0], cut) {
+        assert!(early.abs() < 0.01 && (late + 20.0).abs() < 0.01, "{early} {late}");
+    }
+    let half = |x: &[Vec<f64>]| x[0].iter().map(|v| 0.5 * v).collect();
+    for (early, late) in room.early_and_late(&take, 3, 0.050, &[500.0, 1000.0], half) {
+        assert!((early + 6.02).abs() < 0.01 && (late + 6.02).abs() < 0.01, "{early} {late}");
+    }
+}

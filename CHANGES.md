@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-20
 
+- `room-array`: the room's tail taken off the anchor (moldymike's `BRIEF-moldymike.md`, step 6): `Tail`,
+  learned on what a `Filter` leaves of a take, and put with it by `Filter::with`, so it's still one fixed
+  filter a take. `Filter::mics` is new. With a tail, `Filter::taps` are longer than a frame and
+  `Filter::centre` can be more than half of one; without, everything is as it was, to the bit. Nothing for
+  a tool to do.
+- `analyze-testkit`: `field::Room` has `voice_at`, what every mic hears of the mouth where it has swayed to,
+  and `early_and_late`, what a filter does to a voice before and after so many ms (the same step). All
+  added to; nothing for a tool to do.
 - `web-serve`: a connection that says nothing for 5 seconds is closed with nothing said, where it was
   answered "400 Bad Request". Browsers open spare connections, and took that for the answer to the
   next click (found in quire). Nothing for a tool to do but move its pin, to have the fix.

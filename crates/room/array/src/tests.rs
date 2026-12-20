@@ -10,6 +10,7 @@ use dsp_stft::Stft;
 use std::sync::OnceLock;
 
 mod clean;
+mod tail;
 
 type C = Complex<f64>;
 

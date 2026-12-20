@@ -1,7 +1,7 @@
 //! Several mics in one room, one of them the **anchor**: what noise they share, and how much of the
 //! anchor's could be cancelled with the rest without touching the voice. Written for moldymike,
 //! 2026-12-19 (its `BRIEF-moldymike.md`, step 3, the measuring), from the
-//! textbook forms and its `reference/array_reference.py`; the cleaning the same day, step 4.
+//! textbook forms and its `reference/array_reference.py`; the cleaning the same day, step 4; the room's tail 2026-12-20, step 6.
 //!
 //! - [`listen`]: every mic's sound as spectra in step ([`Listen`]), and what they have in common
 //!   ([`Covariance`]), over a stretch or forgetting as it goes. A live meter and a report on a file
@@ -13,6 +13,8 @@
 //! - [`voice`]: how the voice reaches each mic, from somebody talking, from a room print, or both.
 //! - [`clean`]: the noise taken out of the anchor: one fixed filter a take ([`Filter`]), run over it
 //!   ([`Run`](clean::Run)).
+//! - [`tail`]: what the room goes on saying after the voice, taken off the anchor in the same pass
+//!   ([`Tail`]).
 //! - [`witness`]: what came off in the take's own pauses, which the filter never learned from, and
 //!   whether the noise has changed.
 //! - [`matrix`]: the solver under it: Cholesky to some hundreds, a Hermitian matrix's eigenvectors to
@@ -31,6 +33,7 @@ pub mod clean;
 pub mod listen;
 pub mod matrix;
 pub mod reach;
+pub mod tail;
 pub mod voice;
 pub mod witness;
 
@@ -41,6 +44,7 @@ pub use clean::{Filter, Settings};
 pub use dsp_stft::Complex;
 pub use listen::{Covariance, Listen};
 pub use reach::{Settled, settle};
+pub use tail::Tail;
 pub use voice::{Phrases, Print};
 pub use witness::Witness;
 

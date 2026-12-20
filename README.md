@@ -230,7 +230,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   it was, under a limit on what it does to noise it never heard, and what each is worth; each
   one's delay, polarity and level from a voice, and its distance and direct sound alone from a
   looped sweep. And cleaned: one fixed filter a take (`clean`) takes the noise out of that mic,
-  learned from room tone, the voice held still by its phrases and a room print (`voice`); and
+  learned from room tone, the voice held still by its phrases and a room print (`voice`); the
+  room's tail after the voice comes off in the same pass (`tail`); and
   what came off in the take's own pauses, and whether the noise has changed (`witness`). With the
   Hermitian solver under it (`matrix`).
 
