@@ -144,8 +144,8 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   `analyze-testkit`'s `strikes` were written for it, then `dsp-conv`'s `gate`, `dsp-seam`'s `settle`
   and `analyze-testkit`'s `rooms`.
 - **moldymike** (2026-12-19, not yet a crate) is being built libs first, by its
-  `BRIEF-moldymike.md`, section 8. Step 1, `analyze-testkit`'s `field`, is done (2026-12-19); step 2
-  is `dsp-stft`.
+  `BRIEF-moldymike.md`, section 8. Step 1, `analyze-testkit`'s `field`, and step 2,
+  `dsp-stft`, are done (2026-12-19); step 3 is `room-array`, measuring.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its

@@ -1,0 +1,14 @@
+[package]
+name = "dsp-stft"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A sound as short spectra and back, exactly, at any frame and hop, a piece at a time"
+
+[dependencies]
+libm.workspace = true
+realfft.workspace = true
+
+[dev-dependencies]
+analyze-testkit.workspace = true

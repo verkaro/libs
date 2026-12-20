@@ -383,3 +383,5 @@ Written for moldymike, 2026-12-19, not moved:
   Berkley's (1979), from the published method; the covariance of first-order mics in a field from
   everywhere is worked out from the spherical Bessel functions. `testdata/field_reference.txt` is
   `array_reference.py`'s output, by `field_reference.py` beside it.
+- `crates/dsp/stft` (`dsp-stft`): weighted overlap-add, from its textbook form (Griffin and Lim's
+  synthesis window); no GPL code read.

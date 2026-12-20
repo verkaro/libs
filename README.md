@@ -195,6 +195,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   half-band a few samples late, for an instrument run at twice the rate.
 - `dsp-seam`: a LOOP's seam: its join, the crossfade's law matched to how alike its sides are,
   and FIND; and which round of a loop is the one to keep, once it has settled (`settle`).
+- `dsp-stft`: a sound as short spectra and back, exactly, its ends too: any frame and hop, several
+  sizes at once, a piece at a time with the same bits at any size of piece.
 
 ### synth: an instrument's parts: oscillators, the ladder filter, contours
 

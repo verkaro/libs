@@ -446,6 +446,15 @@ name = "dsp-seam"
 version = "0.1.0"
 
 [[package]]
+name = "dsp-stft"
+version = "0.1.0"
+dependencies = [
+ "analyze-testkit",
+ "libm",
+ "realfft",
+]
+
+[[package]]
 name = "dsp-tilt"
 version = "0.1.0"
 

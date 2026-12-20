@@ -40,6 +40,7 @@ dsp-eq = { path = "crates/dsp/eq" }
 dsp-hit = { path = "crates/dsp/hit" }
 dsp-resample = { path = "crates/dsp/resample" }
 dsp-seam = { path = "crates/dsp/seam" }
+dsp-stft = { path = "crates/dsp/stft" }
 dsp-tilt = { path = "crates/dsp/tilt" }
 file-flac = { path = "crates/file/flac" }
 file-provenance = { path = "crates/file/provenance" }
@@ -149,6 +150,8 @@ opt-level = 3
 [profile.dev.package.analyze-onset]
 opt-level = 3
 [profile.dev.package.dsp-hit]
+opt-level = 3
+[profile.dev.package.dsp-stft]
 opt-level = 3
 # ui-text's layout is held to Prose's, pixel for pixel, on hundreds of made-up pages.
 [profile.dev.package.ui-text]

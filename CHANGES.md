@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-19
 
+- `dsp-stft`: a new crate, `dsp`, for moldymike (its `BRIEF-moldymike.md`, step 2): a sound as short
+  spectra and back, exactly, at any frame and hop, a piece at a time. Anything that wants a
+  spectrum over time can use it. All added to; nothing for a tool to do.
 - `analyze-testkit`: a new module, `field`, for moldymike (its `BRIEF-moldymike.md`, step 1): several
   first-order mics in a shoebox room, the voice's direct, early and late parts, the breaths, the
   room tone and each mic's own noise kept apart. An ideal room and a hard one, as files or as it
