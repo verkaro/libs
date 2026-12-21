@@ -5,10 +5,12 @@
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The most a request's line and headers may take.
 const MAX_HEADER: usize = 1 << 20;
+/// The time they have, in [`read_head`]; and what a read of the socket is given once they're read.
+const HEAD_TIME: Duration = Duration::from_secs(5);
 /// Bodies are read up to this: a sound's tags, with room for a long description.
 pub const MAX_BODY: usize = 64 << 10;
 
@@ -92,6 +94,140 @@ pub fn read_head(r: &mut BufReader<TcpStream>) -> io::Result<Request> {
         headers,
         body: Vec::new(),
     })
+}
+
+/// What a request's line and headers may take: for [`read_head_within`].
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    /// The most bytes, to the end of the empty line.
+    pub bytes: usize,
+    /// The time for all of it, however it comes.
+    pub time: Duration,
+}
+
+/// Why [`read_head_within`] has no request to give, and what a server might answer.
+#[derive(Debug)]
+pub enum HeadError {
+    /// Not a byte came: closed, or silent for the whole time. Best closed with nothing said. A
+    /// browser opens connections before it has anything to ask, and takes an answer there for the
+    /// answer to its next request (found in quire, 2026-12-20).
+    Nothing,
+    /// More than [`Limits::bytes`]: a 431.
+    TooLong,
+    /// Not all there within [`Limits::time`]: a 408.
+    TooSlow,
+    /// Not a request, or cut short: a 400.
+    Malformed(&'static str),
+    /// The system's own: there's most likely nobody to answer.
+    Io(io::Error),
+}
+
+impl std::fmt::Display for HeadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            HeadError::Nothing => f.write_str("nothing was asked"),
+            HeadError::TooLong => f.write_str("the request's headers are too long"),
+            HeadError::TooSlow => f.write_str("the request's headers took too long to come"),
+            HeadError::Malformed(why) => f.write_str(why),
+            HeadError::Io(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for HeadError {}
+
+/// Reads one request's line and headers within `limits`, and leaves its body to be read, as
+/// [`read_head`] does. The time is for the whole head: one dripped a byte at a time runs out too.
+/// Afterwards a read of the socket is given 5 s (2026-12-20, for egzz: a public site).
+pub fn read_head_within(r: &mut BufReader<TcpStream>, limits: Limits) -> Result<Request, HeadError> {
+    let got = head_within(r, limits);
+    let after = r.get_ref().set_read_timeout(Some(HEAD_TIME));
+    let req = got?;
+    after.map_err(HeadError::Io)?;
+    Ok(req)
+}
+
+fn head_within(r: &mut BufReader<TcpStream>, limits: Limits) -> Result<Request, HeadError> {
+    let start = Instant::now();
+    let mut total = 0;
+    let first = head_line(r, limits, start, &mut total)?;
+    let mut parts = first.split(' ');
+    let (Some(method), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next()) else {
+        return Err(HeadError::Malformed("bad request line"));
+    };
+    if !version.starts_with("HTTP/1.") {
+        return Err(HeadError::Malformed("not HTTP/1"));
+    }
+    let mut headers = Vec::new();
+    loop {
+        let l = head_line(r, limits, start, &mut total)?;
+        if l.is_empty() {
+            break;
+        }
+        let Some((k, v)) = l.split_once(':') else {
+            return Err(HeadError::Malformed("bad header"));
+        };
+        headers.push((k.trim().to_string(), v.trim().to_string()));
+    }
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    Ok(Request {
+        method: method.to_string(),
+        path: path.to_string(),
+        query: query.to_string(),
+        headers,
+        body: Vec::new(),
+    })
+}
+
+/// One line of a head, without its end. `total` is what the head has taken so far. The time left
+/// is worked out before each read of the socket, not each line.
+fn head_line(
+    r: &mut BufReader<TcpStream>,
+    limits: Limits,
+    start: Instant,
+    total: &mut usize,
+) -> Result<String, HeadError> {
+    let late = |total: usize| if total == 0 { HeadError::Nothing } else { HeadError::TooSlow };
+    let mut l = Vec::new();
+    loop {
+        if r.buffer().is_empty() {
+            let left = time_left(start, limits.time).ok_or_else(|| late(*total))?;
+            r.get_ref().set_read_timeout(Some(left)).map_err(HeadError::Io)?;
+        }
+        let b = match r.fill_buf() {
+            Ok(b) => b,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) if timed_out(&e) => return Err(late(*total)),
+            Err(e) => return Err(HeadError::Io(e)),
+        };
+        if b.is_empty() {
+            return Err(if *total == 0 { HeadError::Nothing } else { HeadError::Malformed("bad request") });
+        }
+        let end = b.iter().position(|&c| c == b'\n');
+        let n = end.map_or(b.len(), |k| k + 1);
+        l.extend_from_slice(&b[..n]);
+        r.consume(n);
+        *total += n;
+        if *total > limits.bytes {
+            return Err(HeadError::TooLong);
+        }
+        if end.is_some() {
+            break;
+        }
+    }
+    let s = String::from_utf8(l).map_err(|_| HeadError::Malformed("bad request"))?;
+    Ok(s.trim_end_matches(['\r', '\n']).to_string())
+}
+
+/// What's left of `time` since `start`; `None` once it has run out. Never zero, which a socket
+/// won't take for a timeout.
+fn time_left(start: Instant, time: Duration) -> Option<Duration> {
+    time.checked_sub(start.elapsed()).filter(|d| !d.is_zero())
+}
+
+/// A socket's timeout run out: Linux says `WouldBlock`.
+fn timed_out(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut)
 }
 
 /// A request's body, all `Content-Length` of it, written to `w` as it comes, each read given
@@ -590,6 +726,112 @@ mod tests {
         let (head, got) = split(&served(&path, "HEAD /x HTTP/1.1\r\nHost: x\r\n\r\n"));
         assert!(head.contains("Content-Length: 1000003") && got.is_empty(), "{head}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A head read within `limits` while `client` writes it, how long that took, and the socket.
+    fn headed(
+        limits: Limits,
+        client: impl FnOnce(&mut TcpStream) + Send + 'static,
+    ) -> (Result<Request, HeadError>, Duration, BufReader<TcpStream>) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        std::thread::spawn(move || client(&mut TcpStream::connect(at).unwrap()));
+        let mut r = BufReader::new(l.accept().unwrap().0);
+        let t = Instant::now();
+        let got = read_head_within(&mut r, limits);
+        (got, t.elapsed(), r)
+    }
+
+    /// Writes `pieces` one at a time, `gap` apart, until the other end has gone.
+    fn drip(s: &mut TcpStream, pieces: impl Iterator<Item = Vec<u8>>, gap: Duration) {
+        for p in pieces {
+            if s.write_all(&p).is_err() {
+                return;
+            }
+            std::thread::sleep(gap);
+        }
+    }
+
+    const MS: Duration = Duration::from_millis(1);
+    /// Limits no head here comes near.
+    const WIDE: Limits = Limits { bytes: 1 << 20, time: Duration::from_secs(20) };
+
+    #[test]
+    fn a_head_is_read_within_its_limits() {
+        // In two pieces, split within a line, with the body's first bytes behind it.
+        let (got, _, mut r) = headed(WIDE, |s| {
+            s.write_all(b"POST /a?b=c HTTP/1.1\r\nHo").unwrap();
+            std::thread::sleep(20 * MS);
+            s.write_all(b"st: x\r\nContent-Length: 2\r\n\r\nhi").unwrap();
+        });
+        let mut req = got.unwrap();
+        assert_eq!((&*req.method, &*req.path, &*req.query, req.header("host")), ("POST", "/a", "b=c", "x"));
+        assert_eq!(r.get_ref().read_timeout().unwrap(), Some(Duration::from_secs(5)));
+        read_body(&mut r, &mut req, 10).unwrap();
+        assert_eq!(req.body, b"hi");
+    }
+
+    #[test]
+    fn a_dripped_head_runs_out_of_time() {
+        // Each piece comes well within the limit; the whole would take ten times it.
+        let limits = Limits { time: 200 * MS, ..WIDE };
+        let within = |s: &mut TcpStream| {
+            s.write_all(b"GET / HTTP/1.1\r\nX: ").unwrap();
+            drip(s, (0..100).map(|_| b"a".to_vec()), 20 * MS);
+        };
+        let between = |s: &mut TcpStream| {
+            s.write_all(b"GET / HTTP/1.1\r\n").unwrap();
+            drip(s, (0..100).map(|k| format!("X-{k}: a\r\n").into_bytes()), 20 * MS);
+        };
+        for (got, took, r) in [headed(limits, within), headed(limits, between)] {
+            assert!(matches!(got, Err(HeadError::TooSlow)), "{:?}", got.err());
+            assert!(took >= 190 * MS && took < 1500 * MS, "{took:?}");
+            assert_eq!(r.get_ref().read_timeout().unwrap(), Some(Duration::from_secs(5)));
+        }
+    }
+
+    #[test]
+    fn a_head_too_long_is_told_from_one_that_fits() {
+        let head = |n: usize| {
+            let mut h = b"GET / HTTP/1.1\r\nX: ".to_vec();
+            h.resize(n - 4, b'a');
+            h.extend_from_slice(b"\r\n\r\n");
+            h
+        };
+        let limits = Limits { bytes: 16 << 10, ..WIDE };
+        // The very most, with a body behind it that doesn't count.
+        let mut most = head(16 << 10);
+        most.extend_from_slice(&[b'b'; 5000]);
+        assert!(headed(limits, move |s| s.write_all(&most).unwrap()).0.is_ok());
+        // One more, and a line that never ends.
+        for raw in [head((16 << 10) + 1), vec![b'a'; 40_000]] {
+            let (got, _, _) = headed(limits, move |s| {
+                let _ = s.write_all(&raw);
+            });
+            assert!(matches!(got, Err(HeadError::TooLong)), "{:?}", got.err());
+        }
+    }
+
+    #[test]
+    fn a_head_that_is_no_request_says_why() {
+        for (raw, why) in [
+            (&b"GET /\r\n\r\n"[..], "bad request line"),
+            (b"\r\n", "bad request line"),
+            (b"GET / HTTP/2\r\n\r\n", "not HTTP/1"),
+            (b"GET / HTTP/1.1\r\nnone\r\n\r\n", "bad header"),
+            (b"GET / HTTP/1.1\r\nX: \xff\r\n\r\n", "bad request"),
+            (b"GET / HTTP/1.1\r\nX: cut", "bad request"),
+        ] {
+            let (got, _, _) = headed(WIDE, move |s| s.write_all(raw).unwrap());
+            assert!(matches!(got, Err(HeadError::Malformed(w)) if w == why), "{why}: {:?}", got.err());
+        }
+        // Nothing at all: closed at once, or open and silent.
+        let (got, _, _) = headed(WIDE, |_| ());
+        assert!(matches!(got, Err(HeadError::Nothing)), "{:?}", got.err());
+        let (got, _, _) = headed(Limits { time: 50 * MS, ..WIDE }, |s| {
+            let _ = s.read(&mut [0]);
+        });
+        assert!(matches!(got, Err(HeadError::Nothing)), "{:?}", got.err());
     }
 
     /// A request written to a socket of its own, read back by `read_head` and `copy_body`.

@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-20
 
+- `web-http`: `read_head_within`, with `Limits` and `HeadError` (the same RFC, step 3): a request's
+  head within a most in bytes and a time for the whole of it, and an error that says too long, too
+  slow, malformed or nothing asked. Added to; nothing for a tool to do.
 - `web-http`: `respond` has the words for 304, 308, 408, 431 and 503, which all said "Internal Server
   Error" (`RFC-web-http-sites.md`, step 2, for egzz). A 304 goes out with no body and no
   `Content-Length`. No tool sent any of them: nothing to do.
