@@ -3,7 +3,8 @@
 //!
 //! A tool's page uses [`read_head`] or [`read_request`], [`same_site`], [`respond`] and [`file`].
 //! A public site brings its own limits and headers: [`read_head_within`], [`encoding`],
-//! [`etag_matches`] and [`send_file`] (2026-12-20, for egzz, `RFC-web-http-sites.md`).
+//! [`etag_matches`], [`respond_within`] and [`send_file`] (2026-12-20, for egzz,
+//! `RFC-web-http-sites.md`).
 //!
 //! Moved into the suite from dexter-foley's, which had it from
 //! place, from Dexter by way of the mixer (`VENDORED.md`); the byte ranges a sound is played
@@ -357,6 +358,32 @@ pub fn respond(w: &mut TcpStream, head_only: bool, code: u16, headers: &[(&str, 
     let _ = w.shutdown(std::net::Shutdown::Write);
 }
 
+/// [`respond`] for a public site: the same bytes, sent at `pace`, and `body` sent from where it is.
+/// [`respond`] copies it, so a crowd of slow readers holds a copy each: 200 stalled on a 2 MiB
+/// picture took egzz from 5 MiB to 409 (measured 2026-12-20). An error is a reader that fell behind
+/// (`TimedOut`) or went: the connection is to be closed.
+pub fn respond_within(
+    w: &mut TcpStream,
+    head_only: bool,
+    code: u16,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    pace: Pace,
+) -> io::Result<()> {
+    let bare = code == 304;
+    let mut first = head(code, headers, (!bare).then_some(body.len() as u64)).into_bytes();
+    let body = if head_only || bare { &[] } else { body };
+    // The head and the body's start in one write, so a small page is one packet and not two.
+    let (start, rest) = body.split_at(body.len().min(PIECE));
+    first.extend_from_slice(start);
+    write_within(w, &first, Instant::now(), pace.time)?;
+    drop(first);
+    for piece in rest.chunks(usize::try_from(pace.bytes).unwrap_or(usize::MAX).max(1)) {
+        write_within(w, piece, Instant::now(), pace.time)?;
+    }
+    w.shutdown(std::net::Shutdown::Write)
+}
+
 /// An answer's status and headers, to the empty line, with the length of what follows if it's said.
 fn head(code: u16, headers: &[(&str, &str)], length: Option<u64>) -> String {
     let reason = match code {
@@ -455,7 +482,8 @@ pub fn file(w: &mut TcpStream, req: &Request, path: &std::path::Path, content_ty
     let _ = w.shutdown(std::net::Shutdown::Write);
 }
 
-/// How fast a reader has to take what [`send_file`] sends: each `bytes` of it within `time`.
+/// How fast a reader has to take what [`send_file`] or [`respond_within`] sends: each `bytes` of it
+/// within `time`.
 /// There's no limit on the whole, so a slow reader is waited for and a stalled one isn't.
 #[derive(Clone, Copy, Debug)]
 pub struct Pace {
@@ -463,7 +491,7 @@ pub struct Pace {
     pub time: Duration,
 }
 
-/// What [`send_file`] holds of a file at once.
+/// What a connection holds at once of what it's sent.
 const PIECE: usize = 16 << 10;
 
 /// An open file, from its start, for a `GET` or a `HEAD`: with the caller's `headers`
@@ -791,6 +819,39 @@ mod tests {
             get(false, 200, &[], b""),
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         );
+    }
+
+    #[test]
+    fn respond_within_sends_what_respond_does() {
+        let long: Vec<u8> = (0..1_000_003u32).map(|k| (k % 253) as u8).collect();
+        let headers = [("Content-Type", "text/html"), ("ETag", "\"a\"")];
+        for (head_only, code, headers, body) in [
+            (false, 200, &headers[..], &b"<p>\r\n"[..]),
+            (true, 200, &headers, b"<p>\r\n"),
+            (false, 200, &[], b""),
+            (false, 404, &headers, b"none"),
+            (false, 304, &headers, b"hi"),
+            (true, 304, &headers, b""),
+            // Round the edges of the piece that goes with the head, and well past it.
+            (false, 200, &headers, &long[..PIECE - 1]),
+            (false, 200, &headers, &long[..PIECE]),
+            (false, 200, &headers, &long[..PIECE + 1]),
+            (false, 200, &headers, &long),
+            (true, 200, &headers, &long),
+        ] {
+            let ask = "GET / HTTP/1.1\r\n\r\n";
+            let want = answer(ask, |w, _| respond(w, head_only, code, headers, body));
+            // Pieces above what goes first, below it, and none at all, which is taken as one byte.
+            for bytes in [100_001, 1000, 0] {
+                if bytes == 0 && body.len() > 2 * PIECE {
+                    continue; // a million writes
+                }
+                let pace = Pace { bytes, ..EASY };
+                let got =
+                    answer(ask, |w, _| respond_within(w, head_only, code, headers, body, pace).unwrap());
+                assert!(got == want, "{code}, {} bytes by {bytes}", body.len());
+            }
+        }
     }
 
     #[test]
@@ -1143,13 +1204,30 @@ mod tests {
         let dir = Folder::new(name);
         let path = dir.0.join("big");
         std::fs::File::create(&path).unwrap().set_len(64 << 20).unwrap();
+        let req = Request { headers: Vec::new(), ..req("x", "") };
+        against(client, |w| send_file(w, &req, &mut std::fs::File::open(&path).unwrap(), &[], "", pace))
+    }
+
+    /// As [`paced`], from memory.
+    fn paced_from_memory(
+        pace: Pace,
+        client: impl FnOnce(&mut TcpStream) + Send + 'static,
+    ) -> (io::Result<()>, Duration) {
+        let body = vec![0; 64 << 20];
+        against(client, |w| respond_within(w, false, 200, &[], &body, pace))
+    }
+
+    /// How `send` to a `client` ended, and how long it took.
+    fn against(
+        client: impl FnOnce(&mut TcpStream) + Send + 'static,
+        send: impl FnOnce(&mut TcpStream) -> io::Result<()>,
+    ) -> (io::Result<()>, Duration) {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let at = l.local_addr().unwrap();
         let t = std::thread::spawn(move || client(&mut TcpStream::connect(at).unwrap()));
         let mut w = l.accept().unwrap().0;
-        let req = Request { headers: Vec::new(), ..req("x", "") };
         let start = Instant::now();
-        let got = send_file(&mut w, &req, &mut std::fs::File::open(&path).unwrap(), &[], "", pace);
+        let got = send(&mut w);
         let took = start.elapsed();
         drop(w);
         t.join().unwrap();
@@ -1166,24 +1244,30 @@ mod tests {
 
     #[test]
     fn a_reader_that_stalls_or_trickles_is_dropped() {
+        let dropped = |(got, took): (io::Result<()>, Duration), most: Duration| {
+            assert_eq!(got.unwrap_err().kind(), io::ErrorKind::TimedOut);
+            assert!(took >= 290 * MS && took < most, "{took:?}");
+        };
         // One that reads nothing.
         let pace = Pace { bytes: 128 << 10, time: 300 * MS };
-        let (got, took) = paced("stall", pace, |_| std::thread::sleep(1500 * MS));
-        assert_eq!(got.unwrap_err().kind(), io::ErrorKind::TimedOut);
-        assert!(took >= 290 * MS && took < 1400 * MS, "{took:?}");
+        dropped(paced("stall", pace, |_| std::thread::sleep(1500 * MS)), 1400 * MS);
+        dropped(paced_from_memory(pace, |_| std::thread::sleep(1500 * MS)), 1400 * MS);
         // One that always takes a little, and would take 10 s over the piece.
         let pace = Pace { bytes: 64 << 20, time: 300 * MS };
-        let (got, took) = paced("trickle", pace, |s| sip(s, 64 << 10));
-        assert_eq!(got.unwrap_err().kind(), io::ErrorKind::TimedOut);
-        assert!(took >= 290 * MS && took < 2000 * MS, "{took:?}");
+        dropped(paced("trickle", pace, |s| sip(s, 64 << 10)), 2000 * MS);
+        dropped(paced_from_memory(pace, |s| sip(s, 64 << 10)), 2000 * MS);
     }
 
     #[test]
     fn a_slow_reader_is_waited_for() {
         // The whole takes longer than a piece may.
-        let (got, took) = paced("slow", Pace { bytes: 1 << 20, time: 1000 * MS }, |s| sip(s, 256 << 10));
-        got.unwrap();
-        assert!(took > 1500 * MS, "{took:?}");
+        let pace = Pace { bytes: 1 << 20, time: 1000 * MS };
+        for (got, took) in
+            [paced("slow", pace, |s| sip(s, 256 << 10)), paced_from_memory(pace, |s| sip(s, 256 << 10))]
+        {
+            got.unwrap();
+            assert!(took > 1500 * MS, "{took:?}");
+        }
     }
 
     /// What `read_head` makes of what `client` writes, and how long it took.

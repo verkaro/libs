@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-20
 
+- `web-http`: `respond_within`, what `respond` sends, at a `Pace` and with the body sent from where it is
+  (for egzz's milestone 4). `respond` copies the body for each reader and gives each write 10 s afresh;
+  it's as it was. Added to; nothing for a tool to do.
 - `room-sweep`: `check`, a take judged OK, LOOK or REDO, line by line, moved here from irma-sweep for
   moldymike too (its `BRIEF-moldymike.md`, step 9). The bars and the words are irma-sweep's, but that what
   to do about the sweep is asked of the tool (`Remedy`); `flags` says it as irma-sweep does. irma-sweep

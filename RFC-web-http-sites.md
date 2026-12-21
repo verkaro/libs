@@ -57,6 +57,10 @@ Claude's, for Warren to correct.
   `file` still answers a `HEAD` with 206, and its 404 and 416 with their words, as it always has.
 - **Its 416 leaves out the caller's headers,** which are the file's.
 
+- **`respond_within`, added after the seven steps,** when egzz served pages (its milestone 3): 200
+  readers stalled on a 2 MiB picture took it from 5 MiB to 409, since `respond` copies the body for
+  each. The new one sends the same bytes from where they are, at a `Pace`. `respond` is as it was.
+
 ## Not here
 
 - **The cap on a socket's send buffer.** It needs `libc`, which egzz has and `web-http` doesn't, so
