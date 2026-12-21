@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-20
 
+- `web-http`: `respond` has the words for 304, 308, 408, 431 and 503, which all said "Internal Server
+  Error" (`RFC-web-http-sites.md`, step 2, for egzz). A 304 goes out with no body and no
+  `Content-Length`. No tool sent any of them: nothing to do.
 - `jack-record`: any number of named inputs (moldymike's `BRIEF-moldymike.md`, step 7):
   `Capture::inputs`, `Capture::read_into`, `Capture::input_names`, `links_for` and `check_inputs`.
   The two-input calls, `Capture::jack`, `read`, `links` and `IN`, are as they were; `read` panics on

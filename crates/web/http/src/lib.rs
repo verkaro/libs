@@ -180,27 +180,37 @@ fn decode(raw: &str, plus: bool) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Writes a whole response and closes. HEAD gets the headers only.
+/// Writes a whole response and closes. HEAD gets the headers only. So does a 304, whatever `body`
+/// is, and it gives no length: a length there would be the page's own, which isn't known here.
 pub fn respond(w: &mut TcpStream, head_only: bool, code: u16, headers: &[(&str, &str)], body: &[u8]) {
     let reason = match code {
         200 => "OK",
         206 => "Partial Content",
+        304 => "Not Modified",
+        308 => "Permanent Redirect",
         400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        408 => "Request Timeout",
         409 => "Conflict",
         416 => "Range Not Satisfiable",
+        431 => "Request Header Fields Too Large",
+        503 => "Service Unavailable",
         _ => "Internal Server Error",
     };
     let mut out = format!("HTTP/1.1 {code} {reason}\r\n");
     for (k, v) in headers {
         out.push_str(&format!("{k}: {v}\r\n"));
     }
-    out.push_str(&format!("Content-Length: {}\r\nConnection: close\r\n\r\n", body.len()));
+    let bare = code == 304;
+    if !bare {
+        out.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    }
+    out.push_str("Connection: close\r\n\r\n");
     let _ = w.set_write_timeout(Some(Duration::from_secs(10)));
     let mut b = out.into_bytes();
-    if !head_only {
+    if !head_only && !bare {
         b.extend_from_slice(body);
     }
     let _ = w.write_all(&b);
@@ -446,6 +456,32 @@ mod tests {
             get(false, 200, &[], b""),
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         );
+    }
+
+    #[test]
+    fn respond_has_words_for_a_site() {
+        for (code, reason) in [
+            (308, "Permanent Redirect"),
+            (408, "Request Timeout"),
+            (431, "Request Header Fields Too Large"),
+            (503, "Service Unavailable"),
+        ] {
+            let got = answer("GET / HTTP/1.1\r\n\r\n", |w, _| respond(w, false, code, &[], b"hi"));
+            assert_eq!(
+                String::from_utf8(got).unwrap(),
+                format!("HTTP/1.1 {code} {reason}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi")
+            );
+        }
+        // A 304 has no body and no length, for GET and HEAD, even handed a body.
+        for (head_only, body) in [(false, &b""[..]), (true, b""), (false, b"hi"), (true, b"hi")] {
+            let got = answer("GET / HTTP/1.1\r\n\r\n", |w, _| {
+                respond(w, head_only, 304, &[("ETag", "\"a\"")], body);
+            });
+            assert_eq!(
+                String::from_utf8(got).unwrap(),
+                "HTTP/1.1 304 Not Modified\r\nETag: \"a\"\r\nConnection: close\r\n\r\n"
+            );
+        }
     }
 
     #[test]
