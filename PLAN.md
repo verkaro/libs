@@ -228,6 +228,9 @@ move, never copied from one tool to another.
   Next: D3 (solana's `overload`) waits on its BBD golden, D4 (futz's stage) on the survey's steps 1
   and 3, D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
   Warren's word.
+- **`web-http` for a public site,** for egzz (`RFC-web-http-sites.md`, seven steps, one session):
+  a head read within limits, the missing reasons, `Accept-Encoding` and `If-None-Match` read
+  properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren); not started.
 
 Staying in their tools: foley's UCS table, place's positions and its opening played by hand,
 and Tape's and ducky's engines.
