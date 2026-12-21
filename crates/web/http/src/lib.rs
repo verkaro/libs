@@ -1,5 +1,11 @@
 //! Just enough HTTP/1.1 for a page: one request per connection, then `Connection: close`.
-//! Headers must arrive within 5 s. Moved into the suite from dexter-foley's, which had it from
+//! Headers must arrive within 5 s.
+//!
+//! A tool's page uses [`read_head`] or [`read_request`], [`same_site`], [`respond`] and [`file`].
+//! A public site brings its own limits and headers: [`read_head_within`], [`encoding`],
+//! [`etag_matches`] and [`send_file`] (2026-12-20, for egzz, `RFC-web-http-sites.md`).
+//!
+//! Moved into the suite from dexter-foley's, which had it from
 //! place, from Dexter by way of the mixer (`VENDORED.md`); the byte ranges a sound is played
 //! with ([`file`]) are dexter-foley's, and [`listen`] place's.
 

@@ -42,6 +42,21 @@ sent, so a trickling reader could outlast it. Test with one before building step
 plain read and write loop that checks the clock. `io::copy` is wanted otherwise: with it, 2,000
 listeners took 48 MB in all.
 
+**Tried 2026-12-20: it does.** With a limit of 1 s, a trickling reader had 1.9 s of a 128 KiB piece
+from `io::copy`, and 1.0 s from a plain write. So `send_file` reads and writes 16 KiB at a time,
+which each listener holds: about 32 MB for 2,000, on top of the 48. To be measured again in egzz's
+milestone 6.
+
+## Settled while building (2026-12-20)
+
+Claude's, for Warren to correct.
+
+- **`HeadError` has a fourth answer, `Nothing`:** not a byte came. A browser's spare connection is
+  closed with nothing said, as `web-serve` does since today, and not answered 408.
+- **`send_file` gives `HEAD` no range,** and no body with an error: HTTP has ranges for `GET` alone.
+  `file` still answers a `HEAD` with 206, and its 404 and 416 with their words, as it always has.
+- **Its 416 leaves out the caller's headers,** which are the file's.
+
 ## Not here
 
 - **The cap on a socket's send buffer.** It needs `libc`, which egzz has and `web-http` doesn't, so

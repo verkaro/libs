@@ -323,7 +323,9 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 
 ### web: a tool's server: HTTP, the WebSocket, the server over them
 
-- `web-http`: just enough HTTP for a tool's page.
+- `web-http`: just enough HTTP for a tool's page, and since 2026-12-20 for a public site: a head
+  read within a size and a time, `Accept-Encoding` and `If-None-Match`, a file sent with the
+  caller's headers and dropped if its reader stalls.
 - `web-ws`: the WebSocket; `web-ws::client` is its other end, for a panel (or anything else)
   talking to a tool's server: the handshake checked, fragments joined, pings answered, frames out masked.
 - `web-serve`: a tool's server over the two: the listener, each connection's checks, the WebSocket
