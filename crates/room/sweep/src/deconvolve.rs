@@ -43,6 +43,19 @@ impl Inverse {
     /// whatever was heard: a sweep at a clock a little off, or starting between two samples, is
     /// made as it was and handed in here, so no recording is ever resampled.
     pub fn new(played: &[f64], n: usize, rate: f64, planner: &mut RealFftPlanner<f64>) -> Inverse {
+        Inverse::held(played, n, rate, HELD, planner)
+    }
+
+    /// The same, held up by `held` of the strongest bin's energy: more than a sweep wants, for
+    /// dividing by something as uneven as one room response, where the weakest of it is mostly noise
+    /// (moldymike's room track, 2026-12-21).
+    pub fn held(
+        played: &[f64],
+        n: usize,
+        rate: f64,
+        held: f64,
+        planner: &mut RealFftPlanner<f64>,
+    ) -> Inverse {
         assert!(played.len() <= n, "{} samples into an FFT of {n}", played.len());
         let (fwd, inv) = (planner.plan_fft_forward(n), planner.plan_fft_inverse(n));
         let mut t = vec![0.0; n];
@@ -53,7 +66,7 @@ impl Inverse {
         let hz = |k: usize| k as f64 * rate / n as f64;
         let most =
             (0..bins).filter(|k| band(hz(*k), rate) > 0.0).map(|k| spec[k].norm_sqr()).fold(0.0, f64::max);
-        let eps = most * HELD;
+        let eps = most * held;
         let spec =
             (0..bins).map(|k| spec[k].conj() * band(hz(k), rate) / (spec[k].norm_sqr() + eps)).collect();
         Inverse { n, spec, fwd, inv }

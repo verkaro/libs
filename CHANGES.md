@@ -4,6 +4,15 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-21
+
+- `room-ir`: `split`, an IR in two at a moment, its tail with the gap before it kept as zeros, the two adding up
+  to the whole to the bit; and `shorten`, a decay made steeper, irma's LENGTH as its `shape.rs` has it (moldymike's
+  `BRIEF-moldymike.md`, step 10). irma takes `shorten` in place of its own at its next session, its goldens
+  as they are. Added to; nothing for another tool to do.
+- `room-sweep`: `Inverse::held`, the deconvolution held up by as much as is asked, for dividing one room response
+  by another (the same step). `Inverse::new` is as it was, to the bit. Nothing for a tool to do.
+
 ## 2026-12-20
 
 - `web-http`: `respond_within`, what `respond` sends, at a `Pace` and with the body sent from where it is

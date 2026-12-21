@@ -8,4 +8,5 @@ description = "An IR made ready: true stereo folded, its level at unit energy, i
 
 [dependencies]
 core-units.workspace = true
+libm.workspace = true
 realfft.workspace = true

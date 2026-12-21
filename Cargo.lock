@@ -1021,6 +1021,7 @@ name = "room-ir"
 version = "0.1.0"
 dependencies = [
  "core-units",
+ "libm",
  "realfft",
 ]
 
