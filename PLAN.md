@@ -230,8 +230,8 @@ move, never copied from one tool to another.
   Warren's word.
 - **`web-http` for a public site,** for egzz (`RFC-web-http-sites.md`, seven steps, one session):
   a head read within limits, the missing reasons, `Accept-Encoding` and `If-None-Match` read
-  properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren). Steps 1 to 5 are
-  done; next is step 6, `send_file`.
+  properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren). Steps 1 to 6 are
+  done; next is step 7, the papers.
 
 Staying in their tools: foley's UCS table, place's positions and its opening played by hand,
 and Tape's and ducky's engines.

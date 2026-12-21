@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-20
 
+- `web-http`: `send_file`, with `Pace` (the same RFC, step 6): an open file with the caller's headers
+  and ETag, `Range`, `If-Range` and `HEAD`, dropping a reader that stalls and waiting for a slow one.
+  `file` is as it was, to the byte. Added to; nothing for a tool to do.
 - `web-http`: `encoding` picks what to send from `Accept-Encoding`, and `etag_matches` reads
   `If-None-Match` (the same RFC, step 5). Added to; nothing for a tool to do.
 - `web-http`: `read_head`, and so `read_request`, gives the whole head 5 s, as its comment said (the

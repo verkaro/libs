@@ -340,6 +340,19 @@ pub fn etag_matches(header: &str, etag: &str) -> bool {
 /// Writes a whole response and closes. HEAD gets the headers only. So does a 304, whatever `body`
 /// is, and it gives no length: a length there would be the page's own, which isn't known here.
 pub fn respond(w: &mut TcpStream, head_only: bool, code: u16, headers: &[(&str, &str)], body: &[u8]) {
+    let bare = code == 304;
+    let mut b = head(code, headers, (!bare).then_some(body.len() as u64)).into_bytes();
+    let _ = w.set_write_timeout(Some(Duration::from_secs(10)));
+    if !head_only && !bare {
+        b.extend_from_slice(body);
+    }
+    let _ = w.write_all(&b);
+    let _ = w.flush();
+    let _ = w.shutdown(std::net::Shutdown::Write);
+}
+
+/// An answer's status and headers, to the empty line, with the length of what follows if it's said.
+fn head(code: u16, headers: &[(&str, &str)], length: Option<u64>) -> String {
     let reason = match code {
         200 => "OK",
         206 => "Partial Content",
@@ -360,19 +373,11 @@ pub fn respond(w: &mut TcpStream, head_only: bool, code: u16, headers: &[(&str, 
     for (k, v) in headers {
         out.push_str(&format!("{k}: {v}\r\n"));
     }
-    let bare = code == 304;
-    if !bare {
-        out.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    if let Some(n) = length {
+        out.push_str(&format!("Content-Length: {n}\r\n"));
     }
     out.push_str("Connection: close\r\n\r\n");
-    let _ = w.set_write_timeout(Some(Duration::from_secs(10)));
-    let mut b = out.into_bytes();
-    if !head_only && !bare {
-        b.extend_from_slice(body);
-    }
-    let _ = w.write_all(&b);
-    let _ = w.flush();
-    let _ = w.shutdown(std::net::Shutdown::Write);
+    out
 }
 
 /// The head of an answer whose body follows as it's made, its length unknown: the body ends
@@ -431,13 +436,8 @@ pub fn file(w: &mut TcpStream, req: &Request, path: &std::path::Path, content_ty
     if code == 206 {
         h.push(("Content-Range", &cr));
     }
-    let reason = if code == 206 { "Partial Content" } else { "OK" };
     // The length is the range's; HEAD gets no body.
-    let mut out = format!("HTTP/1.1 {code} {reason}\r\n");
-    for (k, v) in &h {
-        out.push_str(&format!("{k}: {v}\r\n"));
-    }
-    out.push_str(&format!("Content-Length: {n}\r\nConnection: close\r\n\r\n"));
+    let out = head(code, &h, Some(n));
     let _ = w.set_write_timeout(Some(Duration::from_secs(60)));
     if w.write_all(out.as_bytes()).is_err() || head_only {
         return;
@@ -447,6 +447,116 @@ pub fn file(w: &mut TcpStream, req: &Request, path: &std::path::Path, content_ty
     let _ = io::copy(&mut io::Read::by_ref(&mut f).take(n), w);
     let _ = w.flush();
     let _ = w.shutdown(std::net::Shutdown::Write);
+}
+
+/// How fast a reader has to take what [`send_file`] sends: each `bytes` of it within `time`.
+/// There's no limit on the whole, so a slow reader is waited for and a stalled one isn't.
+#[derive(Clone, Copy, Debug)]
+pub struct Pace {
+    pub bytes: u64,
+    pub time: Duration,
+}
+
+/// What [`send_file`] holds of a file at once.
+const PIECE: usize = 16 << 10;
+
+/// An open file, from its start, for a `GET` or a `HEAD`: with the caller's `headers`
+/// (`Content-Type` and `Cache-Control` among them) and its `etag`, written with its quotes, or
+/// empty for none. A `GET` may ask for one byte range; with an `If-Range`, only while that is this
+/// very `etag`, and a strong one, and otherwise the whole file goes. `If-None-Match` is the
+/// caller's to ask about first ([`etag_matches`]). A range past the end is a 416, without the
+/// caller's headers, which are the file's.
+///
+/// An error is a reader that fell behind `pace` (`TimedOut`) or went, or a file that couldn't be
+/// read or was cut short: the connection is to be closed, so the reader sees it has too little.
+/// (2026-12-20, for egzz: a public site. [`file`] is a tool's page's.)
+pub fn send_file(
+    w: &mut TcpStream,
+    req: &Request,
+    f: &mut std::fs::File,
+    headers: &[(&str, &str)],
+    etag: &str,
+    pace: Pace,
+) -> io::Result<()> {
+    let head_only = req.method == "HEAD";
+    let len = match f.metadata() {
+        Ok(m) => m.len(),
+        Err(e) => {
+            respond(w, head_only, 500, &[], b"");
+            return Err(e);
+        }
+    };
+    let if_range = req.header("If-Range");
+    let same = if_range.is_empty() || (etag.starts_with('"') && if_range == etag);
+    // HTTP has ranges for GET alone.
+    let asked = if same && !head_only { range(req.header("Range"), len) } else { None };
+    let (code, from, n) = match asked {
+        Some(Some((a, b))) => (206, a, b + 1 - a),
+        Some(None) => {
+            error(w, 416, "no such range", &[("Content-Range", &format!("bytes */{len}"))]);
+            return Ok(());
+        }
+        None => (200, 0, len),
+    };
+    if let Err(e) = io::Seek::seek(f, io::SeekFrom::Start(from)) {
+        respond(w, head_only, 500, &[], b"");
+        return Err(e);
+    }
+    let mut h = headers.to_vec();
+    if !etag.is_empty() {
+        h.push(("ETag", etag));
+    }
+    h.push(("Accept-Ranges", "bytes"));
+    let cr = format!("bytes {from}-{}/{len}", (from + n).saturating_sub(1));
+    if code == 206 {
+        h.push(("Content-Range", &cr));
+    }
+    write_within(w, head(code, &h, Some(n)).as_bytes(), Instant::now(), pace.time)?;
+    if !head_only {
+        send_pieces(w, f, n, pace)?;
+    }
+    w.shutdown(std::net::Shutdown::Write)
+}
+
+/// The next `n` bytes of `f`, at `pace`. Not by `io::copy`, which starts the socket's timeout
+/// again each time a little has gone: a reader that trickled had 1.9 s of a limit of 1 s (tried
+/// 2026-12-20).
+fn send_pieces(w: &mut TcpStream, f: &mut std::fs::File, n: u64, pace: Pace) -> io::Result<()> {
+    let mut buf = vec![0; PIECE.min(n as usize)];
+    let mut left = n;
+    while left > 0 {
+        let start = Instant::now();
+        let mut piece = left.min(pace.bytes.max(1));
+        left -= piece;
+        while piece > 0 {
+            let most = piece.min(PIECE as u64) as usize;
+            let got = match f.read(&mut buf[..most]) {
+                Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "the file was cut short")),
+                Ok(got) => got,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            };
+            write_within(w, &buf[..got], start, pace.time)?;
+            piece -= got as u64;
+        }
+    }
+    Ok(())
+}
+
+/// Writes all of `b` before `time` has gone by since `start`, or gives `TimedOut`.
+fn write_within(w: &mut TcpStream, mut b: &[u8], start: Instant, time: Duration) -> io::Result<()> {
+    let late = || io::Error::new(io::ErrorKind::TimedOut, "the reader fell behind");
+    while !b.is_empty() {
+        w.set_write_timeout(Some(time_left(start, time).ok_or_else(late)?))?;
+        match w.write(b) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(n) => b = &b[n..],
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) if timed_out(&e) => return Err(late()),
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 /// A `Range` header's one byte range within `len` bytes: `None` for no range (or one this
@@ -724,9 +834,8 @@ mod tests {
 
     #[test]
     fn file_keeps_its_bytes() {
-        let dir = std::env::temp_dir().join(format!("web-http-bytes-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let (ten, empty) = (dir.join("ten.wav"), dir.join("empty.wav"));
+        let dir = Folder::new("bytes");
+        let (ten, empty) = (dir.0.join("ten.wav"), dir.0.join("empty.wav"));
         std::fs::write(&ten, b"0123456789").unwrap();
         std::fs::write(&empty, b"").unwrap();
         let get = |path: &std::path::Path, method: &str, range: &str| {
@@ -780,9 +889,8 @@ mod tests {
         assert_eq!(get(&ten, "HEAD", "bytes=10-"), past(10));
         assert_eq!(get(&empty, "GET", "bytes=0-"), past(0));
         let none = refused("404 Not Found", "", "not found");
-        assert_eq!(get(&dir.join("none.wav"), "GET", ""), none);
-        assert_eq!(get(&dir.join("none.wav"), "HEAD", ""), none);
-        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(get(&dir.0.join("none.wav"), "GET", ""), none);
+        assert_eq!(get(&dir.0.join("none.wav"), "HEAD", ""), none);
     }
 
     #[test]
@@ -915,6 +1023,161 @@ mod tests {
             let _ = s.read(&mut [0]);
         });
         assert!(matches!(got, Err(HeadError::Nothing)), "{:?}", got.err());
+    }
+
+    /// A folder of this test's own, removed when it's done with.
+    struct Folder(std::path::PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Folder {
+            let dir = std::env::temp_dir().join(format!("web-http-{name}-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            Folder(dir)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    const EASY: Pace = Pace { bytes: 128 << 10, time: Duration::from_secs(20) };
+
+    #[test]
+    fn send_file_sends_the_callers_headers_and_the_range_asked_for() {
+        let dir = Folder::new("send");
+        let (ten, empty) = (dir.0.join("ten"), dir.0.join("empty"));
+        std::fs::write(&ten, b"0123456789").unwrap();
+        std::fs::write(&empty, b"").unwrap();
+        let get = |path: &std::path::Path, etag: &str, asked: &str| {
+            let (method, lines) = asked.split_once(' ').unwrap_or((asked, ""));
+            let lines: String =
+                lines.split('|').filter(|l| !l.is_empty()).map(|l| format!("{l}\r\n")).collect();
+            let got = answer(&format!("{method} /x HTTP/1.1\r\n{lines}\r\n"), |w, req| {
+                let mut f = std::fs::File::open(path).unwrap();
+                // Where the file was read to doesn't matter.
+                io::Seek::seek(&mut f, io::SeekFrom::Start(4)).unwrap();
+                let headers = [("Content-Type", "audio/mpeg"), ("Cache-Control", "max-age=86400")];
+                send_file(w, req, &mut f, &headers, etag, EASY).unwrap();
+            });
+            String::from_utf8(got).unwrap()
+        };
+        let whole = |n: usize, body: &str| {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nCache-Control: max-age=86400\r\n\
+                 ETag: \"a\"\r\nAccept-Ranges: bytes\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{body}"
+            )
+        };
+        let part = |at: &str, body: &str| {
+            format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Type: audio/mpeg\r\nCache-Control: max-age=86400\r\n\
+                 ETag: \"a\"\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {at}/10\r\n\
+                 Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+        };
+        let a = r#""a""#;
+        let all = whole(10, "0123456789");
+        assert_eq!(get(&ten, a, "GET"), all);
+        assert_eq!(get(&ten, a, "HEAD"), whole(10, ""));
+        assert_eq!(get(&empty, a, "GET"), whole(0, ""));
+        assert_eq!(get(&ten, "", "GET"), all.replace("ETag: \"a\"\r\n", ""));
+        // Ranges at both ends, and past the end.
+        assert_eq!(get(&ten, a, "GET Range: bytes=0-0"), part("0-0", "0"));
+        assert_eq!(get(&ten, a, "GET Range: bytes=9-"), part("9-9", "9"));
+        assert_eq!(get(&ten, a, "GET Range: bytes=-3"), part("7-9", "789"));
+        assert_eq!(get(&ten, a, "GET Range: bytes=8-30"), part("8-9", "89"));
+        let past = get(&ten, a, "GET Range: bytes=10-");
+        assert!(past.starts_with("HTTP/1.1 416 Range Not Satisfiable\r\n"), "{past}");
+        assert!(past.contains("\r\nContent-Range: bytes */10\r\n") && !past.contains("max-age"), "{past}");
+        // HEAD has GET's headers, whatever range it names.
+        assert_eq!(get(&ten, a, "HEAD Range: bytes=2-4"), whole(10, ""));
+        assert_eq!(get(&ten, a, "HEAD Range: bytes=10-"), whole(10, ""));
+        // If-Range: this very tag, and a strong one. Anything else gets the whole file.
+        assert_eq!(get(&ten, a, "GET Range: bytes=2-4|If-Range: \"a\""), part("2-4", "234"));
+        for stale in ["\"b\"", "W/\"a\"", "a", "\"b\", \"a\"", "*", "Sun, 20 Dec 2026 00:00:00 GMT"] {
+            assert_eq!(get(&ten, a, &format!("GET Range: bytes=2-4|If-Range: {stale}")), all, "{stale}");
+            assert_eq!(get(&ten, a, &format!("GET Range: bytes=10-|If-Range: {stale}")), all, "{stale}");
+        }
+        let weak = get(&ten, "W/\"a\"", "GET Range: bytes=2-4|If-Range: W/\"a\"");
+        assert_eq!(weak, all.replace("ETag: ", "ETag: W/"));
+    }
+
+    #[test]
+    fn send_file_sends_many_pieces_in_order() {
+        let dir = Folder::new("pieces");
+        let path = dir.0.join("long");
+        let body: Vec<u8> = (0..1_000_003u32).map(|k| (k % 253) as u8).collect();
+        std::fs::write(&path, &body).unwrap();
+        // Pieces above what's held at once, below it, and none at all, which is taken as one byte.
+        for (bytes, from) in [(100_001, 0), (1000, 17), (0, 999_000)] {
+            let got = answer(&format!("GET / HTTP/1.1\r\nRange: bytes={from}-\r\n\r\n"), |w, req| {
+                let mut f = std::fs::File::open(&path).unwrap();
+                send_file(w, req, &mut f, &[], "", Pace { bytes, ..EASY }).unwrap();
+            });
+            let at = got.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+            assert!(got[at..] == body[from..], "{bytes}");
+        }
+        // A file shorter than it was said to be is an error, and what there is has gone.
+        let got = answer("GET / HTTP/1.1\r\n\r\n", |w, _| {
+            let e = send_pieces(w, &mut std::fs::File::open(&path).unwrap(), 1_000_004, EASY).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::UnexpectedEof);
+        });
+        assert!(got == body);
+    }
+
+    /// 64 MiB sent at `pace` to a reader that is `client`: how it ended, and how long it took.
+    /// More than a socket's buffers hold, so the reader sets the speed.
+    fn paced(
+        name: &str,
+        pace: Pace,
+        client: impl FnOnce(&mut TcpStream) + Send + 'static,
+    ) -> (io::Result<()>, Duration) {
+        let dir = Folder::new(name);
+        let path = dir.0.join("big");
+        std::fs::File::create(&path).unwrap().set_len(64 << 20).unwrap();
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        let t = std::thread::spawn(move || client(&mut TcpStream::connect(at).unwrap()));
+        let mut w = l.accept().unwrap().0;
+        let req = Request { headers: Vec::new(), ..req("x", "") };
+        let start = Instant::now();
+        let got = send_file(&mut w, &req, &mut std::fs::File::open(&path).unwrap(), &[], "", pace);
+        let took = start.elapsed();
+        drop(w);
+        t.join().unwrap();
+        (got, took)
+    }
+
+    /// Reads `n` bytes every 10 ms, until there are no more.
+    fn sip(s: &mut TcpStream, n: usize) {
+        let mut b = vec![0; n];
+        while s.read_exact(&mut b).is_ok() {
+            std::thread::sleep(10 * MS);
+        }
+    }
+
+    #[test]
+    fn a_reader_that_stalls_or_trickles_is_dropped() {
+        // One that reads nothing.
+        let pace = Pace { bytes: 128 << 10, time: 300 * MS };
+        let (got, took) = paced("stall", pace, |_| std::thread::sleep(1500 * MS));
+        assert_eq!(got.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert!(took >= 290 * MS && took < 1400 * MS, "{took:?}");
+        // One that always takes a little, and would take 10 s over the piece.
+        let pace = Pace { bytes: 64 << 20, time: 300 * MS };
+        let (got, took) = paced("trickle", pace, |s| sip(s, 64 << 10));
+        assert_eq!(got.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert!(took >= 290 * MS && took < 2000 * MS, "{took:?}");
+    }
+
+    #[test]
+    fn a_slow_reader_is_waited_for() {
+        // The whole takes longer than a piece may.
+        let (got, took) = paced("slow", Pace { bytes: 1 << 20, time: 1000 * MS }, |s| sip(s, 256 << 10));
+        got.unwrap();
+        assert!(took > 1500 * MS, "{took:?}");
     }
 
     /// What `read_head` makes of what `client` writes, and how long it took.
