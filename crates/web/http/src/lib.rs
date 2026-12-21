@@ -384,8 +384,8 @@ mod tests {
         assert_eq!(range("items=0-1", 100), None);
     }
 
-    /// A file served for `raw`, the answer read back whole.
-    fn served(path: &std::path::Path, raw: &str) -> Vec<u8> {
+    /// What `f` answers to `raw`, over a socket of its own, read back to its close.
+    fn answer(raw: &str, f: impl FnOnce(&mut TcpStream, &Request)) -> Vec<u8> {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let at = l.local_addr().unwrap();
         let raw = raw.to_string();
@@ -399,9 +399,135 @@ mod tests {
         let (s, _) = l.accept().unwrap();
         let mut w = s.try_clone().unwrap();
         let req = read_head(&mut BufReader::new(s)).unwrap();
-        file(&mut w, &req, path, "audio/wav");
+        f(&mut w, &req);
         drop(w);
         t.join().unwrap()
+    }
+
+    /// A file served for `raw`, the answer read back whole.
+    fn served(path: &std::path::Path, raw: &str) -> Vec<u8> {
+        answer(raw, |w, req| file(w, req, path, "audio/wav"))
+    }
+
+    // The next three hold every byte of an answer as it was on 2026-12-20, before the work for a
+    // public site (`RFC-web-http-sites.md`, step 1): the tools' pages are read by what's here.
+
+    #[test]
+    fn respond_keeps_its_bytes() {
+        let get = |head_only, code, headers: &[(&str, &str)], body: &[u8]| {
+            let got = answer("GET / HTTP/1.1\r\n\r\n", |w, _| respond(w, head_only, code, headers, body));
+            String::from_utf8(got).unwrap()
+        };
+        for (code, reason) in [
+            (200, "OK"),
+            (206, "Partial Content"),
+            (400, "Bad Request"),
+            (403, "Forbidden"),
+            (404, "Not Found"),
+            (405, "Method Not Allowed"),
+            (409, "Conflict"),
+            (416, "Range Not Satisfiable"),
+            (500, "Internal Server Error"),
+            (599, "Internal Server Error"), // one it has no words for
+        ] {
+            assert_eq!(
+                get(false, code, &[], b"hi"),
+                format!("HTTP/1.1 {code} {reason}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi")
+            );
+        }
+        // The caller's headers come first, in the order given.
+        let headers = [("Content-Type", "text/html"), ("Cache-Control", "no-store")];
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n\
+                    Content-Length: 5\r\nConnection: close\r\n\r\n";
+        assert_eq!(get(false, 200, &headers, b"<p>\r\n"), format!("{head}<p>\r\n"));
+        // HEAD: the body's length, and no body.
+        assert_eq!(get(true, 200, &headers, b"<p>\r\n"), head);
+        assert_eq!(
+            get(false, 200, &[], b""),
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+    }
+
+    #[test]
+    fn error_keeps_its_bytes() {
+        let got = answer("GET / HTTP/1.1\r\n\r\n", |w, _| error(w, 404, "not found", &[]));
+        assert_eq!(
+            String::from_utf8(got).unwrap(),
+            "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain; charset=utf-8\r\n\
+             X-Content-Type-Options: nosniff\r\nContent-Length: 10\r\nConnection: close\r\n\r\nnot found\n"
+        );
+        let got = answer("PUT / HTTP/1.1\r\n\r\n", |w, _| {
+            error(w, 405, "Method Not Allowed", &[("Allow", "GET, HEAD")]);
+        });
+        assert_eq!(
+            String::from_utf8(got).unwrap(),
+            "HTTP/1.1 405 Method Not Allowed\r\nContent-Type: text/plain; charset=utf-8\r\n\
+             X-Content-Type-Options: nosniff\r\nAllow: GET, HEAD\r\nContent-Length: 19\r\n\
+             Connection: close\r\n\r\nMethod Not Allowed\n"
+        );
+    }
+
+    #[test]
+    fn file_keeps_its_bytes() {
+        let dir = std::env::temp_dir().join(format!("web-http-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (ten, empty) = (dir.join("ten.wav"), dir.join("empty.wav"));
+        std::fs::write(&ten, b"0123456789").unwrap();
+        std::fs::write(&empty, b"").unwrap();
+        let get = |path: &std::path::Path, method: &str, range: &str| {
+            let range = if range.is_empty() { String::new() } else { format!("Range: {range}\r\n") };
+            String::from_utf8(served(path, &format!("{method} /x HTTP/1.1\r\n{range}\r\n"))).unwrap()
+        };
+        let whole = |n: usize, body: &str| {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nAccept-Ranges: bytes\r\n\
+                 Cache-Control: no-cache\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{body}"
+            )
+        };
+        let part = |at: &str, n: usize, body: &str| {
+            format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Type: audio/wav\r\nAccept-Ranges: bytes\r\n\
+                 Cache-Control: no-cache\r\nContent-Range: bytes {at}/10\r\nContent-Length: {n}\r\n\
+                 Connection: close\r\n\r\n{body}"
+            )
+        };
+        let refused = |code: &str, extra: &str, words: &str| {
+            format!(
+                "HTTP/1.1 {code}\r\nContent-Type: text/plain; charset=utf-8\r\n\
+                 X-Content-Type-Options: nosniff\r\n{extra}Content-Length: {}\r\n\
+                 Connection: close\r\n\r\n{words}\n",
+                words.len() + 1
+            )
+        };
+        let past = |len: usize| {
+            let extra = format!("Content-Range: bytes */{len}\r\n");
+            refused("416 Range Not Satisfiable", &extra, "no such range")
+        };
+
+        assert_eq!(get(&ten, "GET", ""), whole(10, "0123456789"));
+        assert_eq!(get(&ten, "HEAD", ""), whole(10, ""));
+        assert_eq!(get(&empty, "GET", ""), whole(0, ""));
+        // One range: within, at either end, and running past the end.
+        assert_eq!(get(&ten, "GET", "bytes=2-4"), part("2-4", 3, "234"));
+        assert_eq!(get(&ten, "GET", "bytes=0-0"), part("0-0", 1, "0"));
+        assert_eq!(get(&ten, "GET", "bytes=0-"), part("0-9", 10, "0123456789"));
+        assert_eq!(get(&ten, "GET", "bytes=9-"), part("9-9", 1, "9"));
+        assert_eq!(get(&ten, "GET", "bytes=-3"), part("7-9", 3, "789"));
+        assert_eq!(get(&ten, "GET", "bytes=-30"), part("0-9", 10, "0123456789"));
+        assert_eq!(get(&ten, "GET", "bytes=8-30"), part("8-9", 2, "89"));
+        assert_eq!(get(&ten, "HEAD", "bytes=2-4"), part("2-4", 3, ""));
+        // A range it doesn't read gets the whole file.
+        for range in ["bytes=0-1,5-6", "bytes=4-2", "bytes=-0", "bytes=x-", "items=0-1"] {
+            assert_eq!(get(&ten, "GET", range), whole(10, "0123456789"), "{range}");
+        }
+        // Past the end, and a file that isn't there. HEAD gets the words too, as it's always had.
+        assert_eq!(get(&ten, "GET", "bytes=10-"), past(10));
+        assert_eq!(get(&ten, "HEAD", "bytes=10-"), past(10));
+        assert_eq!(get(&empty, "GET", "bytes=0-"), past(0));
+        let none = refused("404 Not Found", "", "not found");
+        assert_eq!(get(&dir.join("none.wav"), "GET", ""), none);
+        assert_eq!(get(&dir.join("none.wav"), "HEAD", ""), none);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

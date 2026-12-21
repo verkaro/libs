@@ -2,7 +2,7 @@
 
 2026-12-20. From egzz's session, at Warren's asking. egzz (`../office-family/egzz`) is a server for
 finished websites, and this is milestone 1 of its `BRIEF-egzz.md`: what `web-http` needs before a
-site can stand on it. **Warren agreed to this plan 2026-12-20. Nothing is built yet.** Read against
+site can stand on it. **Warren agreed to this plan 2026-12-20.** Where it stands is in `PLAN.md`. Read against
 `4783a2a`.
 
 **The aim:** `web-http` can serve a public site safely, and every tool now on it keeps working. No new
