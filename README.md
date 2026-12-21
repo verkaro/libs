@@ -222,6 +222,7 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 
 - `room-sweep`: a room measured by a sine sweep: the sweep and the file played in the room, the
   suite's one deconvolution, and the IR made from a recording, kept uncut with its numbers.
+  `check`: the take judged, so a spoiled one is done again before the room is left.
 - `room-ir`: an IR made ready: true stereo folded, unit energy, its echoes without its direct
   sound. `numbers`: what it measures as, after ISO 3382-1 (RT, EDT, clarity, by octave).
 - `room-opening`: an opening between the outside and a room: its stops, its wall, its routes.

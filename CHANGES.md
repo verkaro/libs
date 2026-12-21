@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-20
 
+- `room-sweep`: `check`, a take judged OK, LOOK or REDO, line by line, moved here from irma-sweep for
+  moldymike too (its `BRIEF-moldymike.md`, step 9). The bars and the words are irma-sweep's, but that what
+  to do about the sweep is asked of the tool (`Remedy`); `flags` says it as irma-sweep does. irma-sweep
+  takes it at its next session, in place of its own `check.rs`. Added to; nothing for another tool to do.
+- `room-array`: `arrival::Heard::along`, how much of one mic's first arrival another hears, and which way
+  up: for aiming a figure-8 (the same step). Added to; nothing for a tool to do.
+- `analyze-testkit`: `field::Room::talker`, a room with the talker somewhere else (the same step). Added
+  to; nothing for a tool to do.
 - `web-http`: `send_file`, with `Pace` (the same RFC, step 6): an open file with the caller's headers
   and ETag, `Range`, `If-Range` and `HEAD`, dropping a reader that stalls and waiting for a slow one.
   `file` is as it was, to the byte. Added to; nothing for a tool to do.

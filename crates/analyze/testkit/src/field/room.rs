@@ -419,6 +419,15 @@ impl Room {
         room
     }
 
+    /// This room with the talker's mouth at `mouth`, everything as loud as it was at its source: each
+    /// mic of it heard ([`Room::hear`]) can be put in this one's [`Live`].
+    pub fn talker(&self, mouth: Point) -> Room {
+        let mut room = self.clone();
+        room.setup.mouth = mouth;
+        room.heard = room.each_mic(|m| room.hear(m));
+        room
+    }
+
     /// `f` of every mic, shared among the machine's threads.
     fn each_mic<T: Send>(&self, f: impl Fn(&Mic) -> T + Sync) -> Vec<T> {
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());

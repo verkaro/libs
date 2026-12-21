@@ -10,6 +10,7 @@
 //!   a click or a door left out only where it is (`slices.rs`). A [`Take`] holds
 //!   its IR **uncut, at its level against the sweep**, with its onset, its cut and its range as
 //!   numbers. [`Take::trimmed`] makes the cut, on the way out.
+//! - [`check`]: a take judged, OK, LOOK or REDO, line by line, with the reason and what to do.
 //!
 //! **How true it is** is measured on synthetic rooms known exactly (`src/accuracy.rs`, which
 //! pins it). With no noise and a clean speaker the uncut IR is within −90 dB of its room from
@@ -24,6 +25,7 @@
 //! The same recording, plan and mics make the same bits from the same build. `realfft` chooses a
 //! SIMD path when it runs, so bits aren't promised between machines (as `analyze-bands` says).
 
+pub mod check;
 pub mod deconvolve;
 pub mod make;
 mod slices;

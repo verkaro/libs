@@ -137,6 +137,24 @@ impl Heard {
             .sum();
         db(power.max(1e-30))
     }
+
+    /// How much of what `other` hears for a millisecond either side of `theirs` this one hears at `at`: a
+    /// ratio of amplitudes, below 0 if it's upside down. None if the other hears nothing there. A figure-8
+    /// is aimed by it against the omni beside it: it goes through nothing as the null passes the speaker, so
+    /// its sign says which side the null is on, which [`Heard::level`] can't.
+    pub fn along(&self, at: f64, other: &Heard, theirs: f64) -> Option<f64> {
+        let half = AROUND * self.rate;
+        let (from, to) = ((theirs - half).ceil() as isize, (theirs + half).floor() as isize);
+        let shift = (at - theirs).round() as isize;
+        let (mut both, mut alone) = (0.0, 0.0);
+        for k in from..=to {
+            let w = 0.5 + 0.5 * libm::cos(std::f64::consts::PI * (k as f64 - theirs) / half);
+            let v = other.get(k);
+            both += w * w * v * self.get(k + shift);
+            alone += w * w * v * v;
+        }
+        (alone > 0.0).then(|| both / alone)
+    }
 }
 
 /// How far a mic is, m, the anchor being `anchor_m` away: from when each hears the loop.

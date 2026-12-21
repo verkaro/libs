@@ -175,6 +175,12 @@ From `dexter-place` at `2a7e82203951aa31c0fd22d3afd956b63b32ff4d`
   as place did is still known, the IR uncut and at its level, the same bits twice. Place keeps
   its own: it's held as it is.
 
+From `irma-sweep` at `8225bfc` (2026-12-20), read there, for moldymike's step 9:
+
+- `crates/irma-sweep/src/check.rs`, now `room_sweep::check`, with its test. Changed: its first
+  comment, and what to do about the sweep is asked of the tool (`Remedy`), irma-sweep's own words
+  being `flags`. As it was otherwise. irma-sweep takes it at its next session.
+
 From Dexter at `e98d44f77be270380e4d086240506777ac3c62f6` (2026-11-10), with `git archive`,
 for focusrite-ctrl (Warren, 2026-11-10: contributed now, Dexter moving onto it later):
 

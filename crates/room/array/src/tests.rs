@@ -520,6 +520,16 @@ fn a_null_reads_what_it_is() {
         // A plain level would have shown far less.
         assert!(down < 15.0 || db(loud / left) < down - 5.0, "{}", db(loud / left));
     }
+    // And to a degree or so, which side of the null it's on.
+    let whole = faced.along(when.at, &omni, when.at).unwrap();
+    for off in [-25.0f64, -5.0, 0.0, 5.0, 25.0] {
+        let r = (0..3).map(|k| toward[k] * toward[k]).sum::<f64>().sqrt();
+        let (s, c) = (off.to_radians().sin(), off.to_radians().cos());
+        let aim: [f64; 3] = std::array::from_fn(|k| s * toward[k] / r + c * [1.0, 0.0, 0.0][k]);
+        let (turned, _) = hear(&Mic::new(at, aim, 0.0));
+        let read = (turned.along(when.at, &omni, when.at).unwrap() / whole).asin().to_degrees();
+        near(read, off, 1.5, "how far off the null, and which way");
+    }
     let back = [-toward[0], -toward[1], -toward[2]];
     let (behind, _) = hear(&Mic::new(at, back, 0.0));
     assert!(behind.first(when.at).unwrap().inverted);

@@ -543,6 +543,25 @@ fn a_mic_moves_while_it_runs() {
     assert!(jump(&got[1]) <= 1.1 * jump(&stayed[1]).max(jump(&moved[1])));
 }
 
+/// The talker somewhere else: heard as much later as that's further, the noise as it was.
+#[test]
+fn a_talker_moves() {
+    let mouth = plus(hard().setup().mouth, [0.0, -0.08, 0.0]);
+    let there = hard().talker(mouth);
+    let first = |r: &Room, j: usize| {
+        let h = &r.voice().nth(j).unwrap().direct;
+        (0..h.len()).max_by(|a, b| h[*a].abs().total_cmp(&h[*b].abs())).unwrap() as f64
+    };
+    for j in [0, 3] {
+        let by = |m: super::Point| super::length(super::less(hard().mics()[j].at, m));
+        let want = (by(mouth) - by(hard().setup().mouth)) / super::SOUND * RATE as f64;
+        let got = first(&there, j) - first(hard(), j);
+        assert!((got - want).abs() <= 1.0, "mic {j}: {got} frames later, not {want}");
+    }
+    let c = Conditions::hard();
+    assert_eq!(there.covariance(100.0, &c), hard().covariance(100.0, &c));
+}
+
 /// At another rate it's the same room: the same levels a hertz, the same covariance.
 fn rate_changes_nothing(rate: u32) {
     let c = Conditions::hard();
