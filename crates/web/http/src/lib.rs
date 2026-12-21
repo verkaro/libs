@@ -289,6 +289,54 @@ fn decode(raw: &str, plus: bool) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The encoding to send, of those `offered`, for an `Accept-Encoding` header: the one with the
+/// highest `q`, the first offered where two are the same. `None` is the body as it is: nothing
+/// offered is taken, or `identity` is asked for above it. A `q` that can't be read is a no.
+pub fn encoding<'a>(header: &str, offered: &[&'a str]) -> Option<&'a str> {
+    let asked: Vec<(&str, f32)> = header
+        .split(',')
+        .map(|one| {
+            let mut parts = one.split(';').map(str::trim);
+            let name = parts.next().unwrap_or_default();
+            let q = parts.find_map(|p| p.strip_prefix("q=").or_else(|| p.strip_prefix("Q=")));
+            let q =
+                q.map_or(1.0, |q| q.trim().parse().ok().filter(|q| (0.0..=1.0).contains(q)).unwrap_or(0.0));
+            (name, q)
+        })
+        .collect();
+    let named = |name: &str| asked.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|&(_, q)| q);
+    // Only what's above goes in front, so a tie stays with the one offered first.
+    let mut best = (None, 0.0);
+    for &name in offered {
+        let q = named(name).or_else(|| named("*")).unwrap_or(0.0);
+        if q > best.1 {
+            best = (Some(name), q);
+        }
+    }
+    if named("identity").is_some_and(|q| q > best.1) { None } else { best.0 }
+}
+
+/// Whether an `If-None-Match` header names `etag` (written with its quotes), so the answer is a
+/// 304: a list, or `*` for whatever there is. A weak tag matches a strong one of the same words.
+/// What follows a tag that isn't written as one isn't read: the page is sent, which is never wrong.
+pub fn etag_matches(header: &str, etag: &str) -> bool {
+    let etag = etag.strip_prefix("W/").unwrap_or(etag);
+    let mut rest = header.trim();
+    if rest == "*" {
+        return true;
+    }
+    // Not split at the commas: a tag may have one within its quotes.
+    loop {
+        rest = rest.trim_start_matches([' ', '\t', ',']);
+        let tag = rest.strip_prefix("W/").unwrap_or(rest);
+        let Some(end) = tag.strip_prefix('"').and_then(|t| t.find('"')) else { return false };
+        if &tag[..end + 2] == etag {
+            return true;
+        }
+        rest = &tag[end + 2..];
+    }
+}
+
 /// Writes a whole response and closes. HEAD gets the headers only. So does a 304, whatever `body`
 /// is, and it gives no length: a length there would be the page's own, which isn't known here.
 pub fn respond(w: &mut TcpStream, head_only: bool, code: u16, headers: &[(&str, &str)], body: &[u8]) {
@@ -489,6 +537,68 @@ mod tests {
         ] {
             assert!(!same_site(&req(host, origin)), "{host} {origin}");
         }
+    }
+
+    #[test]
+    fn the_encoding_is_chosen_by_its_q() {
+        for (header, want) in [
+            ("", None),
+            ("br", Some("br")),
+            ("gzip, deflate, br, zstd", Some("br")), // a tie: the first offered
+            ("gzip", Some("gzip")),
+            ("deflate", None),
+            ("GZip", Some("gzip")),
+            ("br;q=0", None),
+            ("br;q=0, gzip", Some("gzip")),
+            ("br;q=0.000,gzip;q=0.001", Some("gzip")),
+            ("br;q=0.5, gzip;q=0.8", Some("gzip")),
+            ("br ; q=0.8 , gzip ; Q=0.5", Some("br")),
+            ("*", Some("br")),
+            ("*;q=0", None),
+            ("br;q=0, *", Some("gzip")),
+            ("gzip, *;q=0.1", Some("gzip")),
+            ("identity", None),
+            ("identity, gzip", Some("gzip")),
+            ("identity, gzip;q=0.5", None),
+            ("identity;q=0.5, gzip", Some("gzip")),
+            ("br;q=no, gzip;q=2", None),
+            ("br;q=NaN, gzip;q=-1", None),
+            ("brr, xgzip", None),
+            (",,;q=1, ;", None),
+        ] {
+            assert_eq!(encoding(header, &["br", "gzip"]), want, "{header:?}");
+        }
+        assert_eq!(encoding("br, gzip", &["gzip", "br"]), Some("gzip"));
+        assert_eq!(encoding("br, *", &[]), None);
+    }
+
+    #[test]
+    fn an_etag_is_found_in_a_list() {
+        for (header, want) in [
+            ("", false),
+            ("*", true),
+            (" * ", true),
+            (r#""a""#, true),
+            (r#"W/"a""#, true),
+            (r#""b""#, false),
+            (r#""aa""#, false),
+            (r#""b", "a""#, true),
+            (r#""b",W/"a" , "c""#, true),
+            (r#", ,"b",,"a""#, true),
+            (r#""b,"a""#, false), // the tag is `b,`, and what follows isn't one
+            (r#""x,y", "a""#, true),
+            (r#""x, "#, false),
+            ("a", false),
+            (r#"a, "a""#, false),
+            (r#"w/"a""#, false),
+            (r#"""#, false),
+            (r#""b", *"#, false),
+            ("\"\u{e9}\", \"a\"", true),
+        ] {
+            assert_eq!(etag_matches(header, r#""a""#), want, "{header:?}");
+            assert_eq!(etag_matches(header, r#"W/"a""#), want, "{header:?}, a weak one here");
+        }
+        assert!(etag_matches(r#""x,y""#, r#""x,y""#) && !etag_matches(r#""x""#, r#""x,y""#));
     }
 
     #[test]
