@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-20
 
+- `web-http`: `read_head`, and so `read_request`, gives the whole head 5 s, as its comment said (the
+  same RFC, step 4). It was 5 s a read, so a head dripped a byte at a time held its connection for as
+  long as it liked. One too slow is now an error of kind `TimedOut`, where it was `WouldBlock`; no tool
+  looks. Nothing for a tool to do but move its pin, to have the fix.
 - `web-http`: `read_head_within`, with `Limits` and `HeadError` (the same RFC, step 3): a request's
   head within a most in bytes and a time for the whole of it, and an error that says too long, too
   slow, malformed or nothing asked. Added to; nothing for a tool to do.

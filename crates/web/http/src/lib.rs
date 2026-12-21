@@ -52,48 +52,10 @@ pub fn read_body(r: &mut BufReader<TcpStream>, req: &mut Request, max: usize) ->
 }
 
 /// Reads one request's line and headers, and leaves its body to be read: by
-/// [`copy_body`], for a body too big to keep (a file sent from a page).
+/// [`copy_body`], for a body too big to keep (a file sent from a page). They may take 1 MiB and
+/// 5 s in all. (Until 2026-12-20 the 5 s was each read's, so a head could be dripped for ever.)
 pub fn read_head(r: &mut BufReader<TcpStream>) -> io::Result<Request> {
-    r.get_ref().set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut total = 0;
-    let mut line = |r: &mut BufReader<TcpStream>| -> io::Result<String> {
-        let mut l = Vec::new();
-        let n = r.by_ref().take((MAX_HEADER - total) as u64 + 1).read_until(b'\n', &mut l)?;
-        total += n;
-        if n == 0 || total > MAX_HEADER || !l.ends_with(b"\n") {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "bad request"));
-        }
-        let s =
-            String::from_utf8(l).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "bad request"))?;
-        Ok(s.trim_end_matches(['\r', '\n']).to_string())
-    };
-    let first = line(r)?;
-    let mut parts = first.split(' ');
-    let (Some(method), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next()) else {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "bad request line"));
-    };
-    if !version.starts_with("HTTP/1.") {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "not HTTP/1"));
-    }
-    let mut headers = Vec::new();
-    loop {
-        let l = line(r)?;
-        if l.is_empty() {
-            break;
-        }
-        let Some((k, v)) = l.split_once(':') else {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "bad header"));
-        };
-        headers.push((k.trim().to_string(), v.trim().to_string()));
-    }
-    let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    Ok(Request {
-        method: method.to_string(),
-        path: path.to_string(),
-        query: query.to_string(),
-        headers,
-        body: Vec::new(),
-    })
+    Ok(read_head_within(r, Limits { bytes: MAX_HEADER, time: HEAD_TIME })?)
 }
 
 /// What a request's line and headers may take: for [`read_head_within`].
@@ -135,6 +97,17 @@ impl std::fmt::Display for HeadError {
 }
 
 impl std::error::Error for HeadError {}
+
+impl From<HeadError> for io::Error {
+    fn from(e: HeadError) -> io::Error {
+        let kind = match e {
+            HeadError::Io(e) => return e,
+            HeadError::TooSlow => io::ErrorKind::TimedOut,
+            _ => io::ErrorKind::InvalidData,
+        };
+        io::Error::new(kind, e)
+    }
+}
 
 /// Reads one request's line and headers within `limits`, and leaves its body to be read, as
 /// [`read_head`] does. The time is for the whole head: one dripped a byte at a time runs out too.
@@ -832,6 +805,47 @@ mod tests {
             let _ = s.read(&mut [0]);
         });
         assert!(matches!(got, Err(HeadError::Nothing)), "{:?}", got.err());
+    }
+
+    /// What `read_head` makes of what `client` writes, and how long it took.
+    fn plain_head(client: impl FnOnce(&mut TcpStream) + Send + 'static) -> (io::Result<Request>, Duration) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        std::thread::spawn(move || client(&mut TcpStream::connect(at).unwrap()));
+        let mut r = BufReader::new(l.accept().unwrap().0);
+        let t = Instant::now();
+        (read_head(&mut r), t.elapsed())
+    }
+
+    #[test]
+    fn read_head_takes_a_mebibyte_and_no_more() {
+        for (n, fits) in [(1 << 20, true), ((1 << 20) + 1, false)] {
+            let (got, _) = plain_head(move |s| {
+                let mut h = b"GET / HTTP/1.1\r\nX: ".to_vec();
+                h.resize(n - 4, b'a');
+                h.extend_from_slice(b"\r\n\r\n");
+                let _ = s.write_all(&h);
+            });
+            assert_eq!(
+                got.as_ref().map(|_| ()).map_err(io::Error::kind),
+                if fits { Ok(()) } else { Err(io::ErrorKind::InvalidData) }
+            );
+        }
+    }
+
+    /// Slow: it waits out the 5 s. A head dripped over 21 s was answered before 2026-12-20.
+    #[test]
+    fn read_head_gives_a_whole_head_five_seconds() {
+        if std::env::var_os("FAMILY_SLOW").is_none() {
+            eprintln!("skipped: slow, set FAMILY_SLOW=1 to run it");
+            return;
+        }
+        let (got, took) = plain_head(|s| {
+            s.write_all(b"GET / HTTP/1.1\r\nX: ").unwrap();
+            drip(s, (0..20).map(|_| b"a".to_vec()), 500 * MS);
+        });
+        assert_eq!(got.err().map(|e| e.kind()), Some(io::ErrorKind::TimedOut));
+        assert!(took >= 4900 * MS && took < 8000 * MS, "{took:?}");
     }
 
     /// A request written to a socket of its own, read back by `read_head` and `copy_body`.
