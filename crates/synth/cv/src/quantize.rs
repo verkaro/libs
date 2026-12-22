@@ -17,7 +17,7 @@ pub enum Mode {
 }
 
 /// How far under a step still counts as on it, octaves: a millionth of a cent or so. The same
-/// pitch worked out two ways (40/12, or 3 octaves and 400 cents) can differ in its last bit, and
+/// pitch worked out two ways (19/12, or an octave and 700 cents) can differ in its last bit, and
 /// [`Mode::Below`] would drop it a whole step.
 const SLIP: f64 = 1e-9;
 
