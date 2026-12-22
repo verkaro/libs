@@ -1,7 +1,8 @@
 //! A synth's contours (2026-12-14, for mogi): [`Contour`], an attack, decay, sustain and
 //! release in the curves a capacitor charging and draining makes; [`Glide`], the same lag on a
-//! pitch; [`keys`], a one-voice keyboard: which held key sounds, and when the contours
-//! start again; and [`keyer`], an organ key's fade in and out.
+//! pitch; [`slope`], a function generator: a slew, an envelope or an LFO, by its mode;
+//! [`keys`], a one-voice keyboard: which held key sounds, and when the contours start again;
+//! and [`keyer`], an organ key's fade in and out.
 //!
 //! **What a time means.** A curve that only approaches its end has no length of its own, so:
 //!
@@ -9,7 +10,8 @@
 //!   there);
 //! - a decay's, a release's and a glide's is to cover 99 parts in 100 of the way.
 //!
-//! Where an instrument's figures mean something else, its player converts.
+//! Where an instrument's figures mean something else, its player converts. [`slope`]'s header says
+//! what its times mean, which may move every sample.
 //!
 //! Times are turned into steps when they're set, through `libm`; a sample is then plain
 //! arithmetic, the same bits on every machine at any block size. Nothing allocates, so it all
@@ -21,6 +23,9 @@ pub mod keyer;
 #[cfg(test)]
 mod keyer_tests;
 pub mod keys;
+pub mod slope;
+#[cfg(test)]
+mod slope_tests;
 #[cfg(test)]
 mod tests;
 

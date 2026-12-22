@@ -1283,8 +1283,11 @@ dependencies = [
 name = "synth-env"
 version = "0.1.0"
 dependencies = [
+ "core-rng",
  "core-units",
+ "dsp-control",
  "libm",
+ "synth-osc",
 ]
 
 [[package]]

@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-env`: a function generator, `slope::Slope`: a slew, an AD, an AR or a cycle, each way in a curve and
+  a time of its own, which may move every sample (`BRIEF-lunchbox-libs.md`, step S4). `Contour`, `Glide`,
+  `keys` and `keyer` are as they were. Nothing for a tool to do. The crate depends on `dsp-control` and
+  `synth-osc` now.
 - `synth-osc`: hard sync, `sync::Synced`, reset by a master's cycle and one sample behind it, and
   `Osc::wrapped`, where in the last step a cycle ended (`BRIEF-lunchbox-libs.md`, step S3). `Osc::next` and
   `next_tz` give the bits they did. Nothing for a tool to do.

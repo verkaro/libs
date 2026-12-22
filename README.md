@@ -226,9 +226,10 @@ and gives the same bits on every machine.
   as saws built from them.
 - `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton
   step a sample; its own tone on the key; a linear mode for measuring.
-- `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; and a
-  one-voice keyboard's note priority, single or multiple triggering and sustain pedal; and an
-  organ key's keyer, rising and falling by dB.
+- `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; `slope`,
+  a function generator: slew, AD, AR or cycling, linear, exponential or logarithmic, its times free
+  to move every sample; a one-voice keyboard's note priority, single or multiple triggering and
+  sustain pedal; and an organ key's keyer, rising and falling by dB.
 - `synth-cv`: a rack's arithmetic: VCAs by a law, mixing, scaling, ring and AM, pitch in octaves
   and Buchla's 1.2 V, and pitch quantized to a scale.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
