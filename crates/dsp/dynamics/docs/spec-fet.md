@@ -191,6 +191,6 @@ as commonly published, not checked (decision 1). The `in` switch's short label i
   judged against −57 and −70; every other control of every unit keeps −80. On those two the line
   can't see a click quieter than that above 4 kHz; the step check (no step over 1.1 times the held
   ends') still covers them, and the same `Ramp` passes at −80 on the optical's Gain.
-- **The rigs are written once** (`src/rigs.rs`): the stepped sine streamed a step at a time
+- **The rigs are written once** (`src/rigs.rs`; `analyze_testkit::rigs` since 2026-12-22): the stepped sine streamed a step at a time
   (`each_step`, `read_tail`), a control's grid for a held key (`grid`), the denormal timing
   (`tail`) and `same`, gathered there from the units' tests in this step.

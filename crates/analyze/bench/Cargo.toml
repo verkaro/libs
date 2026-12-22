@@ -6,21 +6,31 @@ license.workspace = true
 rust-version.workspace = true
 description = "Measuring hardware against a model: known signals played and recorded sample-locked over JACK, each capture checked at once, and captures reduced to figures and pictures the same way for the unit and for a model"
 
+# The client is the `jack` module, on by default: `default-features = false` gives the signals and
+# the measuring alone, and links no libjack (assay's milestone 1, 2026-12-22).
+[features]
+default = ["jack"]
+jack = ["dep:dsp-conv", "dep:jack", "dep:jack-client", "dep:rtrb"]
+
 [dependencies]
 core-units.workspace = true
-dsp-conv.workspace = true
+dsp-conv = { workspace = true, optional = true }
 analyze-testkit.workspace = true
-jack-client.workspace = true
+jack-client = { workspace = true, optional = true }
 core-keep.workspace = true
 room-sweep.workspace = true
 file-wav.workspace = true
-jack.workspace = true
+jack = { workspace = true, optional = true }
 libm.workspace = true
 realfft.workspace = true
-rtrb.workspace = true
+rtrb = { workspace = true, optional = true }
 serde.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
 dsp-biquad.workspace = true
 jack-server.workspace = true
+
+[[test]]
+name = "dummy"
+required-features = ["jack"]

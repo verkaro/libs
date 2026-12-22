@@ -179,13 +179,15 @@ as it was built.
 
 ## The test rigs every unit uses
 
-In each crate's tests, from `as-envelope` (`signal`, `corpus`, `measure`). Write them once per crate
-(the EQ's and `as-dynamics`' are the two), not once per test.
+In `analyze-testkit`, as `rigs`, one copy for every crate (2026-12-22, assay's milestone 1; until
+then each crate wrote its own). A unit's tests implement `rigs::Unit` for it and call them, with
+`analyze-testkit`'s `signal`, `corpus` and `measure`. A check a second unit would want goes in there,
+not in the crate's tests.
 
 - **Block sizes:** the same input and settings stream through blocks of 1, 64 and 1,024, bit for bit
   equal (`to_bits` on every sample).
 - **Twice:** a run repeated on a fresh unit, bit for bit equal.
-- **Non-finite:** `as_envelope::signal::torture` and silence, DC at ±1, full-scale noise, and a
+- **Non-finite:** `analyze_testkit::signal::torture` and silence, DC at ±1, full-scale noise, and a
   −300 dBFS tail: every output sample finite.
 - **A held key:** a 1 kHz sine at −12 dBFS, with a setting changed every 2 ms for a second (the
   control swept across its whole range and back by fine steps). Passes if:

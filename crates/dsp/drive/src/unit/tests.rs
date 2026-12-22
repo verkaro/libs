@@ -3,16 +3,10 @@
 use super::*;
 use analyze_testkit::corpus::{impacts, speech};
 use analyze_testkit::measure::{dc, null, peak, thd, tone, worst_product, worst_product_below};
+use analyze_testkit::rigs::{self, same};
 use analyze_testkit::signal::sine;
 use analyze_testkit::{db, level};
-use rigs::same;
 use std::f64::consts::PI;
-
-// The rigs, written once for the shaping units: shared as a file until they move to
-// `analyze-testkit` (assay's milestone 1), not copied.
-#[allow(dead_code)]
-#[path = "../../../dynamics/src/rigs.rs"]
-mod rigs;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 /// Where a 1 kHz tone's folded harmonics miss its own harmonics (at 48 kHz they can't be told).

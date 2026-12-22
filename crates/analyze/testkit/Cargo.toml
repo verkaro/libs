@@ -10,6 +10,7 @@ description = "Acceptance tests for audio processing: test signals, a synthetic 
 core-rng.workspace = true
 core-units.workspace = true
 dsp-biquad.workspace = true
+dsp-control.workspace = true
 room-sweep.workspace = true
 libm.workspace = true
 realfft.workspace = true

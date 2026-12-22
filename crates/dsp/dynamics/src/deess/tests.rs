@@ -1,8 +1,9 @@
 //! `docs/spec-deess.md`, "Pinned by tests".
 
 use super::*;
-use crate::rigs::{self, level, same};
+use analyze_testkit::level;
 use analyze_testkit::measure::tone;
+use analyze_testkit::rigs::{self, same};
 use analyze_testkit::signal::{Rng, sine};
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];

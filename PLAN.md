@@ -234,6 +234,10 @@ move, never copied from one tool to another.
   `Crush` unit at 4× (an advisor is asked, by the brief). C3 (futz's stage) waits on the survey's
   steps 1 and 3, C4 (the checks as assay specs) on assay's milestone 1. Modulation
   (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1 after C2; its M0 is done, in solana.
+- **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
+  milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
+  `analyze-testkit`, and `analyze-bench`'s `jack` feature. Next: B, the new probes and measures, then
+  `analyze-probe`'s plan, gates, checks and report.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waits on

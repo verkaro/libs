@@ -418,3 +418,8 @@ Written for moldymike, 2026-12-19, not moved:
   (2026-12-19).
   `testdata/reach_reference.txt` is moldymike's `array_reference.py`'s output, by
   `reach_reference.py` beside it. No GPL code read.
+
+Moved within libs, 2026-12-22, for assay:
+
+- `crates/analyze/testkit/src/rigs.rs`: the shaping units' checks, out of `crates/dsp/dynamics/src/rigs.rs`,
+  written here 2026-11-12.

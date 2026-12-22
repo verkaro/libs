@@ -25,8 +25,6 @@ pub mod gate;
 pub mod opto;
 
 #[cfg(test)]
-mod rigs;
-#[cfg(test)]
 mod tests;
 
 /// The most reduction any unit takes, in dB.

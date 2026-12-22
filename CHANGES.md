@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-22
 
+- `analyze-testkit`: a new module, `rigs`, the checks every shaping unit passes (assay's milestone 1): `Unit`,
+  `blocks`, `finite` and its `trials`, `linked`, `held_key` and its kin, `grid`, `tail`, `same`, and the
+  stepped sine, DC step and burst. Moved out of `dsp-dynamics`' tests; `dsp-eq`'s own copy is gone, and
+  `dsp-drive` no longer takes the file by its path. `held_key_on` takes a signal longer than
+  `held_key_len`, and gives back what it found (`Held`). The crate depends on `dsp-control` now. Added to;
+  nothing for a tool to do. A new unit's tests use these rather than write their own.
+- `analyze-bench`: its JACK client is behind a `jack` feature, on by default, so nothing changes for a tool that
+  names the crate plainly. `default-features = false` leaves out `jack`, `jack-client` and libjack.
 - `file-wav`: `info` reads a WAV's header alone: its rate, channels, bits, length and the loops in its `smpl`
   chunk (sfztidy's step 8). It takes 8-bit files, which `Reader` still doesn't. Added to; nothing for a tool
   to do.

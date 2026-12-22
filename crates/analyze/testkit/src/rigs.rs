@@ -1,21 +1,23 @@
-//! The test rigs, written once for the three units (`docs/spec.md`, "The rigs, written once", and
-//! `specs/shared.md`, "The test rigs every unit uses").
+//! The rigs: the checks every shaping unit passes, whatever it does (`specs/shared.md`, "The test
+//! rigs every unit uses"). A unit's tests implement [`Unit`] for it and call them; each panics,
+//! saying what it found, when the unit fails.
+//!
+//! Moved here 2026-12-22 from `dsp-dynamics`' tests, where they were written for its three units
+//! (2026-11-12), when `dsp-eq` had a copy of its own and `dsp-drive` took the file by its path
+//! (assay's milestone 1).
 
-use analyze_testkit::measure::{spectrum, tone};
-use analyze_testkit::signal::{faded, noise, sine, torture};
+use crate::measure::{spectrum, tone};
+use crate::signal::{faded, noise, sine, torture};
+use core_units::{db_to_gain as level, gain_to_db_floored as db};
 use dsp_control::{Control, Kind, Size};
 
 /// What a rig drives: any unit, one channel or two, with its reduction read after a block.
 pub trait Unit {
     fn process(&mut self, x: &mut [f64]);
     fn process2(&mut self, l: &mut [f64], r: &mut [f64]);
-    /// The reduction at the last block's end, in dB.
+    /// The reduction at the last block's end, in dB: 0 for a unit that takes nothing away by level.
     fn gr_db(&self) -> f64;
 }
-
-pub use core_units::db_to_gain as level;
-
-pub use core_units::gain_to_db_floored as db;
 
 /// One level of the stepped sine: its input in dBFS and where to read it.
 #[derive(Clone, Copy, Debug)]
@@ -124,9 +126,9 @@ pub fn blocks<U: Unit>(make: impl Fn() -> U, apply: impl Fn(&mut U, usize), l: &
     }
 }
 
-/// The torture set, silence, DC at ±1, full-scale noise and a −300 dBFS tail: every output finite,
-/// one channel and two.
-pub fn finite<U: Unit>(make: impl Fn() -> U, rate: u32) {
+/// What [`finite`] plays, each a name and a second of it: the torture set, silence, DC at ±1,
+/// full-scale noise and a −300 dBFS tail.
+pub fn trials(rate: u32) -> Vec<(&'static str, Vec<f64>)> {
     let n = rate as usize;
     let mut signals = torture(rate, 1.0);
     signals.push(("silence", vec![0.0; n]));
@@ -134,7 +136,12 @@ pub fn finite<U: Unit>(make: impl Fn() -> U, rate: u32) {
     signals.push(("DC −1", vec![-1.0; n]));
     signals.push(("full-scale noise", noise(n, 1.0, 9)));
     signals.push(("−300 dBFS", noise(n, 1e-15, 4)));
-    for (name, x) in signals {
+    signals
+}
+
+/// The [`trials`], every output finite, one channel and two.
+pub fn finite<U: Unit>(make: impl Fn() -> U, rate: u32) {
+    for (name, x) in trials(rate) {
         let mut y = x.clone();
         run(&mut make(), &mut y, None, 256);
         assert!(y.iter().all(|v| v.is_finite()), "{name}");
@@ -194,10 +201,22 @@ pub fn loudest_above(y: &[f64], from: usize, rate: u32, above: f64) -> f64 {
     worst
 }
 
-/// How long a held key's signal is: a quarter second, a second of changes, half a second.
+/// How long a held key's signal is at least: a quarter second, a second of changes, half a second.
 pub fn held_key_len(rate: u32) -> usize {
     let r = rate as usize;
     r / 4 + (0.002 * rate as f64) as usize * 500 + r / 2
+}
+
+/// What a held key gave ([`held_key_on`]).
+#[derive(Clone, Debug)]
+pub struct Held {
+    /// The output, as long as the signal.
+    pub out: Vec<f64>,
+    /// The largest sample-to-sample difference, and the most allowed.
+    pub step: f64,
+    pub bound: f64,
+    /// The loudest bin above the line's frequency, in dBFS.
+    pub burst: f64,
 }
 
 /// `specs/shared.md`'s held key: a 1 kHz sine at −12 dBFS, faded in, `set` with each value of
@@ -207,6 +226,11 @@ pub fn held_key_len(rate: u32) -> usize {
 /// 2026-11-12: the FET's stage reads −60 at Input +40 with nothing moving; the line is for clicks,
 /// not colour). `after` is handed the unit 50 ms after the last setting, for the unit's own check
 /// that the last setting holds.
+///
+/// **What it misses** (found 2026-12-22): 2 ms is two whole cycles of 1 kHz at 48 and 96 kHz, so every
+/// change lands on a zero crossing, where a gain that jumps clicks least. An unramped gain moved by 1 dB
+/// passes at 48 kHz; at 44.1, where the changes drift through the cycle, 0.5 dB is caught. So a unit is
+/// run at 44.1 kHz too.
 pub fn held_key<U: Unit>(
     make: impl Fn() -> U,
     set: impl Fn(&mut U, f64),
@@ -235,10 +259,10 @@ pub fn held_key_between<U: Unit>(
     held_key_by(&x, 4000.0, make, set, after, rate, path, between, what);
 }
 
-/// The held key on a signal of the unit's own ([`held_key_len`] long), the burst checked above
-/// `above` Hz. A switch's path (eight distinct values or fewer) bounds the steps by every position
-/// held, not its ends alone: the loudest may be in the middle (the de-esser's Listen band, the
-/// optical's 2:1).
+/// The held key on a signal of the unit's own ([`held_key_len`] long, or longer for a unit's own
+/// check of what comes after), the burst checked above `above` Hz. A switch's path (eight distinct
+/// values or fewer) bounds the steps by every position held, not its ends alone: the loudest may be
+/// in the middle (the de-esser's Listen band, the optical's 2:1).
 #[allow(clippy::too_many_arguments)]
 pub fn held_key_on<U: Unit>(
     x: &[f64],
@@ -249,8 +273,8 @@ pub fn held_key_on<U: Unit>(
     rate: u32,
     path: &[f64],
     what: &str,
-) {
-    held_key_by(x, above, make, set, after, rate, path, &[], what);
+) -> Held {
+    held_key_by(x, above, make, set, after, rate, path, &[], what)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -264,10 +288,10 @@ fn held_key_by<U: Unit>(
     path: &[f64],
     between: &[f64],
     what: &str,
-) {
+) -> Held {
     let r = rate as usize;
     let (pre, hop, changes) = (r / 4, (0.002 * rate as f64) as usize, 500);
-    assert_eq!(x.len(), held_key_len(rate));
+    assert!(x.len() >= held_key_len(rate), "too short for a held key");
     let x = x.to_vec();
     let held = |v: f64| {
         let mut u = make();
@@ -318,6 +342,7 @@ fn held_key_by<U: Unit>(
     let line = if base < -80.0 { -80.0 } else { base + room };
     eprintln!("held key {what} at {rate}: held still {base:.1} dB above {above} Hz, the line {line:.1}");
     assert!(burst < line, "{what} at {rate}: {burst:.1} dB above {above} Hz, the line {line:.1}");
+    Held { out: y, step, bound, burst }
 }
 
 /// A control's grid by fine steps, its low end to its high end and back: a held key's path.
@@ -358,4 +383,96 @@ pub fn tail<U: Unit>(u: &mut U, lead: &[f64], rate: u32) {
     let (start, end) = (median(&times[..40]), median(&times[times.len() - 90..]));
     eprintln!("a block: {start} ns at the start, {end} ns at the end");
     assert!(end < 2 * start.max(1), "{end} ns against {start}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Where a held key's changes drift through the sine's cycle.
+    const RATE: u32 = 44_100;
+
+    /// A gain that moves at once when it's set, so a held key clicks; and, asked to, does what each
+    /// rig is there to catch.
+    #[derive(Clone, Copy, Default)]
+    struct Plain {
+        gain: f64,
+        /// Ramps the gain over a block, whatever its length.
+        by_block: bool,
+        /// Not a number on a block quieter than −290 dBFS and not silent.
+        nan_when_quiet: bool,
+    }
+
+    impl Unit for Plain {
+        fn process(&mut self, x: &mut [f64]) {
+            let n = x.len() as f64;
+            let peak = crate::measure::peak(x);
+            let quiet = peak > 0.0 && peak < level(-290.0);
+            for (k, v) in x.iter_mut().enumerate() {
+                let g = if self.by_block { self.gain * k as f64 / n } else { self.gain };
+                *v = if quiet && self.nan_when_quiet { f64::NAN } else { *v * g };
+            }
+        }
+        fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+            self.process(l);
+            self.process(r);
+        }
+        fn gr_db(&self) -> f64 {
+            0.0
+        }
+    }
+
+    fn half() -> Plain {
+        Plain { gain: 0.5, ..Plain::default() }
+    }
+
+    fn held(path: &[f64]) {
+        held_key(half, |u, v| u.gain = v, |u, v| assert_eq!(u.gain, v), RATE, path, "gain");
+    }
+
+    #[test]
+    fn the_stepped_sine_reads_a_plain_gain() {
+        for rate in [44_100, 48_000, 96_000] {
+            let (x, steps) = stepped_sine(rate, 0.2);
+            let mut y = x.clone();
+            Plain { gain: level(-6.0), ..half() }.process(&mut y);
+            for (i, o) in read_steps(&y, rate, &steps) {
+                assert!((o - i + 6.0).abs() < 0.001, "{rate} at {i}: {o}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_plain_gain_passes() {
+        let x = noise(4096, 0.5, 1);
+        blocks(half, |_, _| {}, &x, &x);
+        finite(half, RATE);
+        held(&[0.5]);
+    }
+
+    #[test]
+    #[should_panic(expected = "block 1, two false")]
+    fn a_unit_that_hears_its_blocks_is_caught() {
+        let x = noise(4096, 0.5, 1);
+        blocks(|| Plain { by_block: true, ..half() }, |_, _| {}, &x, &x);
+    }
+
+    #[test]
+    #[should_panic(expected = "−300 dBFS")]
+    fn a_unit_that_loses_a_quiet_tail_is_caught() {
+        finite(|| Plain { nan_when_quiet: true, ..half() }, RATE);
+    }
+
+    #[test]
+    #[should_panic(expected = "a step of")]
+    fn a_unit_that_steps_is_caught() {
+        held(&[0.1, 1.0]);
+    }
+
+    /// Steps too small for the step check, heard above 4 kHz.
+    #[test]
+    #[should_panic(expected = "dB above 4000 Hz")]
+    fn a_unit_that_zips_is_caught() {
+        held(&(0..=48).map(|i| level(-0.5 * (i - 24i32).abs() as f64)).collect::<Vec<_>>());
+    }
 }
