@@ -583,3 +583,53 @@ fn the_first_audio_and_its_format_stand() {
     fs::write(&path, riff(&[(b"data", data), (b"fmt ", fmt_chunk(1, 1, 48_000, 16))])).unwrap();
     assert!(Reader::open_any(&path).is_err());
 }
+
+/// A `smpl` chunk that says it has `said` loops.
+fn smpl(said: u32, loops: &[(u32, u32)]) -> Vec<u8> {
+    let head = [0, 0, 20833, 60, 0, 0, 0, said, 0];
+    let each = loops.iter().flat_map(|&(start, end)| [0, 0, start, end, 0, 0]);
+    head.into_iter().chain(each).flat_map(u32::to_le_bytes).collect()
+}
+
+#[test]
+fn a_header_says_the_length_the_rate_and_the_loops() {
+    let dir = Scratch::new("wav-info");
+    let path = dir.join("a.wav");
+    let of = |chunks: &[(&[u8; 4], Vec<u8>)]| {
+        fs::write(&path, riff(chunks)).unwrap();
+        info(&path)
+    };
+    let (start, end) = (3, 9);
+    // After the samples, as most have it, and before them.
+    let data = (b"data", vec![0; 60]);
+    let one = Info { rate: 44100, channels: 2, bits: 24, frames: 10, loops: vec![Loop { start, end }] };
+    let head = (b"fmt ", fmt_chunk(1, 2, 44100, 24));
+    assert_eq!(of(&[head.clone(), data.clone(), (b"smpl", smpl(1, &[(3, 9)]))]).unwrap(), one);
+    assert_eq!(of(&[head.clone(), (b"smpl", smpl(1, &[(3, 9)])), data.clone()]).unwrap(), one);
+    // One past the samples is as the file has it. One that isn't there, or is cut short, isn't read.
+    let loops = |smpl: Vec<u8>| of(&[head.clone(), data.clone(), (b"smpl", smpl)]).unwrap().loops;
+    assert_eq!(loops(smpl(2, &[(3, 9), (0, 4_000_000_000)]))[1].end, 4_000_000_000);
+    assert_eq!(loops(smpl(u32::MAX, &[(3, 9)])).len(), 1);
+    assert_eq!(loops(smpl(0, &[(3, 9)])), []);
+    assert_eq!(loops(smpl(1, &[(3, 9)])[..59].to_vec()), []);
+    assert_eq!(loops(vec![1; 35]), []);
+    assert_eq!(of(&[head, data]).unwrap().loops, []);
+    // 8-bit, which the Reader refuses.
+    let eight = of(&[(b"fmt ", fmt_chunk(1, 1, 22050, 8)), (b"data", vec![128; 7])]).unwrap();
+    assert_eq!((eight.frames, eight.bits, eight.rate), (7, 8, 22050));
+    assert!(Reader::open_any(&path).is_err());
+    // A compressed one's length isn't known from its bytes.
+    let adpcm = of(&[(b"fmt ", fmt_chunk(2, 1, 44100, 4)), (b"data", vec![0; 512])]);
+    assert_eq!(adpcm.unwrap_err().to_string(), "a.wav: unsupported sample format (2, 4 bits)");
+    fs::write(&path, "no").unwrap();
+    assert_eq!(info(&path).unwrap_err().to_string(), "a.wav: not a WAV file");
+}
+
+#[test]
+fn a_header_alone_agrees_with_the_reader() {
+    for name in ["f32", "s16", "s24", "s24-odd"] {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("testdata/{name}.wav"));
+        let (i, r) = (info(&path).unwrap(), Reader::open_any(&path).unwrap());
+        assert_eq!((i.frames, i.rate, i.channels, i.bits), (r.frames(), r.rate(), r.channels(), r.bits()));
+    }
+}

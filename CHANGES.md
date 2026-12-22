@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-22
 
+- `file-wav`: `info` reads a WAV's header alone: its rate, channels, bits, length and the loops in its `smpl`
+  chunk (sfztidy's step 8). It takes 8-bit files, which `Reader` still doesn't. Added to; nothing for a tool
+  to do.
 - `core-resolve`: `one_slip` is public, for a tool whose names aren't a table `resolve` can take (sfztidy's
   have numbers in them). Added to; nothing for a tool to do.
 - `file-sfz`: `resolve::Opcode::known` gives the documentation's name for an opcode, and the numbers in it,
