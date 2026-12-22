@@ -13,6 +13,8 @@
 //!   gated into phrases).
 //! - [`field`]: several mics in a room, every part known: a voice, the room tone and each mic's own
 //!   noise, in an ideal room and a hard one (2026-12-19, for moldymike).
+//! - [`rigs`]: the checks every shaping unit passes: the same bits at any block size, finite, no
+//!   click on a held key, no slower on a tail (2026-12-22, out of `dsp-dynamics`' tests).
 //! - [`rooms`]: impulse responses whose echoes or decay are known (2026-12-16, for loot).
 //! - [`strikes`]: coins, a till, a tear and others, with the frame of every strike in them, and a
 //!   sound that counts its own frames (2026-12-16, for loot).
@@ -20,6 +22,7 @@
 pub mod corpus;
 pub mod field;
 pub mod measure;
+pub mod rigs;
 pub mod rooms;
 pub mod signal;
 pub mod strikes;

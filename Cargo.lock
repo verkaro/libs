@@ -93,6 +93,23 @@ name = "analyze-pitch"
 version = "0.1.0"
 
 [[package]]
+name = "analyze-probe"
+version = "0.1.0"
+dependencies = [
+ "analyze-bench",
+ "analyze-defects",
+ "analyze-loudness",
+ "analyze-testkit",
+ "core-keep",
+ "core-scratch",
+ "core-units",
+ "libm",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "analyze-speech"
 version = "0.1.0"
 dependencies = [
@@ -109,9 +126,11 @@ dependencies = [
  "core-rng",
  "core-units",
  "dsp-biquad",
+ "dsp-control",
  "libm",
  "realfft",
  "room-sweep",
+ "synth-osc",
 ]
 
 [[package]]
@@ -417,6 +436,7 @@ dependencies = [
 name = "dsp-dynamics"
 version = "0.1.0"
 dependencies = [
+ "analyze-probe",
  "analyze-testkit",
  "core-units",
  "dsp-biquad",
@@ -430,6 +450,7 @@ dependencies = [
 name = "dsp-eq"
 version = "0.1.0"
 dependencies = [
+ "analyze-probe",
  "analyze-testkit",
  "core-units",
  "dsp-biquad",

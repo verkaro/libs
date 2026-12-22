@@ -2,17 +2,13 @@
 
 use super::*;
 use analyze_testkit::corpus::{impacts, speech};
-use analyze_testkit::measure::{dc, null, peak, thd, tone, worst_product, worst_product_below};
+use analyze_testkit::measure::{
+    self, dc, loop_area, null, peak, thd, tone, worst_product, worst_product_below,
+};
+use analyze_testkit::rigs::{self, same};
 use analyze_testkit::signal::sine;
 use analyze_testkit::{db, level};
-use rigs::same;
 use std::f64::consts::PI;
-
-// The rigs, written once for the shaping units: shared as a file until they move to
-// `analyze-testkit` (assay's milestone 1), not copied.
-#[allow(dead_code)]
-#[path = "../../../dynamics/src/rigs.rs"]
-mod rigs;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 /// Where a 1 kHz tone's folded harmonics miss its own harmonics (at 48 kHz they can't be told).
@@ -55,11 +51,8 @@ fn settled(rate: u32, s: &Settings, hz: f64, amp: f64) -> Vec<f64> {
 
 /// Each harmonic's level against the fundamental's, dB, from the second up.
 fn harmonics(y: &[f64], hz: f64, rate: u32) -> Vec<(usize, f64)> {
-    let h1 = tone(y, hz, rate, 0, y.len()).0;
-    (2..)
-        .take_while(|&n| n as f64 * hz < rate as f64 / 2.0)
-        .map(|n| (n, db(tone(y, n as f64 * hz, rate, 0, y.len()).0 / h1)))
-        .collect()
+    let h = measure::harmonics(y, hz, rate, 0, y.len(), usize::MAX);
+    (2..).zip(&h[1..]).map(|(n, (a, _))| (n, db(a / h[0].0))).collect()
 }
 
 /// What the unit should be, written out plainly: `twice` three times up, the curve averaged, and
@@ -284,17 +277,11 @@ fn loop_of(s: &Settings) -> (Vec<f64>, Vec<f64>) {
     (x[from..from + cycle].to_vec(), y[from + LATENCY..from + LATENCY + cycle].to_vec())
 }
 
-/// The area inside the loop the output draws against the input.
-fn area(x: &[f64], y: &[f64]) -> f64 {
-    let n = x.len();
-    0.5 * (0..n).map(|i| x[i] * y[(i + 1) % n] - x[(i + 1) % n] * y[i]).sum::<f64>().abs()
-}
-
 #[test]
 fn the_loop_is_shut_but_for_the_blocker() {
     for v in [Voicing::Soft, Voicing::Hard, Voicing::Fold] {
         let (x, y) = loop_of(&with(v, 20.0));
-        let a = area(&x, &y);
+        let a = loop_area(&x, &y);
         eprintln!("{v:?}: the loop's area {a:.2e}");
         assert!(a < 3e-3, "{v:?}: {a}");
     }
@@ -309,7 +296,7 @@ fn the_loop_is_shut_but_for_the_blocker() {
     let (c, d) = (libm::cos(w), libm::sin(w));
     let turn = libm::atan2(-h.b1 * d, h.b0 + h.b1 * c) - libm::atan2(-h.a1 * d, 1.0 + h.a1 * c);
     let want = PI * amp * y1 * h.gain(20.0, R as f64) * libm::sin(turn);
-    let got = area(&x, &y);
+    let got = loop_area(&x, &y);
     eprintln!("lopsided: the loop's area {got:.4e}, the blocker's {want:.4e}, {:.2}°", turn.to_degrees());
     assert!((got / want - 1.0).abs() < 0.1, "{got} against {want}");
 }

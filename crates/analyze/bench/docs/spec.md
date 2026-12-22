@@ -257,6 +257,8 @@ advisor (Fable 5.2) or to Warren as the step went.
 - **The reduction over time** reads the largest sample in each half cycle of the tone; attack and
   release are the time to move 63% of the way from where the reduction was to where it settled
   (the mean of its last 10 ms), between half cycles on a line.
+- **The `jack` feature** (2026-12-22, for assay): the client, and all it needs of JACK, is behind it,
+  on by default. `default-features = false` gives the signals and the measuring, with no libjack.
 - **The JACK client** stays open for a sitting, so Warren's patches last between captures. A
   capture goes to JACK's thread in a box through a ring of one and comes back through another;
   it isn't reattached mid-capture (it says JACK went away, and the front opens the bench again).

@@ -122,7 +122,8 @@ the de-esser, `held` for the optical).
 
 ## The rigs, written once
 
-In `dsp-dynamics`' tests, from `analyze-testkit`, used by all three units:
+In `analyze-testkit`'s `rigs` since 2026-12-22, with the EQ's and Drive's (in this crate's tests
+before that), used by all three units:
 
 - **The stepped sine:** 1 kHz from −60 to 0 dBFS in 1 dB steps, each held for a time the unit says,
   the steady output level taken over the step's last 100 ms by `measure::tone` (the fundamental, so
@@ -157,7 +158,8 @@ In `dsp-dynamics`' tests, from `analyze-testkit`, used by all three units:
 
 ## As built (step 4, 2026-11-12)
 
-The core is `src/lib.rs`; the rigs `src/rigs.rs`, test-only, for the units' tests to share; the
+The core is `src/lib.rs`; the rigs `src/rigs.rs`, test-only, for the units' tests to share
+(`analyze_testkit::rigs` since 2026-12-22, with their own tests); the
 core's tests `src/tests.rs`, on a test unit built from the core alone (a feedback compressor with a
 peak detector, its threshold ramped, a make-up gain and In).
 

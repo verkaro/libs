@@ -9,6 +9,40 @@ the git log.
 - `synth-cv`: a new crate, `synth`, a modular rack's arithmetic: a VCA by a linear or an exponential law,
   `mix`, `scale`, `offset`, `ring`, `am`, a pitch in octaves as Hz or Buchla's volts, and `quantize` to a
   scale (`BRIEF-lunchbox-libs.md`, step S1; for lunchbox). Nothing for a tool to do.
+- `analyze-probe`: `self_test`, the engine on processes whose answers are known, at one of
+  `SELF_TEST_RATES`: a `Known` for each, with what was wanted, what was read and how far off (assay's
+  milestone 1, session C). A sweep is reduced once a run, however many points read it. Added to; nothing
+  for a tool to do.
+- `analyze-testkit`: `rigs::Held` has `at`, the first sample that stepped too far, and its fault says so.
+  Nothing for a tool to do, unless it writes a `Held` out in full.
+- `dsp-eq`, `dsp-dynamics`: their tests also run the EQ, the FET, the optical and the de-esser through
+  `analyze-probe`, held to their specs' figures. Nothing for a tool to do.
+- `analyze-probe`: new. An audio process measured against a written spec, in-process: a `Plan` read strictly
+  from TOML, `run` on a unit, and a `Report` with pass, fail or invalid for each check, as JSON (assay's
+  milestone 1, session B). It takes `analyze-bench` without `jack`. Nothing for a tool to do.
+- `analyze-testkit`: new probes in `signal` (`pink`, `twin` with `ccif` and `smpte`, `multitone`, `loop_tone`,
+  `stereo_set`, and `whole_cycles` and `telling` to choose a tone's length and frequency) and new measures in
+  `measure` (`harmonics`, `even_odd`, `thd_n`, `beside`, `products`, `rms`, `rms_a`, `response`, `latency`,
+  `transfer`, `loop_area`, `fit_knee`, `envelope`, `track`, `cents`, `modulation`). It depends on `synth-osc`
+  now, for its pink filter. Added to; nothing for a tool to do.
+- `analyze-testkit`: **the held key's tone is 997 Hz** (`rigs::HELD_HZ`), not 1 kHz, whose zero crossings every
+  change fell on at 48 and 96 kHz, so an unramped gain could pass. Every unit in libs passes it as it is. A
+  tool whose own unit uses `rigs::held_key` may find one that doesn't: that unit clicks. A test that makes its
+  own tone for `held_key_on` should use `HELD_HZ`.
+- `analyze-testkit`: each rig has one beside it that gives back what it found and doesn't panic: `try_blocks`,
+  `try_finite`, `try_linked`, `try_held_key` with `Held::check`, `time_tail`. `Held` has two more fields,
+  `line` and `above`. Nothing for a tool to do.
+- `analyze-testkit`: a new module, `rigs`, the checks every shaping unit passes (assay's milestone 1): `Unit`,
+  `blocks`, `finite` and its `trials`, `linked`, `held_key` and its kin, `grid`, `tail`, `same`, and the
+  stepped sine, DC step and burst. Moved out of `dsp-dynamics`' tests; `dsp-eq`'s own copy is gone, and
+  `dsp-drive` no longer takes the file by its path. `held_key_on` takes a signal longer than
+  `held_key_len`, and gives back what it found (`Held`). The crate depends on `dsp-control` now. Added to;
+  nothing for a tool to do. A new unit's tests use these rather than write their own.
+- `analyze-bench`: its JACK client is behind a `jack` feature, on by default, so nothing changes for a tool that
+  names the crate plainly. `default-features = false` leaves out `jack`, `jack-client` and libjack.
+- `file-wav`: `info` reads a WAV's header alone: its rate, channels, bits, length and the loops in its `smpl`
+  chunk (sfztidy's step 8). It takes 8-bit files, which `Reader` still doesn't. Added to; nothing for a tool
+  to do.
 - `core-resolve`: `one_slip` is public, for a tool whose names aren't a table `resolve` can take (sfztidy's
   have numbers in them). Added to; nothing for a tool to do.
 - `file-sfz`: `resolve::Opcode::known` gives the documentation's name for an opcode, and the numbers in it,

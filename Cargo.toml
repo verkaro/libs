@@ -17,6 +17,7 @@ analyze-defects = { path = "crates/analyze/defects" }
 analyze-loudness = { path = "crates/analyze/loudness" }
 analyze-onset = { path = "crates/analyze/onset" }
 analyze-pitch = { path = "crates/analyze/pitch" }
+analyze-probe = { path = "crates/analyze/probe" }
 analyze-speech = { path = "crates/analyze/speech" }
 analyze-testkit = { path = "crates/analyze/testkit" }
 analyze-wave = { path = "crates/analyze/wave" }
@@ -136,6 +137,8 @@ opt-level = 3
 [profile.dev.package.analyze-bands]
 opt-level = 3
 [profile.dev.package.analyze-bench]
+opt-level = 3
+[profile.dev.package.analyze-probe]
 opt-level = 3
 [profile.dev.package.room-array]
 opt-level = 3

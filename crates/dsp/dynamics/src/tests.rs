@@ -2,10 +2,32 @@
 //! feedback compressor with a peak detector, its threshold ramped in dB, a make-up gain and In.
 
 use super::*;
-use crate::rigs::{self, Unit, level};
+use analyze_testkit::level;
+use analyze_testkit::rigs::{self, Unit};
 use analyze_testkit::signal::noise;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
+
+/// A unit measured from outside, by assay's engine (its milestone 1, session C, 2026-12-22): played
+/// and read as any process is. `checks` are a spec's, in TOML.
+pub(crate) fn measured<U: Unit>(name: &str, make: impl Fn() -> U, checks: &str) -> analyze_probe::Report {
+    let text = format!("schema = 1\nname = \"{name}\"\nrate = 48000\nceiling_dbfs = 0\n{checks}");
+    let report = analyze_probe::run(&analyze_probe::Plan::from_toml(&text).unwrap(), make);
+    report.outcomes.iter().for_each(|o| eprintln!("{name}: {}", o.line()));
+    report
+}
+
+/// The level out for a steady level in, of a compressor fed back, solved by hand and not by
+/// [`Knee::curve`]'s search: under the knee's foot `E` nothing; in it the output is `u` over `E`
+/// where `x = E + u + (R − 1)u²/2W`; past it, `T + (x − T)/R`.
+pub(crate) fn fed_back(threshold: f64, ratio: f64, width: f64, x: f64) -> f64 {
+    let (foot, k) = (threshold - 0.5 * width, (ratio - 1.0) / width);
+    if x <= foot {
+        return x;
+    }
+    let u = (libm::sqrt(1.0 + 2.0 * k * (x - foot)) - 1.0) / k;
+    if u <= width { foot + u } else { threshold + (x - threshold) / ratio }
+}
 
 /// The test unit's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -104,22 +126,6 @@ impl Unit for Comp {
 
     fn gr_db(&self) -> f64 {
         self.gr
-    }
-}
-
-/// A plain gain, for the rigs' own test.
-struct Plain(f64);
-
-impl Unit for Plain {
-    fn process(&mut self, x: &mut [f64]) {
-        x.iter_mut().for_each(|v| *v *= self.0);
-    }
-    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
-        self.process(l);
-        self.process(r);
-    }
-    fn gr_db(&self) -> f64 {
-        0.0
     }
 }
 
@@ -312,18 +318,6 @@ fn the_attack_reads_its_dial_on_dc_and_near_it_on_a_burst() {
         // duty cycle as much as the time, 1.5 to 1.7 times the DC figure from 1 to 20 ms
         // (measured 2026-11-12): why timing is pinned on DC. Pinned as found, for the FET.
         assert!((1.4..1.8).contains(&(sine / dc)), "{attack}: on the burst {sine} against {dc}");
-    }
-}
-
-#[test]
-fn the_stepped_sine_reads_a_plain_gain() {
-    for rate in RATES {
-        let (x, steps) = rigs::stepped_sine(rate, 0.2);
-        let mut y = x.clone();
-        Plain(level(-6.0)).process(&mut y);
-        for (i, o) in rigs::read_steps(&y, rate, &steps) {
-            assert!((o - i + 6.0).abs() < 0.001, "{rate} at {i}: {o}");
-        }
     }
 }
 

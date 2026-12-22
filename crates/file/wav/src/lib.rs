@@ -9,9 +9,13 @@
 //! exactly ([`Reader::read_channels_f64`]), a file's other chunks kept ([`Reader::chunks`]) and
 //! written back ([`Writer::with_chunks`]), BWF's `bext` read and written ([`Bext`]), and RF64
 //! refused by name.
+//!
+//! What a file is, its loops too, from its header alone: [`info`] (for sfztidy, 2026-12-22).
 
 mod bext;
+mod info;
 pub use bext::Bext;
+pub use info::{Info, Loop, info};
 
 use std::fmt;
 use std::fs::{File, OpenOptions};
@@ -372,68 +376,10 @@ impl Reader {
     }
 
     fn open_with(path: &Path, any_channels: bool) -> io::Result<Reader> {
-        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
-        let fail = |msg: String| io::Error::new(io::ErrorKind::InvalidData, format!("{name}: {msg}"));
+        let fail = failing(path);
         let f = File::open(path)?;
-        let size = f.metadata()?.len();
-        let mut hdr = [0u8; 12];
-        if f.read_exact_at(&mut hdr, 0).is_ok() && &hdr[..4] == b"RF64" {
-            return Err(fail("an RF64 file (a WAV past 4 GB), which isn't read".into()));
-        }
-        if f.read_exact_at(&mut hdr, 0).is_err() || &hdr[..4] != b"RIFF" || &hdr[8..] != b"WAVE" {
-            return Err(fail("not a WAV file".into()));
-        }
-        let (mut format, mut channels, mut rate, mut bits) = (0u16, 0u16, 0u32, 0u16);
-        let mut data = None;
-        let mut others = vec![];
-        // Chunks are read only as far as the RIFF header says the file goes: past it lie a
-        // recorder's padding, or audio written after the header's last update (a crash), and
-        // neither is a chunk. A header that says nothing (never synced) ends at the data. Until
-        // the audio is found, the header's size isn't believed: a wrong one never hides it.
-        let riff = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as u64;
-        let end = if riff == 0 { size } else { size.min(8 + riff) };
-        let mut off = 12u64;
-        while off + 8 <= size && (off + 8 <= end || data.is_none()) {
-            let mut ch = [0u8; 8];
-            f.read_exact_at(&mut ch, off)?;
-            let mut len = u32::from_le_bytes(ch[4..].try_into().unwrap()) as u64;
-            let body = off + 8;
-            match &ch[..4] {
-                // The first audio and the format before it stand.
-                b"fmt " | b"data" if data.is_some() => {}
-                b"fmt " => {
-                    let mut fm = [0u8; 40];
-                    let n = len.min(40).min(size - body) as usize;
-                    f.read_exact_at(&mut fm[..n], body)?;
-                    let u16_at = |i: usize| u16::from_le_bytes([fm[i], fm[i + 1]]);
-                    format = u16_at(0);
-                    channels = u16_at(2);
-                    rate = u32::from_le_bytes(fm[4..8].try_into().unwrap());
-                    bits = u16_at(14);
-                    if format == 0xFFFE && len >= 26 {
-                        // WAVE_FORMAT_EXTENSIBLE: the real format starts the GUID.
-                        format = u16_at(24);
-                    }
-                }
-                b"data" => {
-                    // A file cut short by a crash may claim more than it has, and one never
-                    // synced claims nothing.
-                    let avail = size - body;
-                    let cut = len > avail || len == 0;
-                    if cut {
-                        len = avail;
-                    }
-                    data = Some((body, len));
-                    if cut || riff == 0 {
-                        break; // nothing after the data can be trusted as a chunk
-                    }
-                }
-                b"fact" => {}
-                id => others.push((id.try_into().unwrap(), body, len.min(size - body))),
-            }
-            off = body + len + len % 2;
-        }
-        let Some((data, len)) = data else { return Err(fail("no audio data".into())) };
+        let Layout { format, channels, rate, bits, data, others } = Layout::read(&f, &fail)?;
+        let (data, len) = data;
         if channels == 0 || (channels != 1 && !any_channels) {
             return Err(fail(format!("{channels} channels; only mono files can be played")));
         }
@@ -590,6 +536,89 @@ fn sample_f64(b: &[u8], float: bool) -> f64 {
         (false, 2) => i16::from_le_bytes([b[0], b[1]]) as f64 / 32768.0,
         (false, 3) => (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f64 / 8_388_608.0,
         (false, _) => i32::from_le_bytes(b.try_into().unwrap()) as f64 / 2_147_483_648.0,
+    }
+}
+
+/// An error that names the file.
+fn failing(path: &Path) -> impl Fn(String) -> io::Error + use<> {
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+    move |msg| io::Error::new(io::ErrorKind::InvalidData, format!("{name}: {msg}"))
+}
+
+/// What a WAV's chunks say, whatever its format.
+struct Layout {
+    format: u16,
+    channels: u16,
+    rate: u32,
+    bits: u16,
+    /// Where the samples start, and their bytes: no more than the file has.
+    data: (u64, u64),
+    /// Every other chunk: its name, where its body starts, how long it is.
+    others: Vec<([u8; 4], u64, u64)>,
+}
+
+impl Layout {
+    fn read(f: &File, fail: &impl Fn(String) -> io::Error) -> io::Result<Layout> {
+        let size = f.metadata()?.len();
+        let mut hdr = [0u8; 12];
+        if f.read_exact_at(&mut hdr, 0).is_ok() && &hdr[..4] == b"RF64" {
+            return Err(fail("an RF64 file (a WAV past 4 GB), which isn't read".into()));
+        }
+        if f.read_exact_at(&mut hdr, 0).is_err() || &hdr[..4] != b"RIFF" || &hdr[8..] != b"WAVE" {
+            return Err(fail("not a WAV file".into()));
+        }
+        let (mut format, mut channels, mut rate, mut bits) = (0u16, 0u16, 0u32, 0u16);
+        let mut data = None;
+        let mut others = vec![];
+        // Chunks are read only as far as the RIFF header says the file goes: past it lie a
+        // recorder's padding, or audio written after the header's last update (a crash), and
+        // neither is a chunk. A header that says nothing (never synced) ends at the data. Until
+        // the audio is found, the header's size isn't believed: a wrong one never hides it.
+        let riff = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as u64;
+        let end = if riff == 0 { size } else { size.min(8 + riff) };
+        let mut off = 12u64;
+        while off + 8 <= size && (off + 8 <= end || data.is_none()) {
+            let mut ch = [0u8; 8];
+            f.read_exact_at(&mut ch, off)?;
+            let mut len = u32::from_le_bytes(ch[4..].try_into().unwrap()) as u64;
+            let body = off + 8;
+            match &ch[..4] {
+                // The first audio and the format before it stand.
+                b"fmt " | b"data" if data.is_some() => {}
+                b"fmt " => {
+                    let mut fm = [0u8; 40];
+                    let n = len.min(40).min(size - body) as usize;
+                    f.read_exact_at(&mut fm[..n], body)?;
+                    let u16_at = |i: usize| u16::from_le_bytes([fm[i], fm[i + 1]]);
+                    format = u16_at(0);
+                    channels = u16_at(2);
+                    rate = u32::from_le_bytes(fm[4..8].try_into().unwrap());
+                    bits = u16_at(14);
+                    if format == 0xFFFE && len >= 26 {
+                        // WAVE_FORMAT_EXTENSIBLE: the real format starts the GUID.
+                        format = u16_at(24);
+                    }
+                }
+                b"data" => {
+                    // A file cut short by a crash may claim more than it has, and one never
+                    // synced claims nothing.
+                    let avail = size - body;
+                    let cut = len > avail || len == 0;
+                    if cut {
+                        len = avail;
+                    }
+                    data = Some((body, len));
+                    if cut || riff == 0 {
+                        break; // nothing after the data can be trusted as a chunk
+                    }
+                }
+                b"fact" => {}
+                id => others.push((id.try_into().unwrap(), body, len.min(size - body))),
+            }
+            off = body + len + len % 2;
+        }
+        let data = data.ok_or_else(|| fail("no audio data".into()))?;
+        Ok(Layout { format, channels, rate, bits, data, others })
     }
 }
 

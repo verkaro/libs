@@ -333,11 +333,19 @@ and gives the same bits on every machine.
   and `phrases`, that gated into phrases), short sounds whose strikes are known to the frame
   (`strikes`), IRs whose echoes or decay are known (`rooms`), several mics in a room with every
   part of what they hear kept apart (`field`: an ideal room and a hard one, as files or as it
-  runs, its mics moved while it does), and the measurements (tone, THD, products, nulls).
+  runs, its mics moved while it does), the measurements (tone, THD, products, nulls), and the
+  checks every shaping unit passes (`rigs`: the same bits at any block size, finite, no click on
+  a held key).
+- `analyze-probe`: a process measured against a written spec, for assay and for any unit's tests:
+  a list of checks in TOML, each a measure, where to read it and what to expect; the probes played
+  through the process; what it is found first (finite, linear, the same later, how late), so a
+  measure that doesn't hold for it is said to be invalid and never quietly read; and a report in
+  JSON, each reading with its method, its floor and its verdict. In-process for now. Its
+  `self_test` reads processes whose answers are known, and says how far off each was.
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,
-  and a sitting kept to resume.
+  and a sitting kept to resume. Its JACK client is behind the `jack` feature, on by default.
 
 ### web: a tool's server: HTTP, the WebSocket, the server over them
 

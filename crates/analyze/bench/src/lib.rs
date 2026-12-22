@@ -9,12 +9,14 @@
 //! - [`response`]: a sweep deconvolved (`room-sweep`'s): the response and the harmonics.
 //! - [`check`]: a capture, the loopback's calibration, and the check on every capture.
 //! - [`figures`]: captures reduced to figures, the calibration divided out, as TOML.
-//! - [`jack`]: the client: two outs, two ins, a capture played and recorded from one cycle.
+//! - `jack`: the client: two outs, two ins, a capture played and recorded from one cycle. Behind the
+//!   `jack` feature, on by default.
 //! - [`levels`]: from the 1 kHz signals: the static curve, harmonics, the reduction over time and its times.
 
 pub mod align;
 pub mod check;
 pub mod figures;
+#[cfg(feature = "jack")]
 pub mod jack;
 pub mod levels;
 pub mod picture;

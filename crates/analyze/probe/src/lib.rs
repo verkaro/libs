@@ -1,0 +1,64 @@
+//! An audio process measured against a written spec, for a session that can't hear what it made
+//! (`../dexter-family/assay/BRIEF-assay.md`; assay's milestone 1, session B, 2026-12-22). Written
+//! here, not moved. The measuring itself is `analyze-testkit`'s, and `analyze-bench`'s and the
+//! other `analyze` crates'; this says what to play, whether what came back can be trusted, and
+//! whether it's what was asked for.
+//!
+//! - [`Plan`]: a spec, as TOML: a rate and a list of [`Check`]s, each a [`Measure`], where to read
+//!   it and what to [`Expect`]. Read strictly: a word it doesn't know is refused, with its line.
+//! - [`run`]: plays each check's probe through a fresh unit, in-process.
+//! - [`Gates`]: what the process is, found first: finite, linear, the same later, the same twice, how
+//!   late. A measure that doesn't hold for the process is invalid, never quietly read another way.
+//! - [`Report`]: every reading with its method, its floor and its verdict, as JSON.
+//! - [`self_test`]: whether any of that is to be trusted: the engine on processes whose answers are
+//!   known, a row for each, with how far off it was (session C, 2026-12-22).
+//!
+//! **Three verdicts.** Pass, fail, and invalid: the number can't be trusted here, which isn't the same
+//! as wrong. A reading under its own floor passes a ceiling that's above the floor, fails an
+//! expectation that's above it, and is otherwise invalid.
+//!
+//! ```
+//! use analyze_probe::{Plan, run};
+//! # struct Half;
+//! # impl analyze_testkit::rigs::Unit for Half {
+//! #     fn process(&mut self, x: &mut [f64]) { x.iter_mut().for_each(|v| *v *= 0.5) }
+//! #     fn process2(&mut self, l: &mut [f64], r: &mut [f64]) { self.process(l); self.process(r) }
+//! #     fn gr_db(&self) -> f64 { 0.0 }
+//! # }
+//! let plan = Plan::from_toml(r#"
+//!     schema = 1
+//!     name = "a gain of a half"
+//!     rate = 48000
+//!
+//!     [[check]]
+//!     measure = "response"
+//!     expect = { curve = [[20, -6.0206], [1000, -6.0206], [20000, -6.0206]], tol = 0.001 }
+//!
+//!     [[check]]
+//!     measure = "thd"
+//!     at_dbfs = -6
+//!     expect = { max = -120 }
+//! "#).unwrap();
+//! run(&plan, || Half).must_pass();
+//! ```
+//!
+//! The same plan and process give the same report, but where the FFT picks a SIMD path: the same for
+//! one build, not promised between machines (as `analyze-bands` says).
+
+mod gates;
+mod read;
+mod report;
+mod self_test;
+mod spec;
+
+pub use gates::{Gate, Gates};
+pub use read::run;
+pub use report::{Outcome, Report, Verdict};
+pub use self_test::{Known, SELF_TEST_RATES, self_test};
+pub use spec::{Check, Expect, Measure, Method, Plan, Probe, Weighting};
+
+/// The least a level is trusted at, in-process, dB: far over what the arithmetic leaves behind.
+pub const FLOOR_DB: f64 = -200.0;
+
+#[cfg(test)]
+mod tests;
