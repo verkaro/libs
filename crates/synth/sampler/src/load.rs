@@ -115,7 +115,7 @@ impl Loader {
         }
         let mut zones = Vec::new();
         for region in read.regions {
-            let sample = self.sample(&folder.join(&region.sample))?;
+            let sample = self.sample(&folder.join(region.path()))?;
             playable(&region, &sample).map_err(said)?;
             zones.push(Zone { region, sample });
         }

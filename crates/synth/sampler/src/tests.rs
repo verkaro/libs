@@ -200,6 +200,11 @@ fn a_file_loads_with_its_samples_shared_and_says_what_it_cant_play() {
     std::fs::write(dir.join("m.sfz"), "#define $K 40\n#include \"maps/low.sfz\"").unwrap();
     let i = Loader::default().load(&dir.join("m.sfz"), Unknown::Refuse).unwrap();
     assert_eq!((i.zones().len(), i.covers(40)), (1, true));
+    // A name that isn't UTF-8 is still that file's.
+    let name = std::os::unix::ffi::OsStrExt::from_bytes(b"caf\xe9.wav");
+    std::fs::copy(dir.join("a.wav"), dir.join::<&std::ffi::OsStr>(name)).unwrap();
+    std::fs::write(dir.join("n.sfz"), b"<region> sample=caf\xe9.wav").unwrap();
+    assert!(Loader::default().load(&dir.join("n.sfz"), Unknown::Refuse).is_ok());
     std::fs::write(dir.join("l.sfz"), "<region> sample=a.wav loop_mode=loop_sustain").unwrap();
     let words = Loader::default().load(&dir.join("l.sfz"), Unknown::Refuse).err().unwrap();
     assert!(words.contains("l.sfz: line 1: loops"), "{words}");

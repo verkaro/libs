@@ -239,6 +239,31 @@ fn default_path_is_put_in_front_and_a_new_control_forgets_it_or_not() {
     assert_eq!(samples(false), ["../a/b_c/d.wav", "*sine", "../a/b_c/d.wav", "c/d.wav"]);
 }
 
+/// As text these two are the same, `caf\u{fffd}`, and neither is a file.
+#[test]
+fn a_path_that_is_not_utf8_is_kept_in_bytes() {
+    let dir = core_scratch::Scratch::new("sfz-latin1");
+    let write = |name: &[u8], text: &[u8]| std::fs::write(dir.join(as_path(name)), text).unwrap();
+    write(
+        b"a.sfz",
+        b"<control> default_path=\xe0\\\n#define $E \xe9\n#include \"caf\xe9.sfz\"\n#include \"caf\xe8.sfz\"\n\
+          <region> sample=c$E.wav\n<region> sample=\xc3\xa9.wav",
+    );
+    write(b"caf\xe9.sfz", b"<region> sample=acute");
+    write(b"caf\xe8.sfz", b"<region> sample=grave");
+    let r = resolve("a.sfz", &Folder(dir.to_path_buf()), Settings::default()).unwrap();
+    assert_eq!(faults(&r), [""; 0]);
+    let samples: Vec<_> = r.regions().iter().map(|g| r.sample_bytes(g).unwrap()).collect();
+    assert_eq!(samples, [&b"\xe0/acute"[..], b"\xe0/grave", b"\xe0/c\xe9.wav", b"\xe0/\xc3\xa9.wav"]);
+    assert_eq!(r.sample(&r.regions()[2]).unwrap(), "\u{fffd}/c\u{fffd}.wav");
+    let sample = |i: usize| r.said(&r.regions()[i], "sample").unwrap();
+    assert_eq!((sample(2).bytes(), sample(3).bytes()), (&b"c\xe9.wav"[..], "é.wav".as_bytes()));
+    // From memory, where names are text, it isn't there.
+    let text = |p: &str| if p == "a" { Ok(b"#include \"\xe9\"".to_vec()) } else { Ok(Vec::new()) };
+    let r = resolve("a", &text, Settings::default()).unwrap();
+    assert_eq!(faults(&r), ["can't include \u{fffd}: there's no such file"]);
+}
+
 #[test]
 fn a_header_that_will_not_read_keeps_its_opcodes_from_the_one_before() {
     let r = one("z=0\n<region> a=1\n<regi on> b=2\n<region> c=3");

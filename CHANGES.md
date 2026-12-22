@@ -4,6 +4,17 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-22
+
+- `file-sfz`: a path that isn't UTF-8 (an old SFZ's, in Latin-1) is kept in bytes, where `resolve` had it
+  only as text with `\u{fffd}` in it, which names no file: `resolve::Opcode::bytes`,
+  `Resolved::sample_bytes`, `Source::read_bytes` for an `#include`, `Region::path`. `Region` has a new
+  field, `sample_raw`. To open a sample, use `Region::path` and not `sample` (belinda does, through
+  `synth-sampler`). A `Region` written out in full wants the field; one with `..Default::default()` doesn't.
+- `file-sfz`: an opcode passed over is listed once in `Instrument::passed`, however often its file is
+  included. It was listed for each. Nothing for a tool to do.
+- `synth-sampler`: `Loader::load` opens a sample whose name isn't UTF-8. Nothing for a tool to do.
+
 ## 2026-12-21
 
 - `file-sfz`: `resolve`, an instrument with its files put together: `#include` and `#define` followed, each

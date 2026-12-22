@@ -7,9 +7,10 @@
 //! Definitions from sfzformat.com's opcode pages, read 2026-12-16.
 
 use std::collections::HashSet;
+use std::path::Path;
 use std::{fmt, io};
 
-use crate::resolve::{At, Resolved, Settings, Source, resolve};
+use crate::resolve::{At, Resolved, Settings, Source, as_path, resolve};
 use crate::syntax::{Kind, Tree};
 use crate::{Section, Sfz};
 
@@ -64,6 +65,9 @@ pub struct Region {
     pub line: usize,
     /// As a path from the file's folder: `default_path` first, `\` read as `/`.
     pub sample: String,
+    /// Its bytes, if they aren't UTF-8 and so `sample` only shows them: [`Region::path`] has whichever
+    /// it is.
+    pub sample_raw: Option<Vec<u8>>,
     pub lokey: u8,
     pub hikey: u8,
     pub pitch_keycenter: u8,
@@ -119,6 +123,7 @@ impl Default for Region {
         Region {
             line: 0,
             sample: String::new(),
+            sample_raw: None,
             lokey: 0,
             hikey: 127,
             pitch_keycenter: 60,
@@ -151,6 +156,13 @@ impl Default for Region {
             ampeg_release: 0.001,
             output: 0,
         }
+    }
+}
+
+impl Region {
+    /// The sample's path from the file's folder, to open it by.
+    pub fn path(&self) -> &Path {
+        as_path(self.sample_raw.as_deref().unwrap_or(self.sample.as_bytes()))
     }
 }
 
@@ -390,14 +402,17 @@ fn regions(resolved: &Resolved, unknown: Unknown) -> Result<Instrument, Unread> 
         return Err(refuse(o.at, HEADLESS.into()));
     }
     let mut passed = Vec::new();
-    // Said once, however many regions are under it.
-    let mut seen = HashSet::new();
+    // Said once, however many regions are under it, and however often its file is pasted.
+    let (mut seen, mut listed) = (HashSet::new(), HashSet::new());
     let mut pass = |at: At, what: String| {
         if unknown == Unknown::Refuse {
             return Err(refuse(at, format!("{what} isn't read")));
         }
         if seen.insert((at.paste, at.span.start, what.clone())) {
-            passed.push(place(at, what));
+            let entry = place(at, what);
+            if listed.insert(entry.clone()) {
+                passed.push(entry);
+            }
         }
         Ok(())
     };
@@ -427,7 +442,9 @@ fn regions(resolved: &Resolved, unknown: Unknown) -> Result<Instrument, Unread> 
                 if r.sample.is_empty() {
                     return Err(refuse(head.at, "a region with no sample".into()));
                 }
-                r.sample = resolved.sample(region).unwrap_or(r.sample);
+                let sample = resolved.sample_bytes(region).unwrap_or_default();
+                r.sample = String::from_utf8_lossy(&sample).into_owned();
+                r.sample_raw = std::str::from_utf8(&sample).is_err().then_some(sample);
                 if r.lokey > r.hikey || r.lovel > r.hivel {
                     return Err(refuse(
                         head.at,

@@ -32,11 +32,18 @@
 //! each header's as written. The order matters (`key=72 lokey=70` isn't `lokey=70 key=72`), so a player
 //! applies them in turn. [`Resolved::said`] is for one opcode: the last that says it, under any of
 //! its names (`opcodes`' `of`).
+//!
+//! # Paths that aren't UTF-8
+//!
+//! A file's name on disk is bytes, and an old SFZ may have it in Latin-1. As text it's shown with
+//! `\u{fffd}` for what won't read, and that names no file: [`Opcode::bytes`], [`Resolved::sample_bytes`]
+//! and [`Source::read_bytes`] have it as it's written. What encoding it was isn't guessed.
 
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 
 use crate::opcodes;
 use crate::syntax::{self, Kind, Node, Place, Span, Tree};
@@ -55,6 +62,17 @@ const PASTES: usize = 1 << 16;
 /// folder.
 pub trait Source {
     fn read(&self, path: &str) -> io::Result<Vec<u8>>;
+
+    /// The same of a path that isn't UTF-8, as an `#include` has it. A source whose names are all
+    /// text has no such file.
+    fn read_bytes(&self, _path: &[u8]) -> io::Result<Vec<u8>> {
+        Err(io::ErrorKind::NotFound.into())
+    }
+}
+
+/// A path from its bytes, UTF-8 or not.
+pub(crate) fn as_path(bytes: &[u8]) -> &Path {
+    Path::new(std::ffi::OsStr::from_bytes(bytes))
 }
 
 /// Files on disk, from the folder the first is in.
@@ -64,6 +82,10 @@ pub struct Folder(pub PathBuf);
 impl Source for Folder {
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         std::fs::read(self.0.join(path))
+    }
+
+    fn read_bytes(&self, path: &[u8]) -> io::Result<Vec<u8>> {
+        std::fs::read(self.0.join(as_path(path)))
     }
 }
 
@@ -143,7 +165,10 @@ pub struct Head {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Opcode {
     pub name: String,
+    /// What isn't UTF-8 is shown as `\u{fffd}`: for a file's name, use [`Opcode::bytes`].
     pub value: String,
+    /// The value, if it isn't UTF-8.
+    raw: Option<Vec<u8>>,
     /// The whole of it as written, `$` and all.
     pub at: At,
     /// Its name and its value as written. Where one `$` holds several opcodes, each is the whole.
@@ -154,6 +179,13 @@ pub struct Opcode {
     /// The table's opcode and the numbers in the name, the same for every name of one opcode;
     /// `None` for a name it doesn't know, or knows only by its start.
     known: Option<(&'static str, [Option<u32>; 3])>,
+}
+
+impl Opcode {
+    /// The value's bytes, UTF-8 or not.
+    pub fn bytes(&self) -> &[u8] {
+        self.raw.as_deref().unwrap_or(self.value.as_bytes())
+    }
 }
 
 /// A region, as the headers that hold over it. [`Resolved`] gives what they say.
@@ -241,7 +273,7 @@ pub fn resolve(path: &str, source: &impl Source, settings: Settings) -> io::Resu
             regions: Vec::new(),
             faults: Vec::new(),
         },
-        by_path: HashMap::from([(plain(path), 0)]),
+        by_path: HashMap::from([(plain(path.as_bytes()), 0)]),
         defined: HashMap::new(),
         longest: 0,
         spent: 0,
@@ -318,13 +350,17 @@ impl Resolved {
     /// A region's sample, as a path from the first file's folder: `default_path` first, just as it's
     /// written, and `\` read as `/`. A `*sine` or `*silence` is no file, and is given as it is.
     pub fn sample(&self, region: &Region) -> Option<String> {
-        let sample = self.said(region, "sample")?.value.replace('\\', "/");
-        match region.path {
-            Some((head, opcode)) if !sample.starts_with('*') => {
-                Some(self.heads[head].opcodes[opcode].value.replace('\\', "/") + &sample)
-            }
-            _ => Some(sample),
-        }
+        self.sample_bytes(region).map(|b| text(&b))
+    }
+
+    /// The same in bytes, to open a file by: its name may not be UTF-8.
+    pub fn sample_bytes(&self, region: &Region) -> Option<Vec<u8>> {
+        let sample = self.said(region, "sample")?.bytes();
+        let before = match region.path {
+            Some((head, opcode)) if !sample.starts_with(b"*") => self.heads[head].opcodes[opcode].bytes(),
+            _ => &[],
+        };
+        Some(slashed(&[before, sample].concat()))
     }
 }
 
@@ -334,19 +370,24 @@ fn known(name: &str) -> Option<(&'static str, [Option<u32>; 3])> {
 }
 
 /// A path with its `.`, `..` and doubled `/` worked out, to know a file by.
-fn plain(path: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
+fn plain(path: &[u8]) -> Vec<u8> {
+    let mut parts: Vec<&[u8]> = Vec::new();
+    for part in path.split(|&b| b == b'/') {
         match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|p| *p != "..") => {
+            b"" | b"." => {}
+            b".." if parts.last().is_some_and(|p| *p != b"..") => {
                 parts.pop();
             }
             _ => parts.push(part),
         }
     }
-    let start = if path.starts_with('/') { "/" } else { "" };
-    start.to_string() + &parts.join("/")
+    let start: &[u8] = if path.starts_with(b"/") { b"/" } else { b"" };
+    [start, &parts.join(&b'/')].concat()
+}
+
+/// A path with `\` read as `/`.
+fn slashed(path: &[u8]) -> Vec<u8> {
+    path.iter().map(|&b| if b == b'\\' { b'/' } else { b }).collect()
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -360,7 +401,8 @@ struct Resolver<'a, S> {
     source: &'a S,
     settings: Settings,
     out: Resolved,
-    by_path: HashMap<String, usize>,
+    /// By bytes, since two names that aren't UTF-8 may look the same as text.
+    by_path: HashMap<Vec<u8>, usize>,
     /// Each name in force, its place in `defines`, and its value's bytes.
     defined: HashMap<Vec<u8>, (usize, Vec<u8>)>,
     /// The longest name defined, in bytes.
@@ -450,18 +492,20 @@ impl<S: Source> Resolver<'_, S> {
             }
             Kind::Opcode { name, value } => {
                 let (name_at, value_at) = parts.unwrap_or((name, value));
-                let (name, value) = (text(tree.bytes(name)), text(tree.bytes(value)));
+                let (name, value) = (text(tree.bytes(name)), tree.bytes(value));
+                let raw = std::str::from_utf8(value).is_err().then(|| value.to_vec());
+                let value = text(value);
                 let known = known(&name);
                 let head = self.out.heads.len() - 1;
                 let head_name = self.out.heads[head].name.as_deref();
                 if head_name == Some("control") && name == "default_path" {
                     self.path = Some((head, self.out.heads[head].opcodes.len()));
                 }
-                let opcode = Opcode { name, value, at, name_at, value_at, through, known };
+                let opcode = Opcode { name, value, raw, at, name_at, value_at, through, known };
                 self.out.heads[head].opcodes.push(opcode);
             }
             Kind::Define { name, value } => self.define(tree.bytes(name), tree.bytes(value), at),
-            Kind::Include { path } => self.include(&text(tree.bytes(path)).replace('\\', "/"), at, deep),
+            Kind::Include { path } => self.include(&slashed(tree.bytes(path)), at, deep),
         }
     }
 
@@ -481,7 +525,7 @@ impl<S: Source> Resolver<'_, S> {
         self.out.heads.push(Head { name, at, through, opcodes: Vec::new() });
     }
 
-    fn include(&mut self, path: &str, at: At, deep: usize) {
+    fn include(&mut self, path: &[u8], at: At, deep: usize) {
         let key = plain(path);
         let mut between = vec![at.paste];
         between.extend(self.out.includes(at).map(|a| a.paste));
@@ -498,9 +542,11 @@ impl<S: Source> Resolver<'_, S> {
         }
         let file = match self.by_path.get(&key) {
             Some(&file) => file,
-            None => match self.source.read(path) {
+            None => match std::str::from_utf8(path)
+                .map_or_else(|_| self.source.read_bytes(path), |p| self.source.read(p))
+            {
                 Ok(bytes) => {
-                    self.out.files.push(File { path: path.into(), tree: Tree::new(bytes) });
+                    self.out.files.push(File { path: text(path), tree: Tree::new(bytes) });
                     self.by_path.insert(key, self.out.files.len() - 1);
                     self.out.files.len() - 1
                 }
@@ -509,7 +555,7 @@ impl<S: Source> Resolver<'_, S> {
                         io::ErrorKind::NotFound => "there's no such file".into(),
                         _ => e.to_string(),
                     };
-                    return self.fault(at, Problem::Include { path: path.into(), why });
+                    return self.fault(at, Problem::Include { path: text(path), why });
                 }
             },
         };

@@ -197,6 +197,26 @@ fn defines_and_spaced_values_are_read() {
 }
 
 #[test]
+fn what_is_passed_over_in_a_file_pasted_twice_is_listed_once() {
+    let read = |path: &str| match path {
+        "kit" => Ok(b"<region> sample=a\n#include \"b\"\n<region> sample=c\n#include \"b\"".to_vec()),
+        _ => Ok(b"cutoff=100\ncutoff=200".to_vec()),
+    };
+    let i = instrument_in("kit", &read, Unknown::PassOver).unwrap();
+    assert_eq!(i.passed, [(1, "cutoff (b)".to_string()), (2, "cutoff (b)".into())]);
+}
+
+#[test]
+fn a_sample_that_is_not_utf8_has_its_own_path() {
+    use std::os::unix::ffi::OsStrExt;
+    let read = |_: &str| Ok(b"<region> sample=caf\xe9.wav\n<region> sample=a.wav".to_vec());
+    let i = instrument_in("kit", &read, Unknown::Refuse).unwrap();
+    assert_eq!(i.regions[0].path().as_os_str().as_bytes(), b"caf\xe9.wav");
+    assert_eq!((i.regions[0].sample.as_str(), &i.regions[1].sample_raw), ("caf\u{fffd}.wav", &None));
+    assert_eq!(i.regions[1].path(), std::path::Path::new("a.wav"));
+}
+
+#[test]
 fn an_included_file_is_read_and_named() {
     let low = |more: &str| {
         let low = format!("\n<region> sample=low.wav cutoff=9 {more}");

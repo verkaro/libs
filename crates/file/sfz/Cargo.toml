@@ -10,5 +10,6 @@ description = "An SFZ instrument written as text, checked as it is written, and 
 
 [dev-dependencies]
 core-rng.workspace = true
+core-scratch.workspace = true
 # tests/opcode_table.rs alone: nothing that uses this crate reads YAML.
 yaml-rust2.workspace = true
