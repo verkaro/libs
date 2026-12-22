@@ -229,6 +229,11 @@ move, never copied from one tool to another.
   Next: D3 (solana's `overload`) waits on its BBD golden, D4 (futz's stage) on the survey's steps 1
   and 3, D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
   Warren's word.
+- **Crush,** futz's second, as `dsp-crush` (`../dexter-family/BRIEF-futz-crush.md`, steps C1 to C4,
+  one a session). **C1 done 2026-12-21:** the rounding and the hold, as pure functions. Next: C2, the
+  `Crush` unit at 4× (an advisor is asked, by the brief). C3 (futz's stage) waits on the survey's
+  steps 1 and 3, C4 (the checks as assay specs) on assay's milestone 1. Modulation
+  (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1 after C2; its M0 is done, in solana.
 - **`web-http` for a public site,** for egzz (`RFC-web-http-sites.md`, seven steps, one session):
   a head read within limits, the missing reasons, `Accept-Encoding` and `If-None-Match` read
   properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren). Built the

@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-21
 
+- `dsp-crush`: a new crate, `dsp`, for futz's Crush: `quantize` (linear, μ-law and A-law rounding, and
+  its dither) and `hold` (a lower rate's places and edges), as pure functions
+  (`BRIEF-futz-crush.md`, step C1). The unit is step C2. Nothing for a tool to do.
 - `room-ir`: `split`, an IR in two at a moment, its tail with the gap before it kept as zeros, the two adding up
   to the whole to the bit; and `shorten`, a decay made steeper, irma's LENGTH as its `shape.rs` has it (moldymike's
   `BRIEF-moldymike.md`, step 10). irma takes `shorten` in place of its own at its next session, its goldens

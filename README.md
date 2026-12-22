@@ -182,6 +182,10 @@ command) is its words for a person, a `String`, or a type of its own that implem
   (ADAA), so little folds back; a drive, a bias, an output trim and a mix whose dry side stays in
   phase; 7 samples late. And `curve`: the curves and their antiderivatives as pure functions.
   `dsp-dynamics`' FET stage is its offset tanh.
+- `dsp-crush`: futz's Crush, its pieces so far, as pure functions. `quantize`: a sound rounded to
+  1 to 16 bits, evenly or by a phone line's μ-law or A-law, with triangular dither drawn by the
+  value's number. `hold`: a value kept at a lower rate, any rate, its place worked out from the
+  sample's number and its edges put between samples, so the host's own rate doesn't show through.
 - `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
   and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:

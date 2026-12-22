@@ -368,6 +368,11 @@ rest, textbook curves and their antiderivatives. The unit (step D2, the same day
 too, over `dsp-resample::twice`; first-order ADAA is Parker, Zavalishin and Le Bivic's (DAFx-16),
 from its published form.
 
+`crates/dsp/crush` (`dsp-crush`), 2026-12-21, for futz's Crush (`BRIEF-futz-crush.md`, step C1):
+written here, not moved. μ-law and A-law are G.711's formulas, not its segment tables; the dither is
+the textbook's triangular one, over `core-rng`; the edge is Välimäki and others' two-sample
+polyBLEP, the polynomial `synth-osc` has for its oscillators, written again as one edge's.
+
 Written for loot, 2026-12-16, not moved:
 
 - `crates/dsp/hit` (`dsp-hit`): a hit's voice, over `dsp-resample`'s `read`.

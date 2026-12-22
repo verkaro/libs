@@ -33,6 +33,7 @@ db-store = { path = "crates/db/store" }
 dsp-biquad = { path = "crates/dsp/biquad" }
 dsp-control = { path = "crates/dsp/control" }
 dsp-conv = { path = "crates/dsp/conv" }
+dsp-crush = { path = "crates/dsp/crush" }
 dsp-delay = { path = "crates/dsp/delay" }
 dsp-drive = { path = "crates/dsp/drive" }
 dsp-dynamics = { path = "crates/dsp/dynamics" }
@@ -141,6 +142,8 @@ opt-level = 3
 [profile.dev.package.dsp-eq]
 opt-level = 3
 [profile.dev.package.dsp-dynamics]
+opt-level = 3
+[profile.dev.package.dsp-crush]
 opt-level = 3
 [profile.dev.package.dsp-drive]
 opt-level = 3
