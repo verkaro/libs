@@ -337,7 +337,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   a list of checks in TOML, each a measure, where to read it and what to expect; the probes played
   through the process; what it is found first (finite, linear, the same later, how late), so a
   measure that doesn't hold for it is said to be invalid and never quietly read; and a report in
-  JSON, each reading with its method, its floor and its verdict. In-process for now.
+  JSON, each reading with its method, its floor and its verdict. In-process for now. Its
+  `self_test` reads processes whose answers are known, and says how far off each was.
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

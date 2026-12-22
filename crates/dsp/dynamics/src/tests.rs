@@ -8,6 +8,27 @@ use analyze_testkit::signal::noise;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 
+/// A unit measured from outside, by assay's engine (its milestone 1, session C, 2026-12-22): played
+/// and read as any process is. `checks` are a spec's, in TOML.
+pub(crate) fn measured<U: Unit>(name: &str, make: impl Fn() -> U, checks: &str) -> analyze_probe::Report {
+    let text = format!("schema = 1\nname = \"{name}\"\nrate = 48000\nceiling_dbfs = 0\n{checks}");
+    let report = analyze_probe::run(&analyze_probe::Plan::from_toml(&text).unwrap(), make);
+    report.outcomes.iter().for_each(|o| eprintln!("{name}: {}", o.line()));
+    report
+}
+
+/// The level out for a steady level in, of a compressor fed back, solved by hand and not by
+/// [`Knee::curve`]'s search: under the knee's foot `E` nothing; in it the output is `u` over `E`
+/// where `x = E + u + (R − 1)u²/2W`; past it, `T + (x − T)/R`.
+pub(crate) fn fed_back(threshold: f64, ratio: f64, width: f64, x: f64) -> f64 {
+    let (foot, k) = (threshold - 0.5 * width, (ratio - 1.0) / width);
+    if x <= foot {
+        return x;
+    }
+    let u = (libm::sqrt(1.0 + 2.0 * k * (x - foot)) - 1.0) / k;
+    if u <= width { foot + u } else { threshold + (x - threshold) / ratio }
+}
+
 /// The test unit's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Set {

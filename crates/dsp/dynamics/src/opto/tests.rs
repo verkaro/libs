@@ -401,3 +401,77 @@ fn the_memory_charges_from_a_whisker() {
         assert!(r.held > 0.0, "{rate}: held {}", r.held);
     }
 }
+
+// --- Measured from outside, by assay's engine (`crate::tests::measured`), and held to
+// `docs/spec-opto.md`'s figures.
+
+use crate::tests::{fed_back, measured};
+
+/// The static curve at every position, within the 0.3 dB the spec has, at Reduce 60: each level on a
+/// unit of its own.
+fn assay_reads_the_curve(positions: std::ops::Range<usize>) {
+    // As the spec's table has them: ratio, knee. Reduce's law has the threshold.
+    let table = [(3.0, 20.0), (2.0, 18.0), (4.0, 15.0), (8.0, 13.0), (12.0, 12.0), (20.0, 11.0)];
+    let t = 10.0 - 50.0 * libm::pow(0.6, 0.6);
+    for position in positions {
+        let (r, w) = table[position];
+        let points: String = [-60.0, -30.0, -18.0, -6.0, 0.0]
+            .iter()
+            .map(|x| format!("[{x}, {}],", fed_back(t, r, w, *x) - x))
+            .collect();
+        let curve = format!(
+            "[[check]]\nmeasure = \"gain\"\nsettle_secs = 2\nexpect = {{ curve = [{points}], tol = 0.3 }}\n"
+        );
+        let s = with(&[("reduce", 60.0), ("ratio", position as f64)]);
+        measured(&format!("the optical, position {position}"), || unit(48_000, &s), &curve).must_pass();
+    }
+}
+
+#[test]
+fn assay_reads_the_curve_to_4() {
+    assay_reads_the_curve(0..3);
+}
+
+#[test]
+fn assay_reads_the_curve_from_8() {
+    assay_reads_the_curve(3..6);
+}
+
+/// One of its times, 4:1 at Reduce 60, on a constant from far under the knee to `over` dB over the
+/// threshold. A constant reads 3 dB under a sine of its peak to the light. The quiet between is long
+/// enough for the slow part and its memory to let go: after 2 s they hadn't, and an attack read 4% long.
+fn time_of(measure: &str, over: f64, loud: f64, expect: &str) -> String {
+    let at = with(&[("reduce", 60.0)]).threshold() + over - 20.0 * libm::log10(2f64.sqrt());
+    format!(
+        "[[check]]\nmeasure = \"{measure}\"\nprobe = \"dc-step\"\nfrom_dbfs = -80\nat_dbfs = {at}\n\
+         loud_secs = {loud}\nquiet_secs = 8\nexpect = {{ {expect} }}\n"
+    )
+}
+
+/// The attack is what the spec's "As built" found by the reduction itself, faster the harder it's
+/// pushed.
+#[test]
+fn assay_reads_the_attack() {
+    let s = with(&[("reduce", 60.0), ("ratio", P4)]);
+    let checks = [(6.0, 14.40), (12.0, 9.23), (3.0, 23.88)]
+        .map(|(over, ms)| time_of("attack", over, 1.0, &format!("value = {ms}, tol_pct = 1")));
+    measured("the optical", || unit(48_000, &s), &checks.concat()).must_pass();
+}
+
+/// The memory: let go in half as long again, or more, after 2 s of work than after 0.1.
+#[test]
+fn assay_reads_the_memory() {
+    let s = with(&[("reduce", 60.0), ("ratio", P4)]);
+    let checks = [0.1, 2.0].map(|held| time_of("release", 12.0, held, "min = 0"));
+    let r = measured("the optical", || unit(48_000, &s), &checks.concat());
+    r.must_pass();
+    let [short, long] = [0, 1].map(|n| r.outcomes[n].value.unwrap());
+    assert!(long >= 1.5 * short, "{long} ms against {short}");
+}
+
+#[test]
+fn assay_finds_it_steady_and_linked() {
+    let holds = ["finite", "deterministic", "time_invariant", "blocks", "linked"]
+        .map(|m| format!("[[check]]\nmeasure = \"{m}\"\nexpect = {{ holds = true }}\n"));
+    measured("the optical", || unit(48_000, &with(&[("reduce", 60.0)])), &holds.concat()).must_pass();
+}

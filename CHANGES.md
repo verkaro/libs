@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-22
 
+- `analyze-probe`: `self_test`, the engine on processes whose answers are known, at one of
+  `SELF_TEST_RATES`: a `Known` for each, with what was wanted, what was read and how far off (assay's
+  milestone 1, session C). A sweep is reduced once a run, however many points read it. Added to; nothing
+  for a tool to do.
+- `analyze-testkit`: `rigs::Held` has `at`, the first sample that stepped too far, and its fault says so.
+  Nothing for a tool to do, unless it writes a `Held` out in full.
+- `dsp-eq`, `dsp-dynamics`: their tests also run the EQ, the FET, the optical and the de-esser through
+  `analyze-probe`, held to their specs' figures. Nothing for a tool to do.
 - `analyze-probe`: new. An audio process measured against a written spec, in-process: a `Plan` read strictly
   from TOML, `run` on a unit, and a `Report` with pass, fail or invalid for each check, as JSON (assay's
   milestone 1, session B). It takes `analyze-bench` without `jack`. Nothing for a tool to do.

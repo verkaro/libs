@@ -601,3 +601,112 @@ fn out_is_the_input_to_the_bit() {
         assert!(same(&x[from..], &y[from..]), "{rate}");
     }
 }
+
+// --- Measured from outside, by assay's engine (its milestone 1, session C, 2026-12-22): played and
+// read as any process is, and held to `docs/spec.md`'s figures.
+
+fn measured(rate: u32, name: &str, s: &Settings, checks: &str) -> analyze_probe::Report {
+    let text = format!("schema = 1\nname = \"{name}\"\nrate = {rate}\n{checks}");
+    let plan = analyze_probe::Plan::from_toml(&text).unwrap();
+    let report = analyze_probe::run(&plan, || {
+        let mut eq = Eq::new(rate as f64);
+        eq.set(s);
+        eq
+    });
+    report.outcomes.iter().for_each(|o| eprintln!("{name} at {rate}: {}", o.line()));
+    report
+}
+
+/// Every band at work: the curve by an impulse and by tones is the curve that's drawn; it's linear,
+/// steady, not late and clean; and a held key glides.
+#[test]
+fn assay_reads_the_curve_thats_drawn() {
+    for rate in RATES {
+        let s = with(&[
+            ("hpf.in", 1.0),
+            ("lf.gain", 6.0),
+            ("lmf.gain", -4.5),
+            ("hmf.gain", 3.0),
+            ("hmf.q", 2.0),
+            ("hf.gain", 9.0),
+            ("trim", -2.0),
+        ]);
+        let drawn: String = [30.0, 80.0, 100.0, 250.0, 400.0, 1000.0, 3000.0, 10_000.0, 16_000.0, 20_000.0]
+            .iter()
+            .map(|hz| format!("[{hz}, {}],", response(&s, rate as f64, *hz)))
+            .collect();
+        let checks = format!(
+            r#"
+            [[check]]
+            measure = "response"
+            method = "impulse"
+            expect = {{ curve = [{drawn}], tol = 0.01 }}
+            [[check]]
+            measure = "response"
+            method = "stepped"
+            expect = {{ curve = [{drawn}], tol = 0.01 }}
+            [[check]]
+            measure = "linear"
+            expect = {{ holds = true }}
+            [[check]]
+            measure = "time_invariant"
+            expect = {{ holds = true }}
+            [[check]]
+            measure = "deterministic"
+            expect = {{ holds = true }}
+            [[check]]
+            measure = "finite"
+            expect = {{ holds = true }}
+            [[check]]
+            measure = "blocks"
+            expect = {{ holds = true }}
+            [[check]]
+            measure = "latency"
+            expect = {{ value = 0, tol = 0 }}
+            [[check]]
+            measure = "thd_n"
+            at_dbfs = -6
+            expect = {{ max = -150 }}
+            [[check]]
+            measure = "clicks"
+            expect = {{ max = 0 }}
+            "#
+        );
+        let mut r = measured(rate, "every band in", &s, &checks);
+        let x = faded(sine(rigs::HELD_HZ, level(-12.0), rigs::held_key_len(rate), rate), rate as usize / 50);
+        let gain = |v: f64| Settings { trim: s.trim, ..with(&[("hf.gain", v)]) };
+        let make = || {
+            let mut eq = Eq::new(rate as f64);
+            eq.set(&gain(0.0));
+            eq
+        };
+        let path = rigs::grid(controls(), "hf.gain");
+        let held = rigs::try_held_key(&x, 4000.0, make, |u, v| u.set(&gain(v)), |_, _| {}, rate, &path, &[]);
+        r.rig("held key, hf.gain", held.check());
+        r.must_pass();
+    }
+}
+
+/// `docs/spec.md`, "Readings": the dial at a bell's centre and far down a low shelf, half of it at a
+/// shelf's corner, −3 dB at the high-pass's.
+#[test]
+fn assay_reads_each_band_at_its_dial() {
+    type Dial<'a> = (&'a str, &'a [(&'a str, f64)], &'a str);
+    let dials: [Dial; 6] = [
+        ("the high-pass", &[("hpf.in", 1.0), ("hpf.freq", 80.0)], "[80, -3.0103]"),
+        ("the low shelf", &[("lf.freq", 100.0), ("lf.gain", 9.0)], "[1, 9], [100, 4.5]"),
+        ("the low-mid", &[("lmf.freq", 400.0), ("lmf.gain", -12.0)], "[400, -12]"),
+        ("the high-mid", &[("hmf.freq", 3000.0), ("hmf.gain", 15.0), ("hmf.q", 4.0)], "[3000, 15]"),
+        ("the high shelf", &[("hf.freq", 5000.0), ("hf.gain", -9.0)], "[5000, -4.5, 0.25]"),
+        (
+            "both mids on 1 kHz",
+            &[("lmf.freq", 1000.0), ("lmf.gain", 6.0), ("hmf.freq", 1000.0), ("hmf.gain", 6.0)],
+            "[1000, 12]",
+        ),
+    ];
+    for (name, set, points) in dials {
+        let check =
+            format!("[[check]]\nmeasure = \"response\"\nexpect = {{ curve = [{points}], tol = 0.1 }}\n");
+        measured(48_000, name, &with(set), &check).must_pass();
+    }
+}

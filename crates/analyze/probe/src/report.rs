@@ -147,6 +147,16 @@ impl Outcome {
         out
     }
 
+    /// What else was read with the value, by its name in the report.
+    pub(crate) fn note(&self, what: &str) -> Option<f64> {
+        self.notes.iter().find(|n| n.0 == what).map(|n| n.1)
+    }
+
+    /// Whether it's so, for what's so or isn't.
+    pub(crate) fn holds(&self) -> Option<bool> {
+        self.holds
+    }
+
     /// One line, for a test's output: `fail   thd at -6 dBFS: -41.2 dB, expected …`.
     pub fn line(&self) -> String {
         let mut s = format!("{:<7} {}", word(self.verdict), self.name);

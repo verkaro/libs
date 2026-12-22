@@ -185,7 +185,9 @@ as it was built.
 In `analyze-testkit`, as `rigs`, one copy for every crate (2026-12-22, assay's milestone 1; until
 then each crate wrote its own). A unit's tests implement `rigs::Unit` for it and call them, with
 `analyze-testkit`'s `signal`, `corpus` and `measure`. A check a second unit would want goes in there,
-not in the crate's tests.
+not in the crate's tests. A figure of the unit's spec (a curve, a response, a time, THD, what folds) is
+read by `analyze-probe` where it has the measure, from a spec in TOML: `dsp-eq`'s and `dsp-dynamics`'
+tests, "Measured from outside", are the examples (2026-12-22).
 
 - **Block sizes:** the same input and settings stream through blocks of 1, 64 and 1,024, bit for bit
   equal (`to_bits` on every sample).

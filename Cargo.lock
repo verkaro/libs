@@ -436,6 +436,7 @@ dependencies = [
 name = "dsp-dynamics"
 version = "0.1.0"
 dependencies = [
+ "analyze-probe",
  "analyze-testkit",
  "core-units",
  "dsp-biquad",
@@ -449,6 +450,7 @@ dependencies = [
 name = "dsp-eq"
 version = "0.1.0"
 dependencies = [
+ "analyze-probe",
  "analyze-testkit",
  "core-units",
  "dsp-biquad",

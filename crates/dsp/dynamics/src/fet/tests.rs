@@ -486,3 +486,106 @@ fn the_stage_leaves_no_dc() {
     assert!(bare.abs() > 1e-4 * peak, "the stage puts DC in: {bare}");
     assert!(mean.abs() < 1e-6 * peak, "{mean}");
 }
+
+// --- Measured from outside, by assay's engine (`crate::tests::measured`), and held to
+// `docs/spec-fet.md`'s figures.
+
+use crate::tests::{fed_back, measured};
+
+/// The static curve at every button, the cell alone, within the 0.1 dB the spec has; and the whole
+/// unit is finite, the same at any block size, and one detector for both channels.
+#[test]
+fn assay_reads_the_curve() {
+    // As the spec's table has them: threshold, ratio, knee.
+    let buttons =
+        [(-18.0, 4.0, 6.0), (-18.0, 8.0, 5.0), (-18.0, 12.0, 4.0), (-18.0, 20.0, 3.0), (-15.0, 20.0, 10.0)];
+    for (button, (t, r, w)) in buttons.into_iter().enumerate() {
+        let s = with(&[("input", 20.0), ("attack", 4.0), ("release", 1.0), ("ratio", button as f64)]);
+        let points: String = [-60.0, -45.0, -36.0, -30.0, -24.0, -18.0, -12.0, -6.0, 0.0]
+            .iter()
+            .map(|x| format!("[{x}, {}],", fed_back(t, r, w, x + 20.0)))
+            .collect();
+        let cell = || {
+            let mut u = unit(48_000, &s);
+            u.bare = true;
+            u
+        };
+        let curve =
+            format!("[[check]]\nmeasure = \"static_curve\"\nexpect = {{ curve = [{points}], tol = 0.1 }}\n");
+        measured(&format!("the FET's cell, button {button}"), cell, &curve).must_pass();
+    }
+    let holds = ["finite", "deterministic", "time_invariant", "blocks", "linked"]
+        .map(|m| format!("[[check]]\nmeasure = \"{m}\"\nexpect = {{ holds = true }}\n"));
+    measured("the FET", || unit(48_000, &with(&[("input", 20.0)])), &holds.concat()).must_pass();
+}
+
+/// The dials' times, on a constant stepped from under the knee, where the reduction starts from none:
+/// that's the dial's own time (the spec's "exact test"), and for the attack the one sample more that
+/// the loop takes to hear its own output. On a burst of 1 kHz, or from −30 dBFS, already in the knee,
+/// it isn't: the peak detector pulls only near the crests, and part of the way is gone
+/// (`the_burst_as_found`).
+#[test]
+fn assay_reads_the_dials_times() {
+    let sample = 1000.0 / 48_000.0;
+    for (attack, release, up, down) in [(1.0, 7.0, 0.8, 50.0), (4.0, 4.0, 0.1265, 234.5)] {
+        let s = with(&[("input", 20.0), ("attack", attack), ("release", release)]);
+        let cell = || {
+            let mut u = unit(48_000, &s);
+            u.bare = true;
+            u
+        };
+        let checks = [("attack", up + sample), ("release", down)].map(|(measure, ms)| {
+            format!(
+                "[[check]]\nmeasure = \"{measure}\"\nprobe = \"dc-step\"\nfrom_dbfs = -60\nat_dbfs = -6\n\
+                 loud_secs = 0.1\nquiet_secs = 2\nexpect = {{ value = {ms}, tol_pct = 1 }}\n"
+            )
+        });
+        measured(&format!("the FET's cell, ATK {attack} REL {release}"), cell, &checks.concat()).must_pass();
+    }
+}
+
+/// The stage alone, at a reduction held still.
+struct Stage(f64);
+
+impl rigs::Unit for Stage {
+    fn process(&mut self, x: &mut [f64]) {
+        x.iter_mut().for_each(|v| *v = stage(&RACK, *v, self.0));
+    }
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        self.process(l);
+        self.process(r);
+    }
+    fn gr_db(&self) -> f64 {
+        self.0
+    }
+}
+
+/// The colour: under 0.3% at −18 dBFS and 1 to 6% at 0, the third harmonic over the second; the whole
+/// unit's folding under −80 dBFS on 1 kHz at −18, which is 62 under the tone; and no DC out of it.
+#[test]
+fn assay_reads_the_colour() {
+    let stage = r#"
+        [[check]]
+        measure = "thd"
+        at_dbfs = -18
+        expect = { max = -50.46 }
+        [[check]]
+        measure = "thd"
+        at_dbfs = 0
+        expect = { range = [-40, -24.44] }
+        [[check]]
+        measure = "even_odd"
+        at_dbfs = 0
+        expect = { range = [-14, -6] }
+        [[check]]
+        measure = "hysteresis"
+        expect = { max = 1e-9 }
+    "#;
+    measured("the FET's stage", || Stage(0.0), stage).must_pass();
+    let folding = "[[check]]\nmeasure = \"aliasing\"\nat_hz = 1000\nat_dbfs = -18\nexpect = { max = -62 }\n";
+    measured("the FET at rest", || unit(48_000, &with(&[])), folding).must_pass();
+    let hard = with(&[("input", 40.0), ("output", 20.0), ("ratio", ALL), ("attack", 1.0), ("release", 1.0)]);
+    let dc =
+        "[[check]]\nmeasure = \"dc\"\nat_dbfs = 0\nsettle_secs = 2\nexpect = { value = 0, tol = 1e-6 }\n";
+    measured("the FET worked hard", || unit(48_000, &hard), dc).must_pass();
+}

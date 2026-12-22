@@ -10,6 +10,8 @@
 //! - [`Gates`]: what the process is, found first: finite, linear, the same later, the same twice, how
 //!   late. A measure that doesn't hold for the process is invalid, never quietly read another way.
 //! - [`Report`]: every reading with its method, its floor and its verdict, as JSON.
+//! - [`self_test`]: whether any of that is to be trusted: the engine on processes whose answers are
+//!   known, a row for each, with how far off it was (session C, 2026-12-22).
 //!
 //! **Three verdicts.** Pass, fail, and invalid: the number can't be trusted here, which isn't the same
 //! as wrong. A reading under its own floor passes a ceiling that's above the floor, fails an
@@ -46,11 +48,13 @@
 mod gates;
 mod read;
 mod report;
+mod self_test;
 mod spec;
 
 pub use gates::{Gate, Gates};
 pub use read::run;
 pub use report::{Outcome, Report, Verdict};
+pub use self_test::{Known, SELF_TEST_RATES, self_test};
 pub use spec::{Check, Expect, Measure, Method, Plan, Probe, Weighting};
 
 /// The least a level is trusted at, in-process, dB: far over what the arithmetic leaves behind.

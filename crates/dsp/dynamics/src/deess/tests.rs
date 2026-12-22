@@ -422,3 +422,53 @@ fn a_tail_to_silence_takes_no_longer() {
     assert!(u.mem.iter().flatten().all(|&v| v == 0.0), "fallen to 0");
     assert_eq!((u.band.ms(), u.whole.ms()), (0.0, 0.0));
 }
+
+// --- Measured from outside, by assay's engine (`crate::tests::measured`), and held to
+// `docs/spec-deess.md`'s figures. Its times aren't: they follow the ess's share of a sound and not
+// its level, so no burst of one tone moves it, and `the_timing` keeps them.
+
+use crate::tests::measured;
+
+/// Checks as TOML, each a measure, its keys and what's expected.
+fn checks(of: &[(&str, &str, String)]) -> String {
+    of.iter()
+        .map(|(m, keys, e)| format!("[[check]]\nmeasure = \"{m}\"\n{keys}\nexpect = {{ {e} }}\n"))
+        .collect()
+}
+
+/// Range 6 at Threshold −40: 6 dB off at the centre at any level over the floor, and none under −61;
+/// elsewhere the bell that's drawn, 6 dB deep; wide, 6 dB off everywhere.
+#[test]
+fn assay_reads_the_bell() {
+    let s = with(&[("thr", -40.0), ("range", 6.0)]);
+    let hz = [200.0, 1000.0, 3000.0, 4500.0, 6000.0, 8000.0, 12_000.0, 20_000.0];
+    let bell: String =
+        hz.iter().map(|f| format!("[{f}, {}],", response(&s, 48_000.0, *f, level(-6.0)))).collect();
+    let split = checks(&[
+        ("gain", "at_hz = 6000", "curve = [[-70, 0, 0], [-50, -6], [-20, -6], [0, -6]], tol = 0.05".into()),
+        ("response", "", format!("curve = [{bell}], tol = 0.1")),
+        ("latency", "", "value = 0, tol = 0".into()),
+        ("linear", "", "holds = false".into()),
+        ("finite", "", "holds = true".into()),
+        ("deterministic", "", "holds = true".into()),
+        ("time_invariant", "", "holds = true".into()),
+        ("blocks", "", "holds = true".into()),
+    ]);
+    measured("the de-esser, split", || unit(48_000, &s), &split).must_pass();
+    let s = Settings { mode: Mode::Wide, ..s };
+    let wide =
+        checks(&[("response", "", "curve = [[3000, -6], [6000, -6], [12000, -6]], tol = 0.05".into())]);
+    measured("the de-esser, wide", || unit(48_000, &s), &wide).must_pass();
+}
+
+/// The gain computer, on a tone at the centre, which is all ess and so reads 0 dB: fed forward at 10:1
+/// with a 6 dB knee, it takes nine tenths of what's over the threshold, and in the knee nine tenths
+/// of `(over + 3)² / 12`.
+#[test]
+fn assay_reads_the_threshold() {
+    for (thr, takes) in [(-10.0, 9.0), (-5.0, 4.5), (-1.0, 0.9 * 16.0 / 12.0), (0.0, 0.9 * 9.0 / 12.0)] {
+        let s = with(&[("thr", thr), ("range", 12.0)]);
+        let c = checks(&[("gain", "at_hz = 6000\nat_dbfs = -12", format!("value = {}, tol = 0.1", -takes))]);
+        measured(&format!("the de-esser at {thr} dB"), || unit(48_000, &s), &c).must_pass();
+    }
+}

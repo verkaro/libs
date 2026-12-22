@@ -253,6 +253,8 @@ pub struct Held {
     /// The largest sample-to-sample difference, and the most allowed.
     pub step: f64,
     pub bound: f64,
+    /// The first sample further from the one before it than that.
+    pub at: Option<usize>,
     /// The loudest bin above `above` Hz, in dBFS, and the line it has to be under.
     pub burst: f64,
     pub line: f64,
@@ -262,8 +264,10 @@ pub struct Held {
 impl Held {
     /// Whether it held: the fault in words if there was a step, or a burst.
     pub fn check(&self) -> Result<(), String> {
-        let Held { step, bound, burst, line, above, .. } = self;
-        hold(step <= bound, || format!("a step of {step:e} against {bound:e}"))?;
+        let Held { step, bound, at, burst, line, above, .. } = self;
+        hold(step <= bound, || {
+            format!("a step of {step:e} against {bound:e}, the first at sample {}", at.unwrap_or(0))
+        })?;
         hold(burst < line, || format!("{burst:.1} dB above {above} Hz, the line {line:.1}"))
     }
 }
@@ -399,10 +403,11 @@ pub fn try_held_key<U: Unit>(
         base = base.max(loudest_above(&h, from, rate, above));
     }
     let step = largest_step(&y, from);
+    let at = (from + 1..y.len()).find(|&k| (y[k] - y[k - 1]).abs() > bound);
     let burst = loudest_above(&y, from, rate, above);
     let room = if between.is_empty() { 3.0 } else { 0.0 };
     let line = if base < -80.0 { -80.0 } else { base + room };
-    Held { out: y, step, bound, burst, line, above }
+    Held { out: y, step, bound, at, burst, line, above }
 }
 
 /// A control's grid by fine steps, its low end to its high end and back: a held key's path.

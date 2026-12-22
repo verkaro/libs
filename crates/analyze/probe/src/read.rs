@@ -59,12 +59,14 @@ struct Run<'a, F> {
     gates: Gates,
     /// Each probe is played once, however many checks read it.
     played: BTreeMap<String, Rc<Played>>,
+    /// The sweep's third-octave centres, Hz and dB, once it's been played.
+    swept: Option<Vec<(f64, f64)>>,
 }
 
 /// Every check of the plan, each probe through a fresh unit from `make`: a report.
 pub fn run<U: Unit>(plan: &Plan, make: impl Fn() -> U) -> Report {
     let gates = Gates::find(&make, plan.rate, plan.ceiling_dbfs);
-    let mut run = Run { make: &make, plan, rate: plan.rate, gates, played: BTreeMap::new() };
+    let mut run = Run { make: &make, plan, rate: plan.rate, gates, played: BTreeMap::new(), swept: None };
     let outcomes: Vec<Outcome> = plan.checks.iter().map(|c| run.check(c)).collect();
     Report { name: plan.name.clone(), rate: plan.rate, gates: run.gates, outcomes }
 }
@@ -207,7 +209,8 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
         }
         // The harmonics, and what each stands on; and for however many together, no less than the
         // arithmetic leaves of the fundamental.
-        let list = harmonics(y, p.hz, rate, p.from, p.len, usize::MAX);
+        let most = if c.measure == Measure::Harmonic { c.harmonic.unwrap_or(2) } else { usize::MAX };
+        let list = harmonics(y, p.hz, rate, p.from, p.len, most);
         let floors: Vec<f64> =
             (1..=list.len()).map(|n| beside(y, n as f64 * p.hz, p.hz, rate, p.from, p.len)).collect();
         let least = a * level(FLOOR_DB);
@@ -296,15 +299,21 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                         self.gates.linear.said, self.gates.time_invariant.said
                     ));
                 }
-                // The bench's sweep, without the mark an in-process run has no need of.
-                let sweep = Maker::new(rate, LINEAR_DB.min(self.plan.ceiling_dbfs)).sweep(SWEEP_SECS, 0.0);
-                let on = self.play("the sweep".into(), || sweep.samples[sweep.body..].to_vec())?;
-                let d = deconvolve(&on.x[..sweep.parts[0].len], &on.y, SWEEP_SECS, rate);
-                let read = thirds(&d.linear, d.n, rate);
-                let at = read.iter().find(|(f, _)| *f == hz);
-                let (_, gain) =
-                    at.ok_or(format!("a sweep is read on the third-octave centres, not {hz} Hz"))?;
-                number(*gain, FLOOR_DB, "sweep")
+                let read = match self.swept.take() {
+                    Some(read) => read,
+                    None => {
+                        // The bench's sweep, without the mark an in-process run has no need of.
+                        let top = LINEAR_DB.min(self.plan.ceiling_dbfs);
+                        let sweep = Maker::new(rate, top).sweep(SWEEP_SECS, 0.0);
+                        let on = self.play("the sweep".into(), || sweep.samples[sweep.body..].to_vec())?;
+                        let d = deconvolve(&on.x[..sweep.parts[0].len], &on.y, SWEEP_SECS, rate);
+                        thirds(&d.linear, d.n, rate)
+                    }
+                };
+                let gain = read.iter().find(|(f, _)| *f == hz).map(|r| r.1);
+                self.swept = Some(read);
+                let gain = gain.ok_or(format!("a sweep is read on the third-octave centres, not {hz} Hz"))?;
+                number(gain, FLOOR_DB, "sweep")
             }
         }
     }
