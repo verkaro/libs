@@ -186,6 +186,13 @@ impl Opcode {
     pub fn bytes(&self) -> &[u8] {
         self.raw.as_deref().unwrap_or(self.value.as_bytes())
     }
+
+    /// The documentation's name for it and the numbers in it, the same for every name of one opcode;
+    /// `None` for one that isn't documented, or that's known only by its start. It's worked out as
+    /// the file is read, so asking costs nothing.
+    pub fn known(&self) -> Option<(&'static str, [Option<u32>; 3])> {
+        self.known
+    }
 }
 
 /// A region, as the headers that hold over it. [`Resolved`] gives what they say.

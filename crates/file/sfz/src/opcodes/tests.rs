@@ -208,6 +208,8 @@ fn values_are_judged_as_the_table_has_them() {
         ("lovel=0", None),
         ("end=-1", None),
         ("tune=0.23", None),
+        ("tune=-108", None),
+        ("amplitude_oncc80=200", None),
         ("set_cc72=63.5", None),
         ("cutoff=24000", None),
         ("trigger=atack", Some("not one of its options")),

@@ -37,7 +37,9 @@ sw_previous: type=key -- opcodes/sw_previous.md: "or in MIDI note names (C-1 to 
 sw_default sw_lolast sw_hilast: type=key -- sfizz Region.cpp: read as sw_last is, whose key they name
 
 # Numbers.
-tune: type=float -- opcodes/tune.md: "ARIA allows floating point values for tuning", tune=0.23
+tune: type=float; min=-2400; max=2400 -- opcodes/tune.md: "ARIA allows floating point values for tuning", tune=0.23, and "a broader range is supported, at least -2400 to 2400 cents"; sfizz's Defaults.cpp has the same
+amplitude amplitude_onccN: max=10000 -- opcodes/amplitude.md: "some players such as Aria/Sforazando do not clamp the range"; 10000 is sfizz's, in Defaults.cpp
+fil_veltrack cutoff_ccN: min=-12000; max=12000 -- sfizz Defaults.cpp: filterVeltrack and filterCutoffMod; the pages give no range
 volume: max=24 -- opcodes/volume.md: "many SFZ players can utilize values above 6"; 24 is the least of those it names
 global_volume master_volume group_volume: max=144 -- opcodes/volume.md: ARIA's, which "has an upper limit of at least +144"
 set_ccN: type=float -- sfizz Synth.cpp: read as a float; Virtuosity Drums has set_cc72=63.5
@@ -60,4 +62,7 @@ lfoN_waveX lfoN_ratioX lfoN_offsetX lfoN_scaleX: own -- opcodes/lfoN_wave.md: "T
 
 # Said on a page and not in syntax.yml.
 volume_ccN: alias=gain_ccN -- opcodes/volume.md: "volume_ccN is a valid alias for gain_ccN"
+amplfo_freq_onccN: alias=amplfo_freqccN -- sfizz OpcodeCleanup.re: read as one, as the depth's two names are
+fillfo_freq_onccN: alias=fillfo_freqccN -- sfizz OpcodeCleanup.re: as amplfo_freq_onccN
+pitchlfo_freq_onccN: alias=pitchlfo_freqccN -- sfizz OpcodeCleanup.re: as amplfo_freq_onccN
 set_realccN: deprecated -- opcodes/set_hdccN.md: "set_realccN is a deprecated alias for set_hdccN"

@@ -8,6 +8,12 @@ the git log.
 
 - `core-resolve`: `one_slip` is public, for a tool whose names aren't a table `resolve` can take (sfztidy's
   have numbers in them). Added to; nothing for a tool to do.
+- `file-sfz`: `resolve::Opcode::known` gives the documentation's name for an opcode, and the numbers in it,
+  without looking it up again. Added to; nothing for a tool to do.
+- `file-sfz`: `opcodes` has wider ranges where published instruments go past the old ones and players take
+  it: `tune` to 2400 cents either way, `amplitude` and its controllers up to 10000 %, `fil_veltrack` and
+  `cutoff_ccN` to 12000 cents. `amplfo_freq_onccN`, `fillfo_freq_onccN` and `pitchlfo_freq_onccN` are known,
+  as other names for the ones without `_on`. What `instrument` takes is as it was.
 - `file-sfz`: `opcodes` has `volume` up to 24 dB, not 6, and ARIA's `global_volume`,
   `master_volume` and `group_volume` up to 144, as the page says players take. What `instrument` takes is
   as it was. Nothing for a tool to do.
