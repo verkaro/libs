@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-osc`: hard sync, `sync::Synced`, reset by a master's cycle and one sample behind it, and
+  `Osc::wrapped`, where in the last step a cycle ended (`BRIEF-lunchbox-libs.md`, step S3). `Osc::next` and
+  `next_tz` give the bits they did. Nothing for a tool to do.
 - `synth-osc`: new `Shape::Sine` and `Osc::next_tz`, whose step may be negative, for FM through zero
   (`BRIEF-lunchbox-libs.md`, step S2). `Osc::next` gives the bits it did. Nothing for a tool to do
   unless it matches on `Shape`. The crate depends on `libm` now.

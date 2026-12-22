@@ -220,9 +220,10 @@ and gives the same bits on every machine.
 
 - `synth-osc`: an oscillator of six shapes (triangle, shark's tooth, saw either way, a pulse
   of any width, a sine), its jumps and corners rounded by polyBLEP and polyBLAMP; a step that may be
-  negative, for FM through zero (`next_tz`); white and pink noise
-  and a slow pitch drift from a seed; a fast `2^x`; and an organ's divide-down, one master and
-  the octaves halved from it, as squares and as saws built from them.
+  negative, for FM through zero (`next_tz`); hard sync, a slave reset between samples by a master's
+  cycle, one sample late (`sync::Synced`); white and pink noise and a slow pitch drift from a seed;
+  a fast `2^x`; and an organ's divide-down, one master and the octaves halved from it, as squares and
+  as saws built from them.
 - `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton
   step a sample; its own tone on the key; a linear mode for measuring.
 - `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; and a

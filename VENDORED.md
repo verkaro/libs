@@ -366,6 +366,7 @@ Written for lunchbox, 2026-12-22 on, not moved (`BRIEF-lunchbox-libs.md`, in `de
 - `crates/synth/cv` (`synth-cv`): a rack's arithmetic, plain formulas; Buchla's 1.2 V to an octave as
   commonly published.
 - `synth-osc`'s sine and `next_tz`: plain formulas, over the crate's own polyBLEP and polyBLAMP.
+- `crates/synth/osc/src/sync.rs`: hard sync, its jumps and corners rounded by the same two.
 
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.

@@ -2,8 +2,8 @@
 //! after it): an oscillator whose shapes are drawn from a phase counter, its jumps rounded by
 //! polyBLEP and its corners by polyBLAMP (Välimäki and others' two-sample forms), [`noise`],
 //! [`drift`], [`divide`] (an organ's octaves, halved down from one master) and
-//! [`fast::exp2`] for a pitch in octaves made a frequency once a sample. A sine, and a step that may
-//! be negative ([`Osc::next_tz`]), are for lunchbox (2026-12-22).
+//! [`fast::exp2`] for a pitch in octaves made a frequency once a sample. A sine, a step that may
+//! be negative ([`Osc::next_tz`]), and hard sync ([`sync`]) are for lunchbox (2026-12-22).
 //!
 //! **What folds back through zero, at twice 48 kHz,** grows with the pitch and how far it's moved. Below
 //! 20 kHz, against the wave's own tone, a carrier moved by its own pitch and three times as far as it's
@@ -32,6 +32,9 @@ mod divide_tests;
 pub mod drift;
 pub mod fast;
 pub mod noise;
+pub mod sync;
+#[cfg(test)]
+mod sync_tests;
 #[cfg(test)]
 mod tests;
 
@@ -63,6 +66,7 @@ pub enum Shape {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Osc {
     phase: f64,
+    wrapped: Option<f64>,
 }
 
 impl Osc {
@@ -76,10 +80,18 @@ impl Osc {
     pub fn set_phase(&mut self, phase: f64) {
         let p = phase - phase.floor();
         self.phase = if p < 1.0 { p } else { 0.0 };
+        self.wrapped = None;
     }
 
     pub fn phase(&self) -> f64 {
         self.phase
+    }
+
+    /// Whether the last sample's step went over the end of a cycle, either way, and how far through that
+    /// step it was, 0 to 1. What resets a [`sync::Synced`].
+    #[inline]
+    pub fn wrapped(&self) -> Option<f64> {
+        self.wrapped
     }
 
     /// The sample where it is, then on by `step` of a cycle (the frequency over the sample rate,
@@ -91,6 +103,7 @@ impl Osc {
         let p = self.phase;
         let v = shape.at(p, dt);
         self.phase = frac(p + dt);
+        self.wrapped = (p + dt >= 1.0).then(|| ((1.0 - p) / dt).min(1.0));
         v
     }
 
@@ -108,10 +121,11 @@ impl Osc {
             return self.next(shape, step);
         }
         let v = shape.at(self.phase, -step);
-        // Under 0 by a hair, a cycle on is 1 to the last bit, which is 0.
-        let p = self.phase + step;
-        let p = if p < 0.0 { p + 1.0 } else { p };
+        // Under 0 by a hair, a cycle on is 1 to the last bit, which is 0: it hasn't left.
+        let (from, on) = (self.phase, self.phase + step);
+        let p = if on < 0.0 { on + 1.0 } else { on };
         self.phase = if p < 1.0 { p } else { 0.0 };
+        self.wrapped = (on < 0.0 && p < 1.0).then(|| from / -step);
         v
     }
 }
@@ -159,14 +173,24 @@ fn triangle(p: f64, dt: f64) -> f64 {
 #[inline]
 fn blep(p: f64, dt: f64) -> f64 {
     if p < dt {
-        let x = p / dt;
-        x + x - x * x - 1.0
+        jump_after(p / dt)
     } else if p > 1.0 - dt {
-        let x = (p - 1.0) / dt;
-        x * x + x + x + 1.0
+        jump_before((p - 1.0) / dt)
     } else {
         0.0
     }
+}
+
+/// A jump of 2 upward, `x` of a sample ago (0 to 1).
+#[inline]
+fn jump_after(x: f64) -> f64 {
+    x + x - x * x - 1.0
+}
+
+/// A jump of 2 upward still to come, at `x` of a sample from it (−1 to 0).
+#[inline]
+fn jump_before(x: f64) -> f64 {
+    x * x + x + x + 1.0
 }
 
 /// What a turn of 1 a sample in the slope at phase 0 needs added.
@@ -179,6 +203,12 @@ fn blamp(p: f64, dt: f64) -> f64 {
     } else {
         return 0.0;
     };
+    bend(d)
+}
+
+/// A turn of 1 a sample, `d` of a sample away, before or after (0 to 1).
+#[inline]
+fn bend(d: f64) -> f64 {
     let a = 1.0 - d;
     a * a * a / 6.0
 }

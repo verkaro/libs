@@ -12,7 +12,7 @@ fn render(shape: Shape, hz: f64, n: usize) -> Vec<f64> {
     (0..n).map(|_| o.next(shape, hz / RATE as f64)).collect()
 }
 
-const SHAPES: [Shape; 8] = [
+pub(crate) const SHAPES: [Shape; 8] = [
     Shape::Triangle,
     Shape::TriSaw,
     Shape::Saw,
@@ -167,7 +167,7 @@ impl<F: FnMut() -> f64> Unit for Source<F> {
 }
 
 /// One check of a source by the engine: what it read, dB.
-fn assayed<F: FnMut() -> f64>(rate: u32, check: &str, make: impl Fn() -> F) -> f64 {
+pub(crate) fn assayed<F: FnMut() -> f64>(rate: u32, check: &str, make: impl Fn() -> F) -> f64 {
     let text = format!("schema = 1\nname = \"a source\"\nrate = {rate}\n[[check]]\n{check}");
     let report = analyze_probe::run(&analyze_probe::Plan::from_toml(&text).unwrap(), || Source(make()));
     report.must_pass();
@@ -359,4 +359,12 @@ fn cost_a_sample() {
     time("next_tz, Sine", &mut |s| o.next_tz(Shape::Sine, s - 0.02));
     time("next_tz, Saw", &mut |s| o.next_tz(Shape::Saw, s - 0.02));
     time("next_tz, Triangle", &mut |s| o.next_tz(Shape::Triangle, s - 0.02));
+    // A master at 960 Hz, and it.
+    let (mut master, mut slave) = (Osc::new(0.0), sync::Synced::new(0.0));
+    for shape in [Shape::Saw, Shape::Triangle, Shape::Pulse(0.5), Shape::Sine] {
+        time(&format!("Synced and its master, {shape:?}"), &mut |s| {
+            master.next(Shape::Saw, 0.01);
+            slave.next(shape, s, master.wrapped())
+        });
+    }
 }
