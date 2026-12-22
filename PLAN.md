@@ -236,8 +236,9 @@ move, never copied from one tool to another.
   (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1 after C2; its M0 is done, in solana.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
-  `analyze-testkit`, and `analyze-bench`'s `jack` feature. Next: B, the new probes and measures, then
-  `analyze-probe`'s plan, gates, checks and report.
+  `analyze-testkit`, and `analyze-bench`'s `jack` feature. **B done 2026-12-22:** the new probes and
+  measures, and `analyze-probe`. Next: C, the self-test against known answers, and the eq, fet, opto and
+  deess run through it.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waits on

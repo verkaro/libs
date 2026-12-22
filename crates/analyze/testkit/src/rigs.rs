@@ -1,6 +1,7 @@
 //! The rigs: the checks every shaping unit passes, whatever it does (`specs/shared.md`, "The test
 //! rigs every unit uses"). A unit's tests implement [`Unit`] for it and call them; each panics,
-//! saying what it found, when the unit fails.
+//! saying what it found, when the unit fails. Each has a `try_` beside it that gives back what it
+//! found instead, for a report (`analyze-probe`, 2026-12-22).
 //!
 //! Moved here 2026-12-22 from `dsp-dynamics`' tests, where they were written for its three units
 //! (2026-11-12), when `dsp-eq` had a copy of its own and `dsp-drive` took the file by its path
@@ -99,6 +100,26 @@ pub fn same(a: &[f64], b: &[f64]) -> bool {
 /// a run repeated on a fresh unit, bit for bit equal. `apply` is called before each block with
 /// the block's first sample's position, so a unit can take settings at multiples of 1,024.
 pub fn blocks<U: Unit>(make: impl Fn() -> U, apply: impl Fn(&mut U, usize), l: &[f64], r: &[f64]) {
+    or_panic(try_blocks(make, apply, l, r));
+}
+
+/// A rig's fault, as a test wants it.
+fn or_panic<T>(found: Result<T, String>) -> T {
+    found.unwrap_or_else(|fault| panic!("{fault}"))
+}
+
+/// `fault` unless `ok`.
+fn hold(ok: bool, fault: impl FnOnce() -> String) -> Result<(), String> {
+    if ok { Ok(()) } else { Err(fault()) }
+}
+
+/// [`blocks`], its fault given back.
+pub fn try_blocks<U: Unit>(
+    make: impl Fn() -> U,
+    apply: impl Fn(&mut U, usize),
+    l: &[f64],
+    r: &[f64],
+) -> Result<(), String> {
     let go = |block: usize, two: bool| {
         let mut u = make();
         let (mut a, mut b) = (l.to_vec(), r.to_vec());
@@ -118,12 +139,13 @@ pub fn blocks<U: Unit>(make: impl Fn() -> U, apply: impl Fn(&mut U, usize), l: &
     for two in [false, true] {
         let first = go(1024, two);
         let again = go(1024, two);
-        assert!(same(&first.0, &again.0) && same(&first.1, &again.1), "twice, two {two}");
+        hold(same(&first.0, &again.0) && same(&first.1, &again.1), || format!("twice, two {two}"))?;
         for block in [1, 64] {
             let (a, b) = go(block, two);
-            assert!(same(&first.0, &a) && same(&first.1, &b), "block {block}, two {two}");
+            hold(same(&first.0, &a) && same(&first.1, &b), || format!("block {block}, two {two}"))?;
         }
     }
+    Ok(())
 }
 
 /// What [`finite`] plays, each a name and a second of it: the torture set, silence, DC at ±1,
@@ -141,20 +163,31 @@ pub fn trials(rate: u32) -> Vec<(&'static str, Vec<f64>)> {
 
 /// The [`trials`], every output finite, one channel and two.
 pub fn finite<U: Unit>(make: impl Fn() -> U, rate: u32) {
+    or_panic(try_finite(make, rate));
+}
+
+/// [`finite`], its fault given back: the trial that came out not finite.
+pub fn try_finite<U: Unit>(make: impl Fn() -> U, rate: u32) -> Result<(), String> {
     for (name, x) in trials(rate) {
         let mut y = x.clone();
         run(&mut make(), &mut y, None, 256);
-        assert!(y.iter().all(|v| v.is_finite()), "{name}");
+        hold(y.iter().all(|v| v.is_finite()), || name.to_string())?;
         let (mut a, mut b) = (x.clone(), x.iter().map(|v| -0.5 * v).collect::<Vec<_>>());
         run(&mut make(), &mut a, Some(&mut b), 256);
-        assert!(a.iter().chain(&b).all(|v| v.is_finite()), "{name}, two channels");
+        hold(a.iter().chain(&b).all(|v| v.is_finite()), || format!("{name}, two channels"))?;
     }
+    Ok(())
 }
 
 /// A source in the left alone, the right alone, then both: one detector for both channels, so the
 /// reduction is the same sample by sample in each run, the left-only run's left is the right-only
 /// run's right, and the two-channel run's channels are equal.
 pub fn linked<U: Unit>(make: impl Fn() -> U, x: &[f64]) {
+    or_panic(try_linked(make, x));
+}
+
+/// [`linked`], its fault given back.
+pub fn try_linked<U: Unit>(make: impl Fn() -> U, x: &[f64]) -> Result<(), String> {
     let n = x.len();
     let one_by_one = |l: &mut [f64], r: &mut [f64]| {
         let mut u = make();
@@ -171,11 +204,16 @@ pub fn linked<U: Unit>(make: impl Fn() -> U, x: &[f64]) {
     let g2 = one_by_one(&mut l2, &mut r2);
     let (mut l3, mut r3) = (x.to_vec(), x.to_vec());
     let g3 = one_by_one(&mut l3, &mut r3);
-    assert!(same(&g1, &g2), "left alone and right alone reduce alike");
-    assert!(same(&l1, &r2), "left alone and right alone come out alike");
-    assert!(same(&l3, &r3), "both channels alike");
-    assert!(g1.iter().any(|&g| g > 0.0), "the source was reduced");
-    assert!(g3.iter().zip(&g1).all(|(a, b)| a == b), "both: the same detector reading");
+    for (ok, what) in [
+        (same(&g1, &g2), "left alone and right alone reduce alike"),
+        (same(&l1, &r2), "left alone and right alone come out alike"),
+        (same(&l3, &r3), "both channels alike"),
+        (g1.iter().any(|&g| g > 0.0), "the source was reduced"),
+        (g3.iter().zip(&g1).all(|(a, b)| a == b), "both: the same detector reading"),
+    ] {
+        hold(ok, || format!("not so: {what}"))?;
+    }
+    Ok(())
 }
 
 /// The largest sample-to-sample difference from `from` on.
@@ -215,22 +253,34 @@ pub struct Held {
     /// The largest sample-to-sample difference, and the most allowed.
     pub step: f64,
     pub bound: f64,
-    /// The loudest bin above the line's frequency, in dBFS.
+    /// The loudest bin above `above` Hz, in dBFS, and the line it has to be under.
     pub burst: f64,
+    pub line: f64,
+    pub above: f64,
 }
 
-/// `specs/shared.md`'s held key: a 1 kHz sine at −12 dBFS, faded in, `set` with each value of
+impl Held {
+    /// Whether it held: the fault in words if there was a step, or a burst.
+    pub fn check(&self) -> Result<(), String> {
+        let Held { step, bound, burst, line, above, .. } = self;
+        hold(step <= bound, || format!("a step of {step:e} against {bound:e}"))?;
+        hold(burst < line, || format!("{burst:.1} dB above {above} Hz, the line {line:.1}"))
+    }
+}
+
+/// The held key's tone. Not 1 kHz: a setting changes every 2 ms, which is two whole cycles of 1 kHz
+/// at 48 and 96 kHz, so every change fell on a zero crossing, where a gain that jumps clicks least,
+/// and a unit that jumped by 1 dB passed (found 2026-12-22 by the rigs' own tests, and moved the
+/// same day).
+pub const HELD_HZ: f64 = 997.0;
+
+/// `specs/shared.md`'s held key: a sine of [`HELD_HZ`] at −12 dBFS, faded in, `set` with each value of
 /// `path` in turn every 2 ms for a second, after a quarter second at its start. No step larger
 /// than 1.1× the largest through the unit held at either end of the path, and nothing above 4 kHz
 /// louder than −80 dBFS, or 3 dB over the louder end held still where that's over −80 (Warren,
 /// 2026-11-12: the FET's stage reads −60 at Input +40 with nothing moving; the line is for clicks,
 /// not colour). `after` is handed the unit 50 ms after the last setting, for the unit's own check
 /// that the last setting holds.
-///
-/// **What it misses** (found 2026-12-22): 2 ms is two whole cycles of 1 kHz at 48 and 96 kHz, so every
-/// change lands on a zero crossing, where a gain that jumps clicks least. An unramped gain moved by 1 dB
-/// passes at 48 kHz; at 44.1, where the changes drift through the cycle, 0.5 dB is caught. So a unit is
-/// run at 44.1 kHz too.
 pub fn held_key<U: Unit>(
     make: impl Fn() -> U,
     set: impl Fn(&mut U, f64),
@@ -255,8 +305,20 @@ pub fn held_key_between<U: Unit>(
     between: &[f64],
     what: &str,
 ) {
-    let x = faded(sine(1000.0, level(-12.0), held_key_len(rate), rate), rate as usize / 50);
-    held_key_by(&x, 4000.0, make, set, after, rate, path, between, what);
+    let x = faded(sine(HELD_HZ, level(-12.0), held_key_len(rate), rate), rate as usize / 50);
+    held_or_panic(try_held_key(&x, 4000.0, make, set, after, rate, path, between), rate, what);
+}
+
+fn held_or_panic(h: Held, rate: u32, what: &str) -> Held {
+    eprintln!(
+        "held key {what} at {rate}: a step of {:.4} of the most allowed; {:.1} dB above {} Hz, the line {:.1}",
+        h.step / h.bound,
+        h.burst,
+        h.above,
+        h.line
+    );
+    or_panic(h.check().map_err(|fault| format!("{what} at {rate}: {fault}")));
+    h
 }
 
 /// The held key on a signal of the unit's own ([`held_key_len`] long, or longer for a unit's own
@@ -274,11 +336,13 @@ pub fn held_key_on<U: Unit>(
     path: &[f64],
     what: &str,
 ) -> Held {
-    held_key_by(x, above, make, set, after, rate, path, &[], what)
+    held_or_panic(try_held_key(x, above, make, set, after, rate, path, &[]), rate, what)
 }
 
+/// The held key's measuring, for a report: nothing asserted but by `after`, and [`Held::check`] says
+/// whether it held. `between` is [`held_key_between`]'s, empty for none.
 #[allow(clippy::too_many_arguments)]
-fn held_key_by<U: Unit>(
+pub fn try_held_key<U: Unit>(
     x: &[f64],
     above: f64,
     make: impl Fn() -> U,
@@ -287,7 +351,6 @@ fn held_key_by<U: Unit>(
     rate: u32,
     path: &[f64],
     between: &[f64],
-    what: &str,
 ) -> Held {
     let r = rate as usize;
     let (pre, hop, changes) = (r / 4, (0.002 * rate as f64) as usize, 500);
@@ -336,13 +399,10 @@ fn held_key_by<U: Unit>(
         base = base.max(loudest_above(&h, from, rate, above));
     }
     let step = largest_step(&y, from);
-    assert!(step <= bound, "{what} at {rate}: a step of {step:e} against {bound:e}");
     let burst = loudest_above(&y, from, rate, above);
     let room = if between.is_empty() { 3.0 } else { 0.0 };
     let line = if base < -80.0 { -80.0 } else { base + room };
-    eprintln!("held key {what} at {rate}: held still {base:.1} dB above {above} Hz, the line {line:.1}");
-    assert!(burst < line, "{what} at {rate}: {burst:.1} dB above {above} Hz, the line {line:.1}");
-    Held { out: y, step, bound, burst }
+    Held { out: y, step, bound, burst, line, above }
 }
 
 /// A control's grid by fine steps, its low end to its high end and back: a held key's path.
@@ -362,6 +422,13 @@ pub fn grid(list: &[Control], id: &str) -> Vec<f64> {
 /// channels, timed a block of 1,024 at a time: a block at the end takes no longer than one at the
 /// start (within 2×, by medians).
 pub fn tail<U: Unit>(u: &mut U, lead: &[f64], rate: u32) {
+    let (start, end) = time_tail(u, lead, rate);
+    eprintln!("a block: {start} ns at the start, {end} ns at the end");
+    assert!(end < 2 * start.max(1), "{end} ns against {start}");
+}
+
+/// [`tail`]'s measuring: what a block takes at the start and at the end, in ns, by medians.
+pub fn time_tail<U: Unit>(u: &mut U, lead: &[f64], rate: u32) -> (u128, u128) {
     use std::time::Instant;
     let blocks = (lead.len() + 10 * rate as usize) / 1024;
     let mut times = vec![];
@@ -380,17 +447,14 @@ pub fn tail<U: Unit>(u: &mut U, lead: &[f64], rate: u32) {
         t.sort();
         t[t.len() / 2]
     };
-    let (start, end) = (median(&times[..40]), median(&times[times.len() - 90..]));
-    eprintln!("a block: {start} ns at the start, {end} ns at the end");
-    assert!(end < 2 * start.max(1), "{end} ns against {start}");
+    (median(&times[..40]), median(&times[times.len() - 90..]))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Where a held key's changes drift through the sine's cycle.
-    const RATE: u32 = 44_100;
+    const RATE: u32 = 48_000;
 
     /// A gain that moves at once when it's set, so a held key clicks; and, asked to, does what each
     /// rig is there to catch.
@@ -467,6 +531,17 @@ mod tests {
     #[should_panic(expected = "a step of")]
     fn a_unit_that_steps_is_caught() {
         held(&[0.1, 1.0]);
+    }
+
+    /// 0.5 dB at a time, at every rate: what a tone on the 2 ms grid let by at 48 and 96 kHz.
+    #[test]
+    fn small_steps_are_caught_at_every_rate() {
+        let x = |rate| faded(sine(HELD_HZ, level(-12.0), held_key_len(rate), rate), rate as usize / 50);
+        for rate in [44_100, 48_000, 96_000] {
+            let path = [level(-0.5), 1.0];
+            let h = try_held_key(&x(rate), 4000.0, half, |u, v| u.gain = v, |_, _| {}, rate, &path, &[]);
+            assert!(h.check().is_err(), "{rate}: {:e} of {:e}, {:.1} dB", h.step, h.bound, h.burst);
+        }
     }
 
     /// Steps too small for the step check, heard above 4 kHz.

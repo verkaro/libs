@@ -6,6 +6,21 @@ the git log.
 
 ## 2026-12-22
 
+- `analyze-probe`: new. An audio process measured against a written spec, in-process: a `Plan` read strictly
+  from TOML, `run` on a unit, and a `Report` with pass, fail or invalid for each check, as JSON (assay's
+  milestone 1, session B). It takes `analyze-bench` without `jack`. Nothing for a tool to do.
+- `analyze-testkit`: new probes in `signal` (`pink`, `twin` with `ccif` and `smpte`, `multitone`, `loop_tone`,
+  `stereo_set`, and `whole_cycles` and `telling` to choose a tone's length and frequency) and new measures in
+  `measure` (`harmonics`, `even_odd`, `thd_n`, `beside`, `products`, `rms`, `rms_a`, `response`, `latency`,
+  `transfer`, `loop_area`, `fit_knee`, `envelope`, `track`, `cents`, `modulation`). It depends on `synth-osc`
+  now, for its pink filter. Added to; nothing for a tool to do.
+- `analyze-testkit`: **the held key's tone is 997 Hz** (`rigs::HELD_HZ`), not 1 kHz, whose zero crossings every
+  change fell on at 48 and 96 kHz, so an unramped gain could pass. Every unit in libs passes it as it is. A
+  tool whose own unit uses `rigs::held_key` may find one that doesn't: that unit clicks. A test that makes its
+  own tone for `held_key_on` should use `HELD_HZ`.
+- `analyze-testkit`: each rig has one beside it that gives back what it found and doesn't panic: `try_blocks`,
+  `try_finite`, `try_linked`, `try_held_key` with `Held::check`, `time_tail`. `Held` has two more fields,
+  `line` and `above`. Nothing for a tool to do.
 - `analyze-testkit`: a new module, `rigs`, the checks every shaping unit passes (assay's milestone 1): `Unit`,
   `blocks`, `finite` and its `trials`, `linked`, `held_key` and its kin, `grid`, `tail`, `same`, and the
   stepped sine, DC step and burst. Moved out of `dsp-dynamics`' tests; `dsp-eq`'s own copy is gone, and

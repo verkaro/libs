@@ -381,6 +381,9 @@ Written for loot, 2026-12-16, not moved:
 - `crates/dsp/hit` (`dsp-hit`): a hit's voice, over `dsp-resample`'s `read`.
 - `crates/analyze/onset` (`analyze-onset`): a rise in power between two windows, its textbook form;
   no GPL code read.
+- `crates/analyze/probe` (`analyze-probe`, 2026-12-22, for assay and the shaping units' tests): written here,
+  not moved, from `../dexter-family/assay/BRIEF-assay.md`. So are `analyze-testkit`'s `measure/` and new
+  probes, the same day; the A weighting is IEC 61672-1's formula, the two pairs of tones the standards'.
 - `crates/analyze/testkit/src/strikes.rs`: the coins, the till and the rest, made by code.
 - `crates/dsp/conv/src/gate.rs`: a room that stops, over `Convolver` and its new `clear`.
 - `crates/dsp/seam/src/settle.rs`: the round to keep of a loop that goes on settling.

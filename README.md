@@ -333,6 +333,11 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
   runs, its mics moved while it does), the measurements (tone, THD, products, nulls), and the
   checks every shaping unit passes (`rigs`: the same bits at any block size, finite, no click on
   a held key).
+- `analyze-probe`: a process measured against a written spec, for assay and for any unit's tests:
+  a list of checks in TOML, each a measure, where to read it and what to expect; the probes played
+  through the process; what it is found first (finite, linear, the same later, how late), so a
+  measure that doesn't hold for it is said to be invalid and never quietly read; and a report in
+  JSON, each reading with its method, its floor and its verdict. In-process for now.
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

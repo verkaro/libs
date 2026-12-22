@@ -372,7 +372,7 @@ impl rigs::Unit for Eq {
 fn held_key(rate: u32, base: Settings, id: &str, path: &[f64]) {
     let r = rate as usize;
     let total = rigs::held_key_len(rate) + 3 * r / 4;
-    let x = faded(sine(1000.0, level(-12.0), total, rate), r / 50);
+    let x = faded(sine(rigs::HELD_HZ, level(-12.0), total, rate), r / 50);
     let set = |v: f64| {
         let mut s = base;
         s.set_by_id(id, v);

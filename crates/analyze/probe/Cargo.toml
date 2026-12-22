@@ -1,0 +1,27 @@
+[package]
+name = "analyze-probe"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "An audio process measured against a written spec: known signals played through it, each measure checked to hold for that process, and a report of what passed, failed or can't be trusted"
+
+[dependencies]
+analyze-defects.workspace = true
+analyze-loudness.workspace = true
+analyze-testkit.workspace = true
+core-keep.workspace = true
+core-units.workspace = true
+libm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+# By its path, since a crate can't leave out a default feature of one named for the whole workspace:
+# without `jack`, so no DSP crate's tests link libjack.
+[dependencies.analyze-bench]
+path = "../bench"
+default-features = false
+
+[dev-dependencies]
+core-scratch.workspace = true

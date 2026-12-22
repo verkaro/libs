@@ -12,5 +12,6 @@ core-units.workspace = true
 dsp-biquad.workspace = true
 dsp-control.workspace = true
 room-sweep.workspace = true
+synth-osc.workspace = true
 libm.workspace = true
 realfft.workspace = true

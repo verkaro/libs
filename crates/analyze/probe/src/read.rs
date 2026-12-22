@@ -1,0 +1,703 @@
+//! Playing each check's probe and reading its measure.
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use analyze_bench::levels;
+use analyze_bench::response::{deconvolve, thirds};
+use analyze_bench::signal::{Maker, Part, Signal, What};
+use analyze_testkit::measure::{self, Fit, beside, fit_knee, harmonics, products, tone};
+use analyze_testkit::rigs::{self, Unit};
+use analyze_testkit::signal::{self, sine, telling, whole_cycles};
+use core_units::{db_to_gain as level, gain_to_db_floored as db};
+
+use crate::FLOOR_DB;
+use crate::gates::{Gates, LINEAR_DB, through};
+use crate::report::{Got, Outcome, Reading, Report};
+use crate::spec::{Axis, Check, Expect, Measure, Method, Plan, Probe, Weighting};
+
+/// How long a tone runs before it's read, unless a check says.
+const SETTLE_SECS: f64 = 0.5;
+/// The level of a probe where a check needn't say: a response's tones, and what moves.
+const QUIET_DB: f64 = -20.0;
+/// The gain a phase or a delay isn't read under, dB.
+const NO_PHASE_DB: f64 = -60.0;
+/// The least area a loop is trusted at, full scale squared.
+const LOOP_FLOOR: f64 = 1e-9;
+/// The quietest click counted, dBFS.
+const CLICK_DB: f64 = -100.0;
+/// How far a fitted curve may lie from what was read, dB.
+const FIT_WITHIN_DB: f64 = 0.5;
+const SWEEP_SECS: f64 = 2.0;
+
+/// What a unit was played, and what it gave back.
+struct Played {
+    x: Vec<f64>,
+    y: Vec<f64>,
+}
+
+/// A stretch of a steady tone, to read: the tone, and where.
+struct Place {
+    on: Rc<Played>,
+    hz: f64,
+    from: usize,
+    len: usize,
+}
+
+/// Bursts played: where each level lies, as the bench has it, and the gain through them over time,
+/// `(seconds, dB)`.
+struct Burst {
+    signal: Signal,
+    gain: Vec<(f64, f64)>,
+    hz: f64,
+}
+
+struct Run<'a, F> {
+    make: &'a F,
+    plan: &'a Plan,
+    rate: u32,
+    gates: Gates,
+    /// Each probe is played once, however many checks read it.
+    played: BTreeMap<String, Rc<Played>>,
+}
+
+/// Every check of the plan, each probe through a fresh unit from `make`: a report.
+pub fn run<U: Unit>(plan: &Plan, make: impl Fn() -> U) -> Report {
+    let gates = Gates::find(&make, plan.rate, plan.ceiling_dbfs);
+    let mut run = Run { make: &make, plan, rate: plan.rate, gates, played: BTreeMap::new() };
+    let outcomes: Vec<Outcome> = plan.checks.iter().map(|c| run.check(c)).collect();
+    Report { name: plan.name.clone(), rate: plan.rate, gates: run.gates, outcomes }
+}
+
+fn number(value: f64, floor: impl Into<Option<f64>>, method: &'static str) -> Result<Reading, String> {
+    Ok(Reading { got: Got::Number(value, floor.into()), method, notes: vec![] })
+}
+
+fn flag(is: bool, method: &'static str) -> Result<Reading, String> {
+    Ok(Reading { got: Got::Flag(is), method, notes: vec![] })
+}
+
+const DFT: &str = "dft-whole-cycles";
+
+impl<U: Unit, F: Fn() -> U> Run<'_, F> {
+    fn n(&self, secs: f64) -> usize {
+        (secs * self.rate as f64).round() as usize
+    }
+
+    fn check(&mut self, c: &Check) -> Outcome {
+        let places = match &c.expect {
+            Expect::Curve(points) => points.iter().map(|p| Some(*p)).collect(),
+            _ => vec![None],
+        };
+        let mut readings = vec![];
+        for point in places {
+            // The check as it is at this point.
+            let mut here = c.clone();
+            let mut at = 0.0;
+            if let Some(p) = point {
+                match c.measure.info().axis {
+                    Some(Axis::Hz) => here.at_hz = Some(p.at),
+                    Some(Axis::Dbfs) => here.at_dbfs = Some(p.at),
+                    _ => at = p.at,
+                }
+            }
+            readings.push((point, self.read(&here, at)));
+        }
+        Outcome::of(c, readings)
+    }
+
+    /// `x` through a fresh unit, and what followed: `key` names it, so it's played once.
+    fn play(&mut self, key: String, x: impl FnOnce() -> Vec<f64>) -> Result<Rc<Played>, String> {
+        let on = match self.played.get(&key) {
+            Some(p) => p.clone(),
+            None => {
+                let x = x();
+                if measure::peak(&x) > level(self.plan.ceiling_dbfs) * (1.0 + 1e-9) {
+                    self.gates.probe_under_ceiling.ok = false;
+                    self.gates.probe_under_ceiling.said = format!("{key} goes over it");
+                }
+                let y = through(&mut (self.make)(), &x);
+                if !y.iter().all(|v| v.is_finite()) && self.gates.finite.ok {
+                    self.gates.finite.ok = false;
+                    self.gates.finite.said = format!("a sample that's not a number on {key}");
+                }
+                let p = Rc::new(Played { x, y });
+                self.played.insert(key.clone(), p.clone());
+                p
+            }
+        };
+        if on.y.iter().all(|v| v.is_finite()) { Ok(on) } else { Err(format!("not a number on {key}")) }
+    }
+
+    /// How late, in whole samples: what's timed, or drawn against the input, is lined up by it.
+    fn late(&self, for_what: &str) -> Result<usize, String> {
+        let l = self.gates.samples.ok_or(format!("its latency isn't steady: {}", self.gates.latency.said))?;
+        if l.fract() == 0.0 {
+            Ok(l as usize)
+        } else {
+            Err(format!("it's {l:.3} samples late, not a whole number, so {for_what} can't be lined up"))
+        }
+    }
+
+    fn needs_impulse(&self) -> Result<(), String> {
+        for (name, g) in [("linear", &self.gates.linear), ("time-invariant", &self.gates.time_invariant)] {
+            if !g.ok {
+                return Err(format!("an impulse is for a process that's {name}, and this is {}", g.said));
+            }
+        }
+        Ok(())
+    }
+
+    /// One tone at one level, settled, and where to read it.
+    fn tone_at(&mut self, hz: f64, dbfs: f64, c: &Check) -> Result<Place, String> {
+        let rate = self.rate;
+        let len = whole_cycles(hz, rate, self.n(0.2))
+            .ok_or(format!("{hz} Hz has no whole number of cycles within 1.2 s: choose another"))?;
+        let from = self.n(c.settle_secs.unwrap_or(SETTLE_SECS));
+        let on = self.play(format!("a tone of {hz} Hz at {dbfs} dBFS over {from} and {len}"), || {
+            sine(hz, level(dbfs), from + len, rate)
+        })?;
+        Ok(Place { on, hz, from, len })
+    }
+
+    /// The level steps up to the ceiling, and where to read the one at `dbfs`.
+    fn step_at(&mut self, dbfs: f64, c: &Check) -> Result<Place, String> {
+        let (rate, top) = (self.rate, self.plan.ceiling_dbfs);
+        let len = self.n(0.1);
+        let each = self.n(c.settle_secs.unwrap_or(0.1)) + len;
+        let on = self.play(format!("the level steps, each over {each}"), || {
+            let steps: Vec<f64> = (-80..=0).map(f64::from).filter(|d| *d <= top).collect();
+            signal::levels(1000.0, &steps, each as f64 / rate as f64, rate).0
+        })?;
+        Ok(Place { on, hz: 1000.0, from: (dbfs + 80.0) as usize * each + each - len, len })
+    }
+
+    fn place(&mut self, c: &Check) -> Result<Place, String> {
+        let dbfs = c.at_dbfs.unwrap_or(QUIET_DB);
+        match c.on() {
+            Probe::LevelSteps => self.step_at(dbfs, c),
+            _ => self.tone_at(c.at_hz.unwrap_or(1000.0), dbfs, c),
+        }
+    }
+
+    /// What's read off one steady tone.
+    fn steady(&mut self, c: &Check) -> Result<Reading, String> {
+        let (p, rate) = (self.place(c)?, self.rate);
+        let y = &p.on.y;
+        let (a, _) = tone(y, p.hz, rate, p.from, p.len);
+        let played = tone(&p.on.x, p.hz, rate, p.from, p.len).0;
+        // What a reading at `hz` stands on, as a level.
+        let under = |hz: f64| db(beside(y, hz, p.hz, rate, p.from, p.len)).max(FLOOR_DB);
+        if c.measure == Measure::Dc {
+            return number(measure::dc(&y[p.from..p.from + p.len]), None, "mean");
+        }
+        if db(a) <= under(p.hz) {
+            return Err(format!("nothing of the tone came back over {:.1} dBFS", under(p.hz)));
+        }
+        match c.measure {
+            Measure::Gain | Measure::Response => {
+                return number(db(a / played), under(p.hz) - db(played), DFT);
+            }
+            Measure::StaticCurve => return number(db(a), under(p.hz), DFT),
+            Measure::ThdN => {
+                let r = measure::thd_n(y, p.hz, rate, p.from, p.len);
+                return number(db(r), FLOOR_DB, "all-but-the-fundamental");
+            }
+            _ => {}
+        }
+        // The harmonics, and what each stands on; and for however many together, no less than the
+        // arithmetic leaves of the fundamental.
+        let list = harmonics(y, p.hz, rate, p.from, p.len, usize::MAX);
+        let floors: Vec<f64> =
+            (1..=list.len()).map(|n| beside(y, n as f64 * p.hz, p.hz, rate, p.from, p.len)).collect();
+        let least = a * level(FLOOR_DB);
+        let over = |v: f64| db(v / a);
+        let together = |f: &[f64]| f.iter().map(|v| v * v).sum::<f64>().sqrt();
+        match c.measure {
+            Measure::Harmonic => {
+                let n = c.harmonic.unwrap_or(2);
+                let h =
+                    list.get(n - 1).ok_or(format!("harmonic {n} of {} Hz is over half the rate", p.hz))?;
+                let mut r = number(over(h.0), over(floors[n - 1].max(least)), DFT)?;
+                r.notes.push(("phase_deg", h.1.to_degrees()));
+                Ok(r)
+            }
+            _ if list.len() < 2 => Err(format!("{} Hz has no harmonic under half the rate", p.hz)),
+            Measure::Thd => {
+                let all: Vec<f64> = list[1..].iter().map(|h| h.0).collect();
+                number(over(together(&all)), over(together(&floors[1..]).max(least)), DFT)
+            }
+            Measure::EvenOdd => {
+                let (even, odd) = measure::even_odd(&list);
+                let own = |first: usize| {
+                    let own: Vec<f64> = floors.iter().skip(first).step_by(2).copied().collect();
+                    together(&own).max(least)
+                };
+                if odd <= own(2) {
+                    return Err("its odd harmonics are under what can be read: there's no balance".into());
+                }
+                number(db(even / odd), db(own(1) / odd), DFT)
+            }
+            m => unreachable!("{m:?} isn't read off a tone"),
+        }
+    }
+
+    /// The gain, phase or delay at a frequency.
+    fn response(&mut self, c: &Check) -> Result<Reading, String> {
+        let (hz, rate) = (c.at_hz.unwrap_or(1000.0), self.rate);
+        let steady = self.gates.linear.ok && self.gates.time_invariant.ok;
+        let method = match (c.measure, c.method) {
+            (Measure::GroupDelay, _) => Method::Impulse,
+            (_, Some(m)) => m,
+            (_, None) if steady && c.at_dbfs.is_none() => Method::Impulse,
+            (_, None) => Method::Stepped,
+        };
+        let too_quiet = |gain: f64| {
+            (c.measure != Measure::Response && gain < NO_PHASE_DB)
+                .then(|| format!("its gain there is {gain:.1} dB: a phase isn't read under {NO_PHASE_DB}"))
+        };
+        match method {
+            Method::Impulse => {
+                self.needs_impulse()?;
+                let h = &self.gates.impulse;
+                let r = measure::response(h, hz, rate);
+                if let Some(why) = too_quiet(db(r.gain)) {
+                    return Err(why);
+                }
+                match c.measure {
+                    Measure::Phase => number(r.phase.to_degrees(), None, "impulse"),
+                    Measure::GroupDelay => number(r.delay, None, "impulse-phase-slope"),
+                    // What was still ringing when it stopped being listened to.
+                    _ => {
+                        let left: f64 = h[h.len() - h.len() / 10..].iter().map(|v| v.abs()).sum();
+                        number(db(r.gain), db(left).max(FLOOR_DB), "impulse")
+                    }
+                }
+            }
+            Method::Stepped => {
+                let c = &Check { probe: Some(Probe::Tones), at_hz: Some(hz), ..c.clone() };
+                if c.measure == Measure::Response {
+                    return self.steady(c);
+                }
+                let p = self.place(c)?;
+                let [x, y] = [&p.on.x, &p.on.y].map(|s| tone(s, hz, rate, p.from, p.len));
+                if let Some(why) = too_quiet(db(y.0 / x.0)) {
+                    return Err(why);
+                }
+                number(turn(y.1 - x.1), None, "stepped")
+            }
+            Method::Sweep if !(40.0..=16_000.0).contains(&hz) => Err(format!(
+                "a sweep is read from 40 Hz to 16 kHz: at its ends it's out by decibels, at {hz} Hz"
+            )),
+            Method::Sweep => {
+                if !self.gates.time_invariant.ok || !self.gates.mild {
+                    return Err(format!(
+                        "a sweep is for a process that's steady and linear within -40 dB, and this is {}, {}",
+                        self.gates.linear.said, self.gates.time_invariant.said
+                    ));
+                }
+                // The bench's sweep, without the mark an in-process run has no need of.
+                let sweep = Maker::new(rate, LINEAR_DB.min(self.plan.ceiling_dbfs)).sweep(SWEEP_SECS, 0.0);
+                let on = self.play("the sweep".into(), || sweep.samples[sweep.body..].to_vec())?;
+                let d = deconvolve(&on.x[..sweep.parts[0].len], &on.y, SWEEP_SECS, rate);
+                let read = thirds(&d.linear, d.n, rate);
+                let at = read.iter().find(|(f, _)| *f == hz);
+                let (_, gain) =
+                    at.ok_or(format!("a sweep is read on the third-octave centres, not {hz} Hz"))?;
+                number(*gain, FLOOR_DB, "sweep")
+            }
+        }
+    }
+
+    /// The knee fitted to the level steps.
+    fn fit(&mut self, c: &Check) -> Result<Fit, String> {
+        let mut curve = vec![];
+        for d in (-80..=0).map(f64::from).filter(|d| *d <= self.plan.ceiling_dbfs) {
+            let p = self.step_at(d, c)?;
+            curve.push((d, db(tone(&p.on.y, p.hz, self.rate, p.from, p.len).0)));
+        }
+        let f = fit_knee(&curve).ok_or("the curve never bends down: there's no threshold")?;
+        if f.worst > FIT_WITHIN_DB {
+            return Err(format!("the curve isn't two lines and a join: {:.2} dB off the nearest", f.worst));
+        }
+        Ok(f)
+    }
+
+    /// The slow tone, one stretch of whole cycles from a crest: the input, the output lined up with
+    /// it, and how many cycles.
+    fn drawn(&mut self, c: &Check) -> Result<(Vec<f64>, Vec<f64>, f64), String> {
+        let (late, rate) = (self.late("a loop")?, self.rate);
+        let (hz, dbfs) = (c.at_hz.unwrap_or(20.0), c.at_dbfs.unwrap_or(self.plan.ceiling_dbfs));
+        let len = whole_cycles(hz, rate, 1).ok_or(format!("{hz} Hz has no whole number of cycles in 1 s"))?;
+        let lead = self.n(c.settle_secs.unwrap_or(SETTLE_SECS));
+        let on = self.play(format!("a loop of {hz} Hz at {dbfs} dBFS over {lead}"), || {
+            // On past the stretch read, by as much as the process is late, and a sample to close it.
+            signal::loop_tone(hz, level(dbfs), lead, len + late + 1, rate)
+        })?;
+        let cut = |s: &[f64], at: usize| s[at..at + len + 1].to_vec();
+        Ok((cut(&on.x, lead), cut(&on.y, lead + late), (hz * len as f64 / rate as f64).round()))
+    }
+
+    fn burst(&mut self, c: &Check) -> Result<Burst, String> {
+        let (late, rate) = (self.late("a burst")?, self.rate);
+        let hz = if c.on() == Probe::DcStep { 0.0 } else { c.at_hz.unwrap_or(1000.0) };
+        let (lo, hi) = (c.from_dbfs.unwrap_or(-30.0), c.at_dbfs.unwrap_or(-6.0));
+        if lo >= hi {
+            return Err(format!("a burst goes up: from_dbfs {lo} isn't under at_dbfs {hi}"));
+        }
+        let (loud, quiet) = (self.n(c.loud_secs.unwrap_or(0.5)), self.n(c.quiet_secs.unwrap_or(1.0)));
+        let mut parts = vec![];
+        let mut start = 0;
+        for (db, len) in
+            [(lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet)]
+        {
+            parts.push(Part { start, len, db, what: What::Tone { hz } });
+            start += len;
+        }
+        let on =
+            self.play(format!("bursts of {hz} Hz, {lo} to {hi} dBFS over {loud} and {quiet}"), || {
+                let mut x = if hz > 0.0 { sine(hz, 1.0, start, rate) } else { vec![1.0; start] };
+                for p in &parts {
+                    x[p.start..p.start + p.len].iter_mut().for_each(|v| *v *= level(p.db));
+                }
+                x.resize(start + late, 0.0);
+                x
+            })?;
+        // No reading spans two levels; each is timed at the end of the samples it's from.
+        let mut gain = vec![];
+        for p in &parts {
+            for (k, a) in measure::envelope(&on.y[late + p.start..][..p.len], hz, rate) {
+                gain.push(((p.start as f64 + k + 1.0) / rate as f64, db(a) - p.db));
+            }
+        }
+        let signal = Signal {
+            name: "bursts".into(),
+            rate,
+            ceiling_db: self.plan.ceiling_dbfs,
+            samples: vec![],
+            body: 0,
+            parts,
+        };
+        Ok(Burst { signal, gain, hz })
+    }
+
+    /// The mean gain over the 10 ms up to `at` samples.
+    fn about(&self, gain: &[(f64, f64)], at: f64) -> f64 {
+        let to = at / self.rate as f64;
+        let near: Vec<f64> = gain.iter().filter(|g| g.0 > to - 0.010 && g.0 <= to).map(|g| g.1).collect();
+        measure::dc(&near)
+    }
+
+    fn times(&mut self, c: &Check) -> Result<Reading, String> {
+        let Burst { signal: s, gain, hz } = self.burst(c)?;
+        let louder = c.measure != Measure::Release;
+        let mut found = vec![];
+        for (i, p) in s.parts.iter().enumerate().skip(1) {
+            if (p.db > s.parts[i - 1].db) != louder {
+                continue;
+            }
+            let (from, to) = (p.start as f64, (p.start + p.len) as f64);
+            let (was, late, end) =
+                (self.about(&gain, from), self.about(&gain, 0.25 * from + 0.75 * to), self.about(&gain, to));
+            if c.measure == Measure::Overshoot {
+                let inside = gain.iter().filter(|g| g.0 > from / s.rate as f64 && g.0 <= to / s.rate as f64);
+                found.push(inside.fold(f64::MIN, |m, g| m.max(g.1)) - end);
+                continue;
+            }
+            let t = levels::time(&gain, &s, p).ok_or("the gain moved by less than 0.1 dB")?;
+            // Three quarters of the way through it has to be there, or where it ends isn't known.
+            if (late - end).abs() > 0.01 * (end - was).abs() {
+                let which = if louder { "loud_secs" } else { "quiet_secs" };
+                return Err(format!(
+                    "still moving at the end, {:.2} dB in the last quarter: a longer {which}",
+                    end - late
+                ));
+            }
+            found.push(1000.0 * t);
+        }
+        let (mean, spread) = levels::mean_spread(&found);
+        if c.measure == Measure::Overshoot {
+            let mut r = number(mean, None, "envelope")?;
+            r.notes.push(("spread", spread));
+            return Ok(r);
+        }
+        if hz > 0.0 && mean < 250.0 / hz {
+            return Err(format!(
+                "{mean:.3} ms is under a quarter cycle of {hz} Hz: a higher at_hz, or probe = \"dc-step\""
+            ));
+        }
+        let mut r = number(mean, None, "63%-of-the-way")?;
+        r.notes.push(("spread", spread));
+        Ok(r)
+    }
+
+    /// What goes up and down in a steady tone.
+    fn moving(&mut self, c: &Check) -> Result<Reading, String> {
+        let (rate, hop) = (self.rate, 48);
+        let (hz, dbfs) = (rate as f64 / hop as f64, c.at_dbfs.unwrap_or(QUIET_DB));
+        let (lead, n) = (self.n(SETTLE_SECS), self.n(c.secs.unwrap_or(8.0)));
+        let on = self
+            .play(format!("a carrier at {dbfs} dBFS over {n}"), || sine(hz, level(dbfs), lead + n, rate))?;
+        let track = measure::track(&on.y[lead..], hz, rate, hop);
+        let level_too = matches!(c.measure, Measure::TremoloRate | Measure::TremoloDepth);
+        if track.iter().any(|t| db(t.0) < FLOOR_DB) {
+            return Err("the tone goes away altogether".into());
+        }
+        let x = if level_too {
+            track.iter().map(|t| db(t.0)).collect()
+        } else {
+            measure::cents(&track, hz, rate, hop)
+        };
+        let how = if level_too { "level-track" } else { "phase-track" };
+        // Under this, dB or cents, it's the arithmetic that moves.
+        let least = 1e-6;
+        let m = measure::modulation(&x, rate as f64 / hop as f64).filter(|m| m.depth > least);
+        let wants_rate = matches!(c.measure, Measure::TremoloRate | Measure::VibratoRate);
+        match (m, wants_rate) {
+            (None, true) => Err("nothing moves".into()),
+            (None, false) => number(0.0, least, how),
+            (Some(m), true) if m.sure < 0.5 => {
+                Err(format!("what moves isn't regular: a sine is {:.0}% of it", 100.0 * m.sure))
+            }
+            (Some(m), _) => {
+                let mut r =
+                    if wants_rate { number(m.rate, None, how)? } else { number(m.depth, least, how)? };
+                r.notes.push(("sure", m.sure));
+                Ok(r)
+            }
+        }
+    }
+
+    /// The worst product that isn't a harmonic, over the tones and levels asked for.
+    fn aliasing(&mut self, c: &Check) -> Result<Reading, String> {
+        let (rate, n) = (self.rate, self.n(0.2));
+        let lead = self.n(c.settle_secs.unwrap_or(SETTLE_SECS));
+        let top = self.plan.ceiling_dbfs;
+        let tones = match c.at_hz {
+            Some(hz) => vec![hz],
+            None => [2e3, 3e3, 5e3, 7e3, 1e4, 1.2e4, 1.5e4, 1.8e4, 2e4]
+                .into_iter()
+                .filter(|f| *f < 0.46 * rate as f64)
+                .collect(),
+        };
+        let levels = match c.at_dbfs {
+            Some(d) => vec![d],
+            None => [top, -12.0, -24.0].into_iter().filter(|d| *d <= top).collect(),
+        };
+        let mut worst: Option<(f64, [f64; 3])> = None;
+        for hz in tones {
+            let hz = telling(hz, n, rate);
+            for &d in &levels {
+                let on = self.play(format!("a high tone of {hz} Hz at {d} dBFS over {lead}"), || {
+                    sine(hz, level(d), lead + n, rate)
+                })?;
+                let y = &on.y[lead..];
+                if db(tone(y, hz, rate, 0, n).0) <= FLOOR_DB {
+                    return Err(format!("nothing came back of {hz} Hz at {d} dBFS"));
+                }
+                let below = c.below_hz.unwrap_or(rate as f64);
+                let (ratio, at) = measure::worst_product_below(y, hz, rate, 0, below);
+                if worst.is_none_or(|w| db(ratio) > w.0) {
+                    worst = Some((db(ratio), [at, hz, d]));
+                }
+            }
+        }
+        let (value, [at, hz, d]) = worst.ok_or("no tone to play")?;
+        let mut r = number(value, FLOOR_DB, "worst-product")?;
+        r.notes = vec![("product_hz", at), ("input_hz", hz), ("input_dbfs", d)];
+        Ok(r)
+    }
+
+    fn imd(&mut self, c: &Check) -> Result<Reading, String> {
+        let (rate, len) = (self.rate, self.n(0.2));
+        let (lead, dbfs) =
+            (self.n(c.settle_secs.unwrap_or(SETTLE_SECS)), c.at_dbfs.unwrap_or(self.plan.ceiling_dbfs));
+        let pair = if c.on() == Probe::TwinSmpte { signal::smpte } else { signal::ccif };
+        let [low, high] = pair(level(dbfs));
+        if high.0 >= rate as f64 / 2.0 {
+            return Err(format!("{} Hz is over half the rate", high.0));
+        }
+        let on = self.play(format!("{} and {} Hz at {dbfs} dBFS over {lead}", low.0, high.0), || {
+            signal::twin(low, high, lead + len, rate)
+        })?;
+        let two = [low.0, high.0].map(|f| tone(&on.y, f, rate, lead, len).0);
+        let whole = (two[0] * two[0] + two[1] * two[1]).sqrt();
+        if db(whole) <= FLOOR_DB {
+            return Err("nothing of the two tones came back".into());
+        }
+        let made = products(&on.y, low.0, high.0, rate, lead, len);
+        let of: Vec<_> = made.iter().filter(|p| c.at_hz.is_none_or(|f| f == p.0)).collect();
+        if of.is_empty() {
+            let at: Vec<String> = made.iter().map(|p| p.0.to_string()).collect();
+            return Err(format!("no product is there: they're at {} Hz", at.join(", ")));
+        }
+        let sum = of.iter().map(|p| p.1 * p.1).sum::<f64>().sqrt();
+        number(db(sum / whole), FLOOR_DB, DFT)
+    }
+
+    /// What's read off a sound as a whole.
+    fn whole(&mut self, c: &Check) -> Result<Reading, String> {
+        let (rate, dbfs) = (self.rate, c.at_dbfs.unwrap_or(QUIET_DB));
+        let lead = self.n(c.settle_secs.unwrap_or(SETTLE_SECS));
+        let n = lead + 3 * rate as usize;
+        let (probe, hz) = (c.on(), c.at_hz.unwrap_or(1000.0));
+        if c.at_hz.is_some() && probe != Probe::Tones {
+            return Err("at_hz is for tones".into());
+        }
+        let on = self.play(format!("{probe:?} at {dbfs} dBFS, {hz} Hz, over {n}"), || match probe {
+            Probe::Tones => sine(hz, level(dbfs), n, rate),
+            Probe::Noise => signal::noise(n, level(dbfs), 31),
+            _ => analyze_testkit::corpus::speech(110.0, level(dbfs), n as f64 / rate as f64, 0.2, rate, 3),
+        })?;
+        let y = &on.y[lead.min(on.y.len())..];
+        let quiet = || format!("nothing came back over {FLOOR_DB} dBFS");
+        match c.measure {
+            Measure::Peak => number(db(measure::peak(y)), FLOOR_DB, "largest-sample"),
+            Measure::TruePeak => {
+                number(db(analyze_loudness::true_peak(y, rate)), FLOOR_DB, "bs.1770-true-peak")
+            }
+            Measure::Crest if db(measure::peak(y)) <= FLOOR_DB => Err(quiet()),
+            Measure::Crest => number(db(measure::peak(y) / measure::rms(y)), None, "peak-over-rms"),
+            _ => {
+                let l = analyze_loudness::integrated(&[y], rate).sum;
+                number(l.ok_or("under the gate, -70 LUFS")?, analyze_loudness::ABSOLUTE_GATE, "bs.1770-4")
+            }
+        }
+    }
+
+    fn stereo(&mut self, c: &Check) -> Result<Reading, String> {
+        let x = signal::noise(self.rate as usize, level(c.at_dbfs.unwrap_or(QUIET_DB)), 41);
+        let [left, _, both, _] = signal::stereo_set(&x);
+        let (_, mut l, mut r) = if c.measure == Measure::Crosstalk { left } else { both };
+        let mut u = (self.make)();
+        l.chunks_mut(1024).zip(r.chunks_mut(1024)).for_each(|(l, r)| u.process2(l, r));
+        let [l, r] = [l, r].map(|x| measure::rms(&x));
+        if db(l) <= FLOOR_DB {
+            return Err("nothing came back in the left".into());
+        }
+        if c.measure == Measure::Crosstalk {
+            return number(db(r / l), FLOOR_DB - db(l), "rms");
+        }
+        if db(r) <= FLOOR_DB {
+            Err("nothing came back in the right".into())
+        } else {
+            number(db(l / r), None, "rms")
+        }
+    }
+
+    /// One reading, or why there can't be one. `at` is where on a curve that's placed by its input.
+    fn read(&mut self, c: &Check, at: f64) -> Result<Reading, String> {
+        // Nothing is read off a process that gives back no number, but whether it does.
+        if !self.gates.finite.ok && !c.measure.is_flag() {
+            return Err(self.gates.finite.said.clone());
+        }
+        let rate = self.rate;
+        match c.measure {
+            Measure::Gain
+            | Measure::Harmonic
+            | Measure::Thd
+            | Measure::ThdN
+            | Measure::EvenOdd
+            | Measure::Dc
+            | Measure::StaticCurve => self.steady(c),
+            Measure::Threshold | Measure::Ratio | Measure::Knee => {
+                let f = self.fit(c)?;
+                let mut r = match c.measure {
+                    Measure::Threshold => number(f.threshold, None, "fit")?,
+                    Measure::Knee => number(f.knee, None, "fit")?,
+                    _ if f.ratio.is_infinite() => {
+                        return Err("it's a limiter: no ratio. Expect its static_curve".into());
+                    }
+                    _ => number(f.ratio, None, "fit")?,
+                };
+                r.notes.push(("fit_within_db", f.worst));
+                Ok(r)
+            }
+            Measure::Response | Measure::Phase | Measure::GroupDelay => self.response(c),
+            Measure::Latency => match self.gates.samples {
+                Some(l) => number(l, None, "impulse-peak"),
+                None => Err(self.gates.latency.said.clone()),
+            },
+            Measure::Transfer => {
+                let (x, y, _) = self.drawn(c)?;
+                let (v, apart) =
+                    measure::transfer(&x, &y, at).ok_or(format!("the probe never passes {at}"))?;
+                let mut r = number(v, None, "between-samples")?;
+                r.notes.push(("apart", apart));
+                Ok(r)
+            }
+            Measure::Hysteresis => {
+                let (x, y, cycles) = self.drawn(c)?;
+                let n = x.len() - 1;
+                number(measure::loop_area(&x[..n], &y[..n]) / cycles, LOOP_FLOOR, "loop-area")
+            }
+            Measure::Imd => self.imd(c),
+            Measure::Aliasing => self.aliasing(c),
+            Measure::Attack | Measure::Release | Measure::Overshoot => self.times(c),
+            Measure::TremoloRate | Measure::TremoloDepth | Measure::VibratoRate | Measure::VibratoDepth => {
+                self.moving(c)
+            }
+            Measure::Peak | Measure::TruePeak | Measure::Crest | Measure::Loudness => self.whole(c),
+            Measure::SelfNoise => {
+                let lead = self.n(SETTLE_SECS);
+                let on = self.play("silence".into(), || vec![0.0; lead + rate as usize])?;
+                let y = &on.y[lead..];
+                let a = c.weighting == Some(Weighting::A);
+                let rms = if a { measure::rms_a(y, rate) } else { measure::rms(y) };
+                // A full-scale sine's RMS is 0 dB, as every level here is.
+                number(db(rms * 2f64.sqrt()), FLOOR_DB, if a { "rms-a-weighted" } else { "rms" })
+            }
+            Measure::Clicks => {
+                let (hz, dbfs, n) =
+                    (c.at_hz.unwrap_or(1000.0), c.at_dbfs.unwrap_or(QUIET_DB), 3 * rate as usize);
+                let mut y = if c.on() == Probe::Silence {
+                    self.play(format!("silence over {n}"), || vec![0.0; n])?.y.clone()
+                } else {
+                    self.play(format!("a faded tone of {hz} Hz at {dbfs} dBFS"), || {
+                        signal::faded(sine(hz, level(dbfs), n, rate), rate as usize / 50)
+                    })?
+                    .y
+                    .clone()
+                };
+                // The tone taken out, so a click isn't hidden under it.
+                if c.on() == Probe::Tones {
+                    let (a, phase) = tone(&y, hz, rate, 0, n);
+                    let w = std::f64::consts::TAU * hz / rate as f64;
+                    y.iter_mut().enumerate().for_each(|(k, v)| *v -= a * libm::cos(w * k as f64 + phase));
+                }
+                let mut found = analyze_defects::find(&[&y], rate);
+                found.retain(|d| db(d.peak) > CLICK_DB);
+                let mut r = number(found.len() as f64, None, "defects")?;
+                if let Some(d) = found.first() {
+                    r.notes.push(("first_at_sample", d.frame as f64));
+                }
+                Ok(r)
+            }
+            Measure::Crosstalk | Measure::Balance => self.stereo(c),
+            Measure::Finite => flag(self.gates.finite.ok, "trials"),
+            Measure::Linear => flag(self.gates.linear.ok, "superposition"),
+            Measure::TimeInvariant => flag(self.gates.time_invariant.ok, "later"),
+            Measure::Deterministic => flag(self.gates.deterministic.ok, "twice"),
+            Measure::Blocks => {
+                let (l, r) = (self.phrase(3), self.phrase(4));
+                flag(rigs::try_blocks(self.make, |_, _| {}, &l, &r).is_ok(), "rig-blocks")
+            }
+            Measure::Linked => {
+                let r = rate as usize;
+                let x = rigs::burst(rate, r, r / 5, 3 * r / 5);
+                flag(rigs::try_linked(self.make, &x).is_ok(), "rig-linked")
+            }
+        }
+    }
+
+    /// A second of speech, loud enough to move a compressor.
+    fn phrase(&self, seed: u64) -> Vec<f64> {
+        analyze_testkit::corpus::speech(110.0, level(-3.0), 1.0, 0.2, self.rate, seed)
+    }
+}
+
+/// Radians as degrees, −180 to 180.
+fn turn(radians: f64) -> f64 {
+    let t = radians.to_degrees() / 360.0;
+    360.0 * (t - t.round())
+}

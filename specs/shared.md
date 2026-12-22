@@ -37,6 +37,9 @@ so; sonorack's `measure` then runs it, built first in sonorack (`as-bench`'s spe
 **One step per session** (Warren, 2026-11-12: cost matters). Each session builds one step, ends it
 (below), and stops, so Warren can clear the context and choose the model for the next.
 
+**No Fable as advisor on any development** (Warren, 2026-12-22). What follows, the table's Advisor column
+and "When to consult the advisor" are the record of how steps 0 to 7 were built.
+
 **Opus 5.5 builds every step.** Fable 5.2, about twice the price, comes in only as its **advisor**
 (Claude Code's `/advisor`, or the `advisorModel` setting), on the steps where the figures are
 untried or a mistake would mislead what comes after. The advisor is consulted at a few named moments, so Fable's tokens are spent only on judgement,
@@ -189,7 +192,8 @@ not in the crate's tests.
 - **Twice:** a run repeated on a fresh unit, bit for bit equal.
 - **Non-finite:** `analyze_testkit::signal::torture` and silence, DC at ±1, full-scale noise, and a
   −300 dBFS tail: every output sample finite.
-- **A held key:** a 1 kHz sine at −12 dBFS, with a setting changed every 2 ms for a second (the
+- **A held key:** a 997 Hz sine at −12 dBFS (1 kHz until 2026-12-22, when every change fell on a zero
+  crossing at 48 and 96 kHz), with a setting changed every 2 ms for a second (the
   control swept across its whole range and back by fine steps). Passes if:
   - **no step:** no sample-to-sample difference is larger than 1.1× the largest found in the same
     signal through the unit held at either end of the sweep;

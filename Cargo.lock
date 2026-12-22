@@ -93,6 +93,23 @@ name = "analyze-pitch"
 version = "0.1.0"
 
 [[package]]
+name = "analyze-probe"
+version = "0.1.0"
+dependencies = [
+ "analyze-bench",
+ "analyze-defects",
+ "analyze-loudness",
+ "analyze-testkit",
+ "core-keep",
+ "core-scratch",
+ "core-units",
+ "libm",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "analyze-speech"
 version = "0.1.0"
 dependencies = [
@@ -113,6 +130,7 @@ dependencies = [
  "libm",
  "realfft",
  "room-sweep",
+ "synth-osc",
 ]
 
 [[package]]
