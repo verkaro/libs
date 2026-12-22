@@ -28,6 +28,7 @@
 //! Written here, not moved.
 
 use dsp_control::{Control, Kind, Law, Scale, Shows, Unit};
+use synth_clock::Edge;
 use synth_osc::fast::exp2;
 
 use crate::{COVER, step};
@@ -57,10 +58,6 @@ pub enum Curve {
     /// The mirror of that: slow at first, fastest at the end.
     Log,
 }
-
-/// A gate is high from here up, and stays so until it's down to [`LOW`].
-const HIGH: f64 = 0.6;
-const LOW: f64 = 0.4;
 
 /// How far past an end a curve aims, as a part of the way: 99 parts in 100 of the way there is the
 /// end.
@@ -174,8 +171,7 @@ pub struct Slope {
     from: f64,
     /// On the way to 1, or held there. Never in a slew.
     rising: bool,
-    /// The gate, as last read.
-    gate: bool,
+    gate: Edge,
 }
 
 impl Slope {
@@ -191,7 +187,7 @@ impl Slope {
             level: 0.0,
             from: 0.0,
             rising: false,
-            gate: false,
+            gate: Edge::default(),
         }
     }
 
@@ -212,17 +208,17 @@ impl Slope {
 
     /// The next sample. `rise` and `fall` are times, in octaves of a second. `input` is only a slew's,
     /// and one that isn't a finite number is as if it had stopped at the level. `gate` is only
-    /// [`Mode::Transient`]'s and [`Mode::Sustained`]'s: high from 0.6 up, low again from 0.4 down.
+    /// [`Mode::Transient`]'s and [`Mode::Sustained`]'s, read as [`Edge`] does: high from 0.6 up, low again
+    /// from 0.4 down.
     #[inline]
     pub fn next(&mut self, input: f64, gate: f64, rise: f64, fall: f64) -> Out {
         self.up.set(self.rise, rise, self.rate);
         self.down.set(self.fall, fall, self.rate);
-        let was = self.gate;
-        self.gate = if was { gate > LOW || gate.is_nan() } else { gate >= HIGH };
+        let edges = self.gate.next(gate);
         match self.mode {
             Mode::Slew => return self.slew(input),
-            Mode::Transient => self.rising |= self.gate && !was,
-            Mode::Sustained => self.rising = self.gate,
+            Mode::Transient => self.rising |= edges.rose.is_some(),
+            Mode::Sustained => self.rising = self.gate.high(),
             Mode::Cycle => {}
         }
         self.travel()

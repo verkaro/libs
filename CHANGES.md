@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-clock`: a new crate, what a rack counts with: `Edge`, a gate's rise or fall found between two samples,
+  `Pulse`, `Divide` and `Stepper` (`BRIEF-lunchbox-libs.md`, step S5; for lunchbox). `synth-env`'s `slope`
+  reads its gate with `Edge` now, and gives the bits it did, so that crate depends on this one. Nothing for a
+  tool to do.
 - `synth-env`: a function generator, `slope::Slope`: a slew, an AD, an AR or a cycle, each way in a curve and
   a time of its own, which may move every sample (`BRIEF-lunchbox-libs.md`, step S4). `Contour`, `Glide`,
   `keys` and `keyer` are as they were. Nothing for a tool to do. The crate depends on `dsp-control` and

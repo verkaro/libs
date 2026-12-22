@@ -232,6 +232,8 @@ and gives the same bits on every machine.
   sustain pedal; and an organ key's keyer, rising and falling by dB.
 - `synth-cv`: a rack's arithmetic: VCAs by a law, mixing, scaling, ring and AM, pitch in octaves
   and Buchla's 1.2 V, and pitch quantized to a scale.
+- `synth-clock`: edges found between samples, triggers, dividers and a sequencer's stepper. It has
+  no clock of its own: an oscillator, a cycling `slope`, MIDI's or JACK's is one.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,

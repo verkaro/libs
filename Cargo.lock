@@ -1269,6 +1269,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "synth-clock"
+version = "0.1.0"
+dependencies = [
+ "core-rng",
+ "dsp-control",
+ "libm",
+]
+
+[[package]]
 name = "synth-cv"
 version = "0.1.0"
 dependencies = [
@@ -1287,6 +1296,7 @@ dependencies = [
  "core-units",
  "dsp-control",
  "libm",
+ "synth-clock",
  "synth-osc",
 ]
 

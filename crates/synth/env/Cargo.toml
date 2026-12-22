@@ -10,6 +10,7 @@ description = "A synth's contours and what drives them: an RC-shaped ADSR, glide
 core-units.workspace = true
 dsp-control.workspace = true
 libm.workspace = true
+synth-clock.workspace = true
 synth-osc.workspace = true
 
 [dev-dependencies]

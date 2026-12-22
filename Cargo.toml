@@ -67,6 +67,7 @@ room-array = { path = "crates/room/array" }
 room-ir = { path = "crates/room/ir" }
 room-opening = { path = "crates/room/opening" }
 room-sweep = { path = "crates/room/sweep" }
+synth-clock = { path = "crates/synth/clock" }
 synth-cv = { path = "crates/synth/cv" }
 synth-env = { path = "crates/synth/env" }
 synth-ladder = { path = "crates/synth/ladder" }
@@ -181,6 +182,8 @@ opt-level = 2
 
 # A synth's arithmetic is a sample at a time, at twice the rate.
 [profile.dev.package.synth-sampler]
+opt-level = 3
+[profile.dev.package.synth-clock]
 opt-level = 3
 [profile.dev.package.synth-cv]
 opt-level = 3

@@ -1,0 +1,12 @@
+[package]
+name = "synth-clock"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "What a rack counts with: a gate's edges found between samples, triggers, a clock's divider, and a sequencer's stepper"
+
+[dependencies]
+core-rng.workspace = true
+dsp-control.workspace = true
+libm.workspace = true

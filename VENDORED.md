@@ -369,6 +369,8 @@ Written for lunchbox, 2026-12-22 on, not moved (`BRIEF-lunchbox-libs.md`, in `de
 - `crates/synth/osc/src/sync.rs`: hard sync, its jumps and corners rounded by the same two.
 - `crates/synth/env/src/slope.rs`: a function generator, after what a Buchla 281 and a Serge dual slope
   are commonly said to do; its curves are plain formulas over the crate's own `step`.
+- `crates/synth/clock` (`synth-clock`): a gate's two marks, a trigger, a divider and a stepper, plain
+  counting; its random stages are `core-rng`'s.
 
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.
