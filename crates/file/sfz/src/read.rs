@@ -289,7 +289,7 @@ pub fn parse(text: &str) -> Result<Sfz, Unread> {
 }
 
 /// A key by number, or by name: `c4` is 60, `c#4` and `db4` 61.
-fn key(s: &str) -> Option<u8> {
+pub(crate) fn key(s: &str) -> Option<u8> {
     if let Ok(n) = s.parse::<u8>() {
         return (n <= 127).then_some(n);
     }

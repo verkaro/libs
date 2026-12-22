@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-21
 
+- `file-sfz`: `opcodes`, every header and opcode sfzformat.com documents, with what each takes, its
+  default, its other names and the dialect it came from; `find` takes a name as written, numbers and
+  all (`eg01_time3_oncc7`) (sfztidy's `BRIEF-sfztidy.md`, step 2; for sfztidy and belinda). Made from
+  `data/syntax.yml` and `data/overlay.txt` by a test, so only the tests read YAML. `parse`,
+  `instrument` and the writer are as they were. Added to; nothing for a tool to do.
 - `file-sfz`: `syntax`, an SFZ file as it's written, every byte, comment and place kept, printed back
   byte for byte, with what won't read marked and never refused (sfztidy's `BRIEF-sfztidy.md`, step 1;
   for sfztidy and belinda). `parse`, `instrument` and the writer are as they were, so `#include`,

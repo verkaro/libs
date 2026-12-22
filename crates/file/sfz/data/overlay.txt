@@ -1,0 +1,61 @@
+# What syntax.yml has wrong, or can't say, put right as the table is made (2026-12-21, sfztidy's
+# BRIEF-sfztidy.md, 4.2). syntax.yml itself is never edited: a correction belongs upstream too.
+#
+#   NAME...: CHANGE; CHANGE -- WHERE: WHY
+#
+# WHERE is a page of sfzformat.com at syntax.yml's commit, or a file of sfizz's at 8f58bd9, the
+# reference where the pages are silent. A CHANGE is one of:
+#
+#   type=integer|float|string|key   key: a number, or a note's name
+#   min=N  max=N  max=half_rate     half_rate: half the sample rate
+#   default=N | WORD | none         none: nothing worth saying
+#   default=each N N N              one for each number in its name, from 1
+#   default=depends WORDS           what it is, when it isn't one value
+#   also=WORD                       a word it takes beside its type
+#   own                             not another word for the opcode it's listed under
+#   alias=NAME                      an opcode syntax.yml lacks, another word for NAME
+#   deprecated
+#
+# A line that changes nothing fails the test: upstream has caught up, so it goes.
+
+# Velocities and frames.
+lovel hivel: min=0 -- headers/region.md: its example has lovel=0; sfizz's Defaults.cpp has both from 0
+end: min=-1; default=depends the sample's last frame -- opcodes/end.md: "If end value is -1, the sample will not play"
+
+# Keys. -1 is no key at all, for a region that a controller starts.
+key: type=key; min=-1 -- opcodes/key.md: "MIDI note numbers (0-127) or note names"; it sets lokey and hikey, which take -1
+lokey hikey: type=key; min=-1 -- opcodes/lokey.md: note names, and "the possibility to set lokey and hikey to -1"
+pitch_keycenter: type=key; also=sample -- opcodes/pitch_keycenter.md: pitch_keycenter=c#2, and =sample for the file's own
+fil_keycenter: type=key -- opcodes/fil_keycenter.md: fil_keycenter=E3
+amp_keycenter: type=key -- sfizz Region.cpp: read as key is, note names and all
+xfin_lokey xfin_hikey: type=key -- opcodes/xfin_lokey.md: xfin_lokey=c3 xfin_hikey=c4
+xfout_lokey xfout_hikey: type=key -- opcodes/xfout_lokey.md: "the values can also be MIDI note names"
+sw_lokey sw_hikey: type=key -- opcodes/sw_lokey.md: "or in MIDI note names (C-1 to G9)"
+sw_last: type=key -- opcodes/sw_last.md: "or in MIDI note names (C-1 to G9)"
+sw_down sw_up: type=key -- opcodes/sw_down.md: sw_down=C3
+sw_previous: type=key -- opcodes/sw_previous.md: "or in MIDI note names (C-1 to G9)"
+sw_default sw_lolast sw_hilast: type=key -- sfizz Region.cpp: read as sw_last is, whose key they name
+
+# Numbers.
+tune: type=float -- opcodes/tune.md: "ARIA allows floating point values for tuning", tune=0.23
+set_ccN: type=float -- sfizz Synth.cpp: read as a float; Virtuosity Drums has set_cc72=63.5
+
+# Defaults written for a web page, and a bound written in words.
+cutoff: max=half_rate; default=depends the filter is off -- opcodes/cutoff.md: in hertz; with no cutoff there's no filter
+loop_mode: default=depends no_loop, or loop_continuous for a sample with a loop of its own -- opcodes/loop_mode.md: "according to the loop metadata in the audio file"
+eqN_freq: default=each 50 500 5000 -- opcodes/eqN_freq.md: three bands; the figures are syntax.yml's own, in HTML
+amp_velcurve_N: default=depends the standard curve -- opcodes/amp_velcurve_N.md: a point not given is interpolated
+md5: default=none -- opcodes/md5.md: "null" is no value, only that there isn't one
+
+# Listed upstream as other words for the first filter's, though they're a second filter in series.
+cutoff2 resonance2: own -- opcodes/cutoff.md, resonance.md: "There are two filters in series"
+fil2_type fil2_gain fil2_keycenter fil2_keytrack fil2_veltrack fil2_mode: own -- opcodes/fil_type.md: "a second filter to be used in series"
+cutoff2_random: own -- opcodes/cutoff.md: the second filter's
+lfoN_cutoff2 lfoN_resonance2: own -- opcodes/cutoff.md: the second filter's
+
+# And as other words for an LFO's main wave, though X is one of up to seven more.
+lfoN_waveX lfoN_ratioX lfoN_offsetX lfoN_scaleX: own -- opcodes/lfoN_wave.md: "The second waveform is set by lfoN_wave2, the third by lfoN_wave3"
+
+# Said on a page and not in syntax.yml.
+volume_ccN: alias=gain_ccN -- opcodes/volume.md: "volume_ccN is a valid alias for gain_ccN"
+set_realccN: deprecated -- opcodes/set_hdccN.md: "set_realccN is a deprecated alias for set_hdccN"

@@ -3,10 +3,12 @@
 //! dexter-like110, 2026-11-04; scape may read SFZ one day, so the types are plain.
 //!
 //! [`syntax`] (2026-12-21) is the file itself, every byte and comment kept, for a tool that points
-//! at what's written or changes how it's laid out.
+//! at what's written or changes how it's laid out. [`opcodes`] (the same day) is every header and
+//! opcode that's documented, and what each takes.
 
 use std::fmt;
 
+pub mod opcodes;
 mod read;
 pub mod syntax;
 #[cfg(test)]

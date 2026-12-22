@@ -533,6 +533,7 @@ name = "file-sfz"
 version = "0.1.0"
 dependencies = [
  "core-rng",
+ "yaml-rust2",
 ]
 
 [[package]]

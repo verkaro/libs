@@ -391,6 +391,14 @@ Written for loot, 2026-12-16, not moved:
   reader, written here from `RFC-sfz-reader.md` and sfzformat.com's opcode pages.
 - `crates/file/sfz/src/syntax.rs` (2026-12-21, for sfztidy and belinda): written here, not moved.
   How a text is cut follows sfizz's `Parser.cpp` at `8f58bd9` (BSD 2-clause), read and not copied.
+- `crates/file/sfz/data/syntax.yml` (2026-12-21, for sfztidy and belinda): sfzformat.com's opcode data,
+  copied and never edited: `data/sfz/syntax.yml` of `github.com/sfz/sfz.github.io` at
+  `43addaf8f532bcdb9c268729c754a850280924ef` (2026-01-23), CC0 1.0, sha256 `6b6d82a6...2873ac`. What
+  it has wrong is put right in `overlay.txt` beside it, written here from the site's pages at the
+  same commit and, where they're silent, sfizz's `Defaults.cpp`, `Region.cpp` and `Synth.cpp` at
+  `8f58bd9`, read and not copied. `src/opcodes/table.rs` is made from the two by
+  `tests/opcode_table.rs`. To take a newer one: replace the file, `BLESS=1 cargo test -p file-sfz
+  --test opcode_table`, and read the table's diff.
 
 Written for moldymike, 2026-12-19, not moved:
 
