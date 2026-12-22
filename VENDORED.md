@@ -77,6 +77,9 @@ Written here, not moved:
 
 - `crates/core/scratch` (`core-scratch`, 2026-12-14, Warren): a test's own folder. It takes the
   place of the five guards the library's tests had. Nothing was copied from a tool.
+- `crates/core/resolve` (`core-resolve`, 2026-12-21): names found from the words typed, from
+  `RFC-resolve.md`, for futz first. A slip is the textbook's optimal string alignment distance
+  of 1. Its words are the command bar's (`ui-panel`) and `jack-bay`'s; no code is theirs.
 - `crates/core/units` (`core-units`, 2026-12-13): decibels to gain and power and back, to
   replace the copies in opening, ir, sweep, focusrite, speech, testkit, wave, loudness, defects,
   bench, eq, dynamics, biquad and their tests.

@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-21
 
+- `core-resolve`: a new crate, `core`: `resolve`, the words typed found in a table of names, `check` and
+  `clashes` for a tool's tests, and the usual words for each answer (`RFC-resolve.md`; the family's
+  `BRIEF-core-resolve.md`, step 1). For futz's errors first (step 3). Nothing for a tool to do.
 - `dsp-crush`: a new crate, `dsp`, for futz's Crush: `quantize` (linear, μ-law and A-law rounding, and
   its dither) and `hold` (a lower rate's places and edges), as pure functions
   (`BRIEF-futz-crush.md`, step C1). The unit is step C2. Nothing for a tool to do.

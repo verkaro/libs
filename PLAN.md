@@ -234,6 +234,10 @@ move, never copied from one tool to another.
   `Crush` unit at 4× (an advisor is asked, by the brief). C3 (futz's stage) waits on the survey's
   steps 1 and 3, C4 (the checks as assay specs) on assay's milestone 1. Modulation
   (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1 after C2; its M0 is done, in solana.
+- **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
+  `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
+  crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waits on
+  the effects survey's step 1 (the `Stage` trait) and isn't done in the same session as it.
 - **`web-http` for a public site,** for egzz (`RFC-web-http-sites.md`, seven steps, one session):
   a head read within limits, the missing reasons, `Accept-Encoding` and `If-None-Match` read
   properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren). Built the

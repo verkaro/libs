@@ -124,6 +124,11 @@ command) is its words for a person, a `String`, or a type of its own that implem
   snapshots, and an ID that's the same for any two that sound the same. `panel`: a panel
   whose knobs turn, its dials' values in the file, the ID from values rounded to their steps.
 - `core-rng`: variation from a seed, a pure function of the seed, the voice and the pass.
+- `core-resolve`: words typed, found in a table of names: this one, one of these, did you mean
+  this, or nothing by that name. For a prompt or a command bar, where short words do, and,
+  strictly, for a file or a script, where only whole names at their full path do. A slip is
+  offered and never taken. `check` and `clashes` look a tool's table over in its tests, and
+  `say` has the usual words.
 - `core-scratch`: a test's own folder, removed when the test passes, read-only folders and all, and
   kept when it fails. For tests only: a `[dev-dependencies]` line, and `Scratch::new("tool-what")`,
   held for as long as the folder is used.

@@ -248,6 +248,10 @@ name = "core-midi"
 version = "0.1.0"
 
 [[package]]
+name = "core-resolve"
+version = "0.1.0"
+
+[[package]]
 name = "core-rng"
 version = "0.1.0"
 
