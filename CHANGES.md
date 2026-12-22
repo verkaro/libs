@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-21
 
+- `file-sfz`: `syntax`, an SFZ file as it's written, every byte, comment and place kept, printed back
+  byte for byte, with what won't read marked and never refused (sfztidy's `BRIEF-sfztidy.md`, step 1;
+  for sfztidy and belinda). `parse`, `instrument` and the writer are as they were, so `#include`,
+  `#define` and a value with a space are still refused there until step 3. Added to; nothing for a tool
+  to do.
 - `core-resolve`: a new crate, `core`: `resolve`, the words typed found in a table of names, `check` and
   `clashes` for a tool's tests, and the usual words for each answer (`RFC-resolve.md`; the family's
   `BRIEF-core-resolve.md`, step 1). For futz's errors first (step 3). Nothing for a tool to do.

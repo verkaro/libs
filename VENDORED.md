@@ -389,6 +389,8 @@ Written for loot, 2026-12-16, not moved:
   list of hits sounding, the cutting of the oldest and the stop at a frame were belinda's mixer's,
   written that day and moved here before anything else took it. The same day `file-sfz` gained its
   reader, written here from `RFC-sfz-reader.md` and sfzformat.com's opcode pages.
+- `crates/file/sfz/src/syntax.rs` (2026-12-21, for sfztidy and belinda): written here, not moved.
+  How a text is cut follows sfizz's `Parser.cpp` at `8f58bd9` (BSD 2-clause), read and not copied.
 
 Written for moldymike, 2026-12-19, not moved:
 

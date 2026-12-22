@@ -147,7 +147,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   files), for packing a tool's work.
 - `file-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked; and read
   back (`parse`), or read into regions with the headers above them resolved (`instrument`), an
-  unknown opcode refused with its line, or passed over and listed.
+  unknown opcode refused with its line, or passed over and listed. `syntax`: any file as it's
+  written, every byte and comment kept with its place, and what won't read marked, never refused.
 - `file-smf`: Standard MIDI Files, types 0 and 1, read and written with everything in them
   kept: a conforming file comes back byte for byte.
 - `file-provenance`: what a processed file says about itself: a CodingHistory tag, a filename

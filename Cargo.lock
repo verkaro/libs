@@ -531,6 +531,9 @@ dependencies = [
 [[package]]
 name = "file-sfz"
 version = "0.1.0"
+dependencies = [
+ "core-rng",
+]
 
 [[package]]
 name = "file-smf"

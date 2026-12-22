@@ -7,3 +7,6 @@ rust-version.workspace = true
 description = "An SFZ instrument written as text, checked as it is written, and read back"
 
 [dependencies]
+
+[dev-dependencies]
+core-rng.workspace = true

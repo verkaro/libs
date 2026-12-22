@@ -1,10 +1,14 @@
 //! An SFZ instrument written as text and read back ([`read`], 2026-12-16), checked as it's written, so a name or a value that
 //! would break a sampler's reading is an error here, not a silent bad file. Written for
 //! dexter-like110, 2026-11-04; scape may read SFZ one day, so the types are plain.
+//!
+//! [`syntax`] (2026-12-21) is the file itself, every byte and comment kept, for a tool that points
+//! at what's written or changes how it's laid out.
 
 use std::fmt;
 
 mod read;
+pub mod syntax;
 #[cfg(test)]
 mod tests;
 
