@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-osc`: new `Shape::Sine` and `Osc::next_tz`, whose step may be negative, for FM through zero
+  (`BRIEF-lunchbox-libs.md`, step S2). `Osc::next` gives the bits it did. Nothing for a tool to do
+  unless it matches on `Shape`. The crate depends on `libm` now.
 - `synth-cv`: a new crate, `synth`, a modular rack's arithmetic: a VCA by a linear or an exponential law,
   `mix`, `scale`, `offset`, `ring`, `am`, a pitch in octaves as Hz or Buchla's volts, and `quantize` to a
   scale (`BRIEF-lunchbox-libs.md`, step S1; for lunchbox). Nothing for a tool to do.

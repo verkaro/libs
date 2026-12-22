@@ -218,8 +218,9 @@ The group is Warren's of 2026-12-14, for mogi and the string ensemble engine aft
 of a modular synth are for lunchbox (2026-12-22). Each runs a sample at a time on JACK's thread
 and gives the same bits on every machine.
 
-- `synth-osc`: an oscillator of seven shapes (triangle, shark's tooth, saw either way, a pulse
-  of any width), its jumps and corners rounded by polyBLEP and polyBLAMP; white and pink noise
+- `synth-osc`: an oscillator of six shapes (triangle, shark's tooth, saw either way, a pulse
+  of any width, a sine), its jumps and corners rounded by polyBLEP and polyBLAMP; a step that may be
+  negative, for FM through zero (`next_tz`); white and pink noise
   and a slow pitch drift from a seed; a fast `2^x`; and an organ's divide-down, one master and
   the octaves halved from it, as squares and as saws built from them.
 - `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton

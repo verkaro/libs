@@ -2,7 +2,24 @@
 //! after it): an oscillator whose shapes are drawn from a phase counter, its jumps rounded by
 //! polyBLEP and its corners by polyBLAMP (Välimäki and others' two-sample forms), [`noise`],
 //! [`drift`], [`divide`] (an organ's octaves, halved down from one master) and
-//! [`fast::exp2`] for a pitch in octaves made a frequency once a sample.
+//! [`fast::exp2`] for a pitch in octaves made a frequency once a sample. A sine, and a step that may
+//! be negative ([`Osc::next_tz`]), are for lunchbox (2026-12-22).
+//!
+//! **What folds back through zero, at twice 48 kHz,** grows with the pitch and how far it's moved. Below
+//! 20 kHz, against the wave's own tone, a carrier moved by its own pitch and three times as far as it's
+//! high, so it runs backward for much of each cycle (measured 2026-12-22, by what assay's `aliasing`
+//! reads):
+//!
+//! | carrier | sine | triangle | saw | square |
+//! |---|---|---|---|---|
+//! | 115 Hz | under −200 dB | −110 dB | −75 | −72 |
+//! | 445 Hz | under −200 | −85 | −63 | −61 |
+//! | 995 Hz | under −200 | −72 | −57 | −60 |
+//! | 4195 Hz | under −200 | −49 | −47 | −46 |
+//!
+//! With nothing corrected the saw at 995 Hz is −32 dB. A sample's correction goes by that sample's step, in
+//! `next` as in `next_tz`, so a jump crossed just as the step turns is rounded a little wrong.
+//! Remembering the step before, to round it by, was tried and measured no better.
 //!
 //! Plain arithmetic throughout, so the same settings give the same bits on every machine, at
 //! any block size. Nothing here allocates, so it may run on JACK's thread.
@@ -17,6 +34,8 @@ pub mod fast;
 pub mod noise;
 #[cfg(test)]
 mod tests;
+
+use std::f64::consts::TAU;
 
 /// The largest step of phase a sample: past this an oscillator is above half the sample rate,
 /// and its corrections would overlap.
@@ -36,6 +55,8 @@ pub enum Shape {
     ReverseSaw,
     /// High for this part of its cycle (0 to 1), then low; 0.5 is a square.
     Pulse(f64),
+    /// From 0, rising. It has nothing to correct.
+    Sine,
 }
 
 /// One oscillator: where it is in its cycle, 0 to 1.
@@ -68,7 +89,38 @@ impl Osc {
     pub fn next(&mut self, shape: Shape, step: f64) -> f64 {
         let dt = step.clamp(0.0, MAX_STEP);
         let p = self.phase;
-        let v = match shape {
+        let v = shape.at(p, dt);
+        self.phase = frac(p + dt);
+        v
+    }
+
+    /// [`Osc::next`] with a step that may be negative, held to ±[`MAX_STEP`]: the cycle runs backward
+    /// while it is, as frequency modulation deeper than the pitch wants (through zero). A step that
+    /// isn't negative gives `next`'s bits.
+    ///
+    /// A jump or a corner is corrected by how far it is and how fast the phase moves, and comes out
+    /// the same whichever way it's crossed: a saw's drop is, backward, a rise, and what's before it is
+    /// what was after.
+    #[inline]
+    pub fn next_tz(&mut self, shape: Shape, step: f64) -> f64 {
+        let step = step.clamp(-MAX_STEP, MAX_STEP);
+        if step >= 0.0 {
+            return self.next(shape, step);
+        }
+        let v = shape.at(self.phase, -step);
+        // Under 0 by a hair, a cycle on is 1 to the last bit, which is 0.
+        let p = self.phase + step;
+        let p = if p < 0.0 { p + 1.0 } else { p };
+        self.phase = if p < 1.0 { p } else { 0.0 };
+        v
+    }
+}
+
+impl Shape {
+    /// The wave at `p` of its cycle, its jumps and corners rounded for a phase moving `dt` a sample.
+    #[inline]
+    fn at(self, p: f64, dt: f64) -> f64 {
+        match self {
             Shape::Saw => saw(p, dt),
             Shape::ReverseSaw => -saw(p, dt),
             Shape::Triangle => triangle(p, dt),
@@ -79,9 +131,8 @@ impl Osc {
                 // Up at 0, down at the width; its mean taken off.
                 naive + blep(p, dt) - blep(frac(p + 1.0 - w), dt) - (2.0 * w - 1.0)
             }
-        };
-        self.phase = frac(p + dt);
-        v
+            Shape::Sine => libm::sin(TAU * p),
+        }
     }
 }
 
