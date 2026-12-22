@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-22
 
+- `core-resolve`: `one_slip` is public, for a tool whose names aren't a table `resolve` can take (sfztidy's
+  have numbers in them). Added to; nothing for a tool to do.
+- `file-sfz`: `opcodes` has `volume` up to 24 dB, not 6, and ARIA's `global_volume`,
+  `master_volume` and `group_volume` up to 144, as the page says players take. What `instrument` takes is
+  as it was. Nothing for a tool to do.
 - `file-sfz`: `key` is public, a key's number from `60` or `c4`, so sfztidy reads one as `instrument` does.
   Added to; nothing for a tool to do.
 - `file-sfz`: a path that isn't UTF-8 (an old SFZ's, in Latin-1) is kept in bytes, where `resolve` had it

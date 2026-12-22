@@ -38,6 +38,8 @@ sw_default sw_lolast sw_hilast: type=key -- sfizz Region.cpp: read as sw_last is
 
 # Numbers.
 tune: type=float -- opcodes/tune.md: "ARIA allows floating point values for tuning", tune=0.23
+volume: max=24 -- opcodes/volume.md: "many SFZ players can utilize values above 6"; 24 is the least of those it names
+global_volume master_volume group_volume: max=144 -- opcodes/volume.md: ARIA's, which "has an upper limit of at least +144"
 set_ccN: type=float -- sfizz Synth.cpp: read as a float; Virtuosity Drums has set_cc72=63.5
 
 # Defaults written for a web page, and a bound written in words.

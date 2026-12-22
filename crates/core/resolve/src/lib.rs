@@ -46,6 +46,7 @@ mod tests;
 mod text;
 
 pub use check::{check, clashes};
+pub use text::one_slip;
 
 /// A name, and where it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

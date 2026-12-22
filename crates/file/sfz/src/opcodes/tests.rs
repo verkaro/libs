@@ -211,7 +211,8 @@ fn values_are_judged_as_the_table_has_them() {
         ("set_cc72=63.5", None),
         ("cutoff=24000", None),
         ("trigger=atack", Some("not one of its options")),
-        ("volume=7", Some("out of its range")),
+        ("volume=9", None),
+        ("volume=25", Some("out of its range")),
     ] {
         let (name, value) = text.split_once('=').unwrap();
         assert_eq!(misfit(get(name).opcode, value), want, "{text}");
