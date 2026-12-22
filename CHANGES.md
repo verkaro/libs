@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-cv`: a new crate, `synth`, a modular rack's arithmetic: a VCA by a linear or an exponential law,
+  `mix`, `scale`, `offset`, `ring`, `am`, a pitch in octaves as Hz or Buchla's volts, and `quantize` to a
+  scale (`BRIEF-lunchbox-libs.md`, step S1; for lunchbox). Nothing for a tool to do.
 - `core-resolve`: `one_slip` is public, for a tool whose names aren't a table `resolve` can take (sfztidy's
   have numbers in them). Added to; nothing for a tool to do.
 - `file-sfz`: `resolve::Opcode::known` gives the documentation's name for an opcode, and the numbers in it,

@@ -1248,6 +1248,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "synth-cv"
+version = "0.1.0"
+dependencies = [
+ "core-rng",
+ "core-units",
+ "dsp-control",
+ "libm",
+ "synth-osc",
+]
+
+[[package]]
 name = "synth-env"
 version = "0.1.0"
 dependencies = [

@@ -361,6 +361,11 @@ Written for solana, 2026-12-14, not moved:
 engine's `voice.rs` (`73b9253`) with the same arithmetic. mogi's copy goes when its session takes
 this one.
 
+Written for lunchbox, 2026-12-22 on, not moved (`BRIEF-lunchbox-libs.md`, in `dexter-family`):
+
+- `crates/synth/cv` (`synth-cv`): a rack's arithmetic, plain formulas; Buchla's 1.2 V to an octave as
+  commonly published.
+
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.
 

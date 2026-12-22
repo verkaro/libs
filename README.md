@@ -212,10 +212,11 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `dsp-stft`: a sound as short spectra and back, exactly, its ends too: any frame and hop, several
   sizes at once, a piece at a time with the same bits at any size of piece.
 
-### synth: an instrument's parts: oscillators, the ladder filter, contours
+### synth: an instrument's parts: its sources, filters and contours, and what a rack patches between them
 
-The group is Warren's of 2026-12-14, for mogi and the string ensemble engine after it. Each runs
-a sample at a time on JACK's thread and gives the same bits on every machine.
+The group is Warren's of 2026-12-14, for mogi and the string ensemble engine after it. The parts
+of a modular synth are for lunchbox (2026-12-22). Each runs a sample at a time on JACK's thread
+and gives the same bits on every machine.
 
 - `synth-osc`: an oscillator of seven shapes (triangle, shark's tooth, saw either way, a pulse
   of any width), its jumps and corners rounded by polyBLEP and polyBLAMP; white and pink noise
@@ -226,6 +227,8 @@ a sample at a time on JACK's thread and gives the same bits on every machine.
 - `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; and a
   one-voice keyboard's note priority, single or multiple triggering and sustain pedal; and an
   organ key's keyer, rising and falling by dB.
+- `synth-cv`: a rack's arithmetic: VCAs by a law, mixing, scaling, ring and AM, pitch in octaves
+  and Buchla's 1.2 V, and pitch quantized to a scale.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,
