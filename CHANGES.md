@@ -6,6 +6,8 @@ the git log.
 
 ## 2026-12-22
 
+- `file-sfz`: `key` is public, a key's number from `60` or `c4`, so sfztidy reads one as `instrument` does.
+  Added to; nothing for a tool to do.
 - `file-sfz`: a path that isn't UTF-8 (an old SFZ's, in Latin-1) is kept in bytes, where `resolve` had it
   only as text with `\u{fffd}` in it, which names no file: `resolve::Opcode::bytes`,
   `Resolved::sample_bytes`, `Source::read_bytes` for an `#include`, `Region::path`. `Region` has a new

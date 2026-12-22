@@ -228,8 +228,9 @@ fn variable(line: usize) -> Unread {
     unread(line, "#define, #include and $ variables aren't read here")
 }
 
-/// A key by number, or by name: `c4` is 60, `c#4` and `db4` 61.
-pub(crate) fn key(s: &str) -> Option<u8> {
+/// A key by number, or by name: `c4` is 60, `c#4` and `db4` 61. `None` for -1, which some opcodes take
+/// for no key at all.
+pub fn key(s: &str) -> Option<u8> {
     if let Ok(n) = s.parse::<u8>() {
         return (n <= 127).then_some(n);
     }

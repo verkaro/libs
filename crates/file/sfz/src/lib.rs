@@ -17,7 +17,7 @@ pub mod syntax;
 mod tests;
 
 pub use read::{
-    Instrument, LoopMode, OffMode, Refused, Region, Unknown, Unread, instrument, instrument_in, parse,
+    Instrument, LoopMode, OffMode, Refused, Region, Unknown, Unread, instrument, instrument_in, key, parse,
 };
 
 /// An SFZ file: comments first, then sections.

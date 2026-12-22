@@ -238,3 +238,10 @@ fn an_included_file_is_read_and_named() {
     let gone = |_: &str| Err(std::io::ErrorKind::NotFound.into());
     assert!(matches!(instrument_in("kit.sfz", &gone, Unknown::Refuse), Err(Refused::File(_))));
 }
+
+#[test]
+fn a_key_is_read_by_number_or_name() {
+    let read = ["60", "c4", "C4", "c#4", "db4", "c-1", "g9"].map(crate::key);
+    assert_eq!(read, [Some(60), Some(60), Some(60), Some(61), Some(61), Some(0), Some(127)]);
+    assert_eq!(["-1", "128", "g#9", "h4", ""].map(crate::key), [None; 5]);
+}
