@@ -149,6 +149,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   back (`parse`), or read into regions with the headers above them resolved (`instrument`), an
   unknown opcode refused with its line, or passed over and listed. `syntax`: any file as it's
   written, every byte and comment kept with its place, and what won't read marked, never refused.
+  `resolve`: a file and all it includes put together, its variables in, each region with every opcode
+  that holds over it and where each was written.
   `opcodes`: every header and opcode that's documented, what each takes, and `find` for a name as
   written.
 - `file-smf`: Standard MIDI Files, types 0 and 1, read and written with everything in them

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use file_sfz::resolve::Folder;
 use file_sfz::{LoopMode, Region, Unknown};
 
 /// A sample in memory, a `Vec` a channel.
@@ -102,15 +103,16 @@ impl Loader {
         Ok(s)
     }
 
-    /// An SFZ file and its samples, whose paths are from its folder.
+    /// An SFZ file, with what it includes, and its samples, whose paths are from its folder.
     pub fn load(&mut self, path: &Path, unknown: Unknown) -> Result<Instrument, String> {
         let said = |e: String| format!("{}: {e}", path.display());
-        let text = std::fs::read_to_string(path).map_err(|e| said(e.to_string()))?;
-        let read = file_sfz::instrument(&text, unknown).map_err(|e| said(e.to_string()))?;
+        let folder = path.parent().unwrap_or(Path::new("."));
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let read = file_sfz::instrument_in(&name, &Folder(folder.into()), unknown)
+            .map_err(|e| said(e.to_string()))?;
         if read.regions.is_empty() {
             return Err(said("no regions".into()));
         }
-        let folder = path.parent().unwrap_or(Path::new("."));
         let mut zones = Vec::new();
         for region in read.regions {
             let sample = self.sample(&folder.join(&region.sample))?;

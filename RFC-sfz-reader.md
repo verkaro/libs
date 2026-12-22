@@ -20,6 +20,9 @@ text below says `as-sfz`, `as-sampler`, `as-resample` or `as-wav`, read `file-sf
   opcodes `key`, `pan`, `seq_length`, `seq_position`, `lorand`, `hirand`, `group`, `off_by`,
   `off_mode`, `off_time`, `amp_velcurve_N`, `ampeg_hold`, `ampeg_decay`, `trigger=attack` and
   `output`, as sfzformat.com's opcode pages define them (read 2026-12-16). It reads loops.
+- **Refusals lifted 2026-12-21** (sfztidy's `BRIEF-sfztidy.md`, step 3): `#include`, `#define`, `$` and a
+  value with spaces are read. `<curve>` and other headers, and an opcode outside the table below, are
+  still refused unless passed over.
 - **Not built:** loops in the player, so like110's audition (step 3) waits on them.
 
 ## What it is, and what it isn't

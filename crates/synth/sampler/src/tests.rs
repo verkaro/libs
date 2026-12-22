@@ -194,6 +194,12 @@ fn a_file_loads_with_its_samples_shared_and_says_what_it_cant_play() {
     let i = Loader::default().load(&dir.join("k.sfz"), Unknown::Refuse).unwrap();
     assert!(Arc::ptr_eq(&i.zones()[0].sample, &i.zones()[1].sample));
     assert_eq!((i.covers(36), i.covers(37), i.key_near(38), i.key_near(50)), (true, false, 38, 36));
+    // What's included is read from the kit's folder, and so are its samples.
+    std::fs::create_dir(dir.join("maps")).unwrap();
+    std::fs::write(dir.join("maps/low.sfz"), "<region> sample=a.wav key=$K").unwrap();
+    std::fs::write(dir.join("m.sfz"), "#define $K 40\n#include \"maps/low.sfz\"").unwrap();
+    let i = Loader::default().load(&dir.join("m.sfz"), Unknown::Refuse).unwrap();
+    assert_eq!((i.zones().len(), i.covers(40)), (1, true));
     std::fs::write(dir.join("l.sfz"), "<region> sample=a.wav loop_mode=loop_sustain").unwrap();
     let words = Loader::default().load(&dir.join("l.sfz"), Unknown::Refuse).err().unwrap();
     assert!(words.contains("l.sfz: line 1: loops"), "{words}");

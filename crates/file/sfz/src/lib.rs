@@ -4,17 +4,21 @@
 //!
 //! [`syntax`] (2026-12-21) is the file itself, every byte and comment kept, for a tool that points
 //! at what's written or changes how it's laid out. [`opcodes`] (the same day) is every header and
-//! opcode that's documented, and what each takes.
+//! opcode that's documented, and what each takes. [`resolve`] puts a file and all it includes
+//! together, every opcode kept with where it came from.
 
 use std::fmt;
 
 pub mod opcodes;
 mod read;
+pub mod resolve;
 pub mod syntax;
 #[cfg(test)]
 mod tests;
 
-pub use read::{Instrument, LoopMode, OffMode, Region, Unknown, Unread, instrument, parse};
+pub use read::{
+    Instrument, LoopMode, OffMode, Refused, Region, Unknown, Unread, instrument, instrument_in, parse,
+};
 
 /// An SFZ file: comments first, then sections.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

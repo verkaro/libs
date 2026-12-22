@@ -6,8 +6,11 @@
 //!
 //! Definitions from sfzformat.com's opcode pages, read 2026-12-16.
 
-use std::fmt;
+use std::collections::HashSet;
+use std::{fmt, io};
 
+use crate::resolve::{At, Resolved, Settings, Source, resolve};
+use crate::syntax::{Kind, Tree};
 use crate::{Section, Sfz};
 
 /// What won't read, and the line it's on, from 1.
@@ -159,133 +162,58 @@ pub struct Instrument {
     pub passed: Vec<(usize, String)>,
 }
 
-struct Head {
-    line: usize,
-    name: String,
-    /// Line, name, value.
-    opcodes: Vec<(usize, String, String)>,
-}
-
 fn unread(line: usize, what: impl Into<String>) -> Unread {
     Unread { line, what: what.into() }
 }
 
-/// The lines with their comments taken out, and the `//` comments.
-fn uncomment(text: &str) -> Result<(Vec<String>, Vec<String>), Unread> {
-    let (mut lines, mut comments) = (Vec::new(), Vec::new());
-    let mut block = None;
-    for (n, line) in text.lines().enumerate() {
-        let mut kept = String::new();
-        let mut rest = line;
-        loop {
-            if block.is_some() {
-                let Some(at) = rest.find("*/") else { break };
-                (rest, block) = (&rest[at + 2..], None);
-                kept.push(' ');
-                continue;
-            }
-            let slash = rest.find("//");
-            // Only at a word's start, so a path may hold it.
-            let star = rest
-                .match_indices("/*")
-                .map(|m| m.0)
-                .find(|&i| rest[..i].chars().next_back().is_none_or(char::is_whitespace));
-            match (slash, star) {
-                (s, Some(b)) if s.is_none_or(|s| b < s) => {
-                    kept.push_str(&rest[..b]);
-                    (rest, block) = (&rest[b + 2..], Some(n + 1));
-                }
-                (Some(s), _) => {
-                    kept.push_str(&rest[..s]);
-                    let c = &rest[s + 2..];
-                    comments.push(c.strip_prefix(' ').unwrap_or(c).to_string());
-                    break;
-                }
-                _ => {
-                    kept.push_str(rest);
-                    break;
-                }
-            }
-        }
-        lines.push(kept);
-    }
-    match block {
-        Some(line) => Err(unread(line, "a /* comment is never closed")),
-        None => Ok((lines, comments)),
-    }
-}
-
-/// Where each `name=` starts in a stretch of a line, and where its value does.
-fn names(s: &str) -> Vec<(usize, usize)> {
-    let b = s.as_bytes();
-    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
-    (0..b.len())
-        .filter(|&i| b[i] == b'=')
-        .filter_map(|i| {
-            let start = (0..i).rev().take_while(|&j| word(b[j])).last()?;
-            (start == 0 || b[start - 1].is_ascii_whitespace()).then_some((start, i + 1))
+/// A `//` comment as the writer was given it.
+fn comments(tree: &Tree) -> Vec<String> {
+    tree.nodes()
+        .iter()
+        .filter(|n| n.kind == Kind::LineComment)
+        .map(|n| {
+            let c = &tree.text(n.span)[2..];
+            c.strip_prefix(' ').unwrap_or(c).to_string()
         })
         .collect()
 }
 
-fn opcodes(s: &str, line: usize, head: Option<&mut Head>) -> Result<(), Unread> {
-    let found = names(s);
-    let before = s[..found.first().map_or(s.len(), |f| f.0)].trim();
-    if !before.is_empty() {
-        return Err(unread(line, format!("not understood: {before}")));
-    }
-    if found.is_empty() {
-        return Ok(());
-    }
-    let head = head.ok_or_else(|| unread(line, "an opcode before any header"))?;
-    for (i, &(start, value)) in found.iter().enumerate() {
-        let name = &s[start..value - 1];
-        let said = s[value..found.get(i + 1).map_or(s.len(), |f| f.0)].trim();
-        if said.is_empty() {
-            return Err(unread(line, format!("{name} has no value")));
-        }
-        // Only a path holds spaces.
-        if !matches!(name, "sample" | "default_path") && said.contains(char::is_whitespace) {
-            return Err(unread(line, format!("{name}: not understood: {said}")));
-        }
-        head.opcodes.push((line, name.into(), said.into()));
-    }
-    Ok(())
-}
-
-fn heads(text: &str) -> Result<(Vec<Head>, Vec<String>), Unread> {
-    let (lines, comments) = uncomment(text.strip_prefix('\u{feff}').unwrap_or(text))?;
-    let mut heads: Vec<Head> = Vec::new();
-    for (n, line) in lines.iter().enumerate() {
-        let n = n + 1;
-        let first = line.trim_start();
-        if first.starts_with('#') || line.contains('$') {
-            return Err(unread(n, "#define, #include and $ variables aren't read"));
-        }
-        let mut rest = line.as_str();
-        while let Some(open) = rest.find('<') {
-            opcodes(&rest[..open], n, heads.last_mut())?;
-            let close = rest[open..].find('>').ok_or_else(|| unread(n, "a header isn't closed"))? + open;
-            let name = &rest[open + 1..close];
-            if name.is_empty() || !name.bytes().all(|b| b.is_ascii_lowercase()) {
-                return Err(unread(n, format!("not a header: <{name}>")));
-            }
-            heads.push(Head { line: n, name: name.into(), opcodes: Vec::new() });
-            rest = &rest[close + 1..];
-        }
-        opcodes(rest, n, heads.last_mut())?;
-    }
-    Ok((heads, comments))
-}
-
-/// The text as written: `parse(x.to_text())` is `x`.
+/// The text as written: `parse(x.to_text())` is `x`. `#include`, `#define` and `$` are refused, since an
+/// [`Sfz`] has no place for them: [`crate::syntax`] keeps them, and [`instrument`] follows them.
 pub fn parse(text: &str) -> Result<Sfz, Unread> {
-    let (heads, comments) = heads(text)?;
-    let sections = heads
-        .into_iter()
-        .map(|h| Section { header: h.name, opcodes: h.opcodes.into_iter().map(|o| (o.1, o.2)).collect() })
-        .collect();
-    Ok(Sfz { comments, sections })
+    let tree = Tree::new(text);
+    let mut sections: Vec<Section> = Vec::new();
+    for n in tree.nodes() {
+        let line = tree.place(n.span.start).line;
+        let own = |what: String| if what.contains('$') { Err(variable(line)) } else { Ok(what) };
+        match n.kind {
+            Kind::Bom | Kind::Space | Kind::Newline | Kind::LineComment | Kind::BlockComment => {}
+            Kind::Define { .. } | Kind::Include { .. } | Kind::Variable => return Err(variable(line)),
+            Kind::Error(p) => return Err(unread(line, p.to_string())),
+            Kind::Header { name } => {
+                let header = own(tree.text(name).into())?;
+                if !header.bytes().all(|b| b.is_ascii_lowercase()) {
+                    return Err(unread(line, format!("not a header: <{header}>")));
+                }
+                sections.push(Section { header, opcodes: Vec::new() });
+            }
+            Kind::Opcode { name, value } => {
+                let (name, value) = (own(tree.text(name).into())?, own(tree.text(value).into())?);
+                if value.is_empty() {
+                    return Err(unread(line, format!("{name} has no value")));
+                }
+                let section = sections.last_mut().ok_or_else(|| unread(line, HEADLESS))?;
+                section.opcodes.push((name, value));
+            }
+        }
+    }
+    Ok(Sfz { comments: comments(&tree), sections })
+}
+
+const HEADLESS: &str = "an opcode before any header";
+
+fn variable(line: usize) -> Unread {
+    unread(line, "#define, #include and $ variables aren't read here")
 }
 
 /// A key by number, or by name: `c4` is 60, `c#4` and `db4` 61.
@@ -404,62 +332,115 @@ fn apply(r: &mut Region, name: &str, v: &str) -> Result<bool, String> {
 }
 
 /// The regions, each with what `<global>`, `<master>` and `<group>` above it say, the nearest
-/// winning.
+/// winning. For a text by itself: an `#include` is refused, and [`instrument_in`] follows it.
 pub fn instrument(text: &str, unknown: Unknown) -> Result<Instrument, Unread> {
-    let (heads, comments) = heads(text)?;
-    let mut passed = Vec::new();
-    let mut default_path = String::new();
-    // Global, master, group: indices of the heads in force.
-    let mut over: [Option<usize>; 3] = [None; 3];
-    let mut regions = Vec::new();
-    let pass = |line: usize, what: String, passed: &mut Vec<(usize, String)>| match unknown {
-        Unknown::Refuse => Err(unread(line, format!("{what} isn't read"))),
-        Unknown::PassOver => {
-            passed.push((line, what));
-            Ok(())
+    let alone = |path: &str| match path {
+        "" => Ok(text.as_bytes().to_vec()),
+        _ => Err(io::Error::other("this was read as text, with no folder to look in")),
+    };
+    instrument_in("", &alone, unknown).map_err(|e| match e {
+        Refused::Unread(e) => e,
+        Refused::File(e) => unread(1, e.to_string()),
+    })
+}
+
+/// Why a file isn't an instrument.
+#[derive(Debug)]
+pub enum Refused {
+    /// It can't be read at all.
+    File(io::Error),
+    Unread(Unread),
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Refused::File(e) => e.fmt(f),
+            Refused::Unread(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// The same of the file called `path` in `source`, with what it includes. A line is the first file's
+/// unless another is named with it; a [`Region::line`] is its own file's, whichever that is.
+pub fn instrument_in(path: &str, source: &impl Source, unknown: Unknown) -> Result<Instrument, Refused> {
+    let resolved = resolve(path, source, Settings::default()).map_err(Refused::File)?;
+    regions(&resolved, unknown).map_err(Refused::Unread)
+}
+
+fn regions(resolved: &Resolved, unknown: Unknown) -> Result<Instrument, Unread> {
+    // Where something is: its line, and its file if that isn't the first.
+    let place = |at: At, what: String| {
+        let line = resolved.place(at).line;
+        match at.paste {
+            0 => (line, what),
+            _ => (line, format!("{what} ({})", resolved.file(at).path)),
         }
     };
-    for (i, head) in heads.iter().enumerate() {
-        match head.name.as_str() {
+    let refuse = |at: At, what: String| {
+        let (line, what) = place(at, what);
+        unread(line, what)
+    };
+    if let Some(f) = resolved.faults().first() {
+        return Err(refuse(f.at, f.problem.to_string()));
+    }
+    if let Some(o) = resolved.heads()[0].opcodes.first() {
+        return Err(refuse(o.at, HEADLESS.into()));
+    }
+    let mut passed = Vec::new();
+    // Said once, however many regions are under it.
+    let mut seen = HashSet::new();
+    let mut pass = |at: At, what: String| {
+        if unknown == Unknown::Refuse {
+            return Err(refuse(at, format!("{what} isn't read")));
+        }
+        if seen.insert((at.paste, at.span.start, what.clone())) {
+            passed.push(place(at, what));
+        }
+        Ok(())
+    };
+    let mut regions = resolved.regions().iter();
+    let mut read = Vec::new();
+    for head in &resolved.heads()[1..] {
+        match head.name.as_deref().unwrap_or_default() {
             "control" => {
-                for (line, name, v) in &head.opcodes {
-                    if name == "default_path" {
-                        default_path = v.replace('\\', "/");
-                    } else {
-                        pass(*line, name.clone(), &mut passed)?;
-                    }
+                for o in head.opcodes.iter().filter(|o| o.name != "default_path") {
+                    pass(o.at, o.name.clone())?;
                 }
             }
-            "global" => over = [Some(i), None, None],
-            "master" => (over[1], over[2]) = (Some(i), None),
-            "group" => over[2] = Some(i),
+            "global" | "master" | "group" => {}
             "region" => {
-                let mut r = Region { line: head.line, ..Region::default() };
-                for h in over.iter().flatten().chain([&i]) {
-                    for (line, name, v) in &heads[*h].opcodes {
-                        if !apply(&mut r, name, v).map_err(|e| unread(*line, e))? {
-                            let entry = (*line, name.clone());
-                            // Said once, however many regions are under it.
-                            if unknown == Unknown::Refuse || !passed.contains(&entry) {
-                                pass(*line, name.clone(), &mut passed)?;
-                            }
-                        }
+                let region = regions.next().expect("one to each <region>");
+                let mut r = Region { line: resolved.place(head.at).line, ..Region::default() };
+                for o in resolved.opcodes(region) {
+                    if o.value.is_empty() {
+                        return Err(refuse(o.at, format!("{} has no value", o.name)));
+                    }
+                    match apply(&mut r, &o.name, &o.value) {
+                        Ok(true) => {}
+                        Ok(false) => pass(o.at, o.name.clone())?,
+                        Err(e) => return Err(refuse(o.at, e)),
                     }
                 }
                 if r.sample.is_empty() {
-                    return Err(unread(head.line, "a region with no sample"));
+                    return Err(refuse(head.at, "a region with no sample".into()));
                 }
-                r.sample = format!("{default_path}{}", r.sample);
+                r.sample = resolved.sample(region).unwrap_or(r.sample);
                 if r.lokey > r.hikey || r.lovel > r.hivel {
-                    return Err(unread(head.line, "a region no note can reach: its low is over its high"));
+                    return Err(refuse(
+                        head.at,
+                        "a region no note can reach: its low is over its high".into(),
+                    ));
                 }
                 if matches!((r.loop_start, r.loop_end), (Some(a), Some(b)) if b < a) {
-                    return Err(unread(head.line, "loop_end is before loop_start"));
+                    return Err(refuse(head.at, "loop_end is before loop_start".into()));
                 }
-                regions.push(r);
+                read.push(r);
             }
-            other => pass(head.line, format!("<{other}>"), &mut passed)?,
+            other => pass(head.at, format!("<{other}>"))?,
         }
     }
-    Ok(Instrument { comments, regions, passed })
+    Ok(Instrument { comments: comments(&resolved.files()[0].tree), regions: read, passed })
 }

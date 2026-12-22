@@ -6,6 +6,19 @@ the git log.
 
 ## 2026-12-21
 
+- `file-sfz`: `resolve`, an instrument with its files put together: `#include` and `#define` followed, each
+  region with all that's said of it, known or not, and where each opcode was written (sfztidy's
+  `BRIEF-sfztidy.md`, step 3; for sfztidy, belinda and pianola). `parse` and `instrument` are rebuilt on it
+  and on `syntax`. **What changes for a tool that reads SFZ** (belinda):
+  - `instrument` reads `#define`, and a value with spaces, so an opcode passed over may hold them.
+    `instrument_in` is new, and follows `#include` through a `Source` (`resolve::Folder` for disk);
+    `instrument`, given only a text, still refuses one. `parse` still refuses all three.
+  - A second `<control>` forgets the first's `default_path`, as ARIA does. It was kept.
+  - `default_path` isn't put in front of a `*sine` or a `*silence`. A `default_path` may be empty.
+  - `/*` starts a comment wherever it is, in a path too, as in sfizz. It had to follow a space.
+  - A line ends at a lone `\r` too.
+- `synth-sampler`: `Loader::load` follows `#include`. What's wrong in an included file, or passed over there,
+  names the file after it. A file that isn't UTF-8 is read, where it was refused. Nothing for a tool to do.
 - `file-sfz`: `opcodes`, every header and opcode sfzformat.com documents, with what each takes, its
   default, its other names and the dialect it came from; `find` takes a name as written, numbers and
   all (`eg01_time3_oncc7`) (sfztidy's `BRIEF-sfztidy.md`, step 2; for sfztidy and belinda). Made from

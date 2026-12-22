@@ -160,7 +160,8 @@ fn every_refusal_names_its_line() {
         ("<region> key=36", 1, "no sample"),
         ("<region> sample=a lokey=5 hikey=4", 1, "over its high"),
         ("<region> sample=a loop_start=5 loop_end=4", 1, "loop_end"),
-        ("#define $X 1", 1, "#define"),
+        ("<region> sample=a\n#include \"b.sfz\"", 2, "b.sfz"),
+        ("<region> sample=$X", 1, "$X"),
         ("<region sample=a", 1, "header"),
         ("<region> sample=a key=", 1, "no value"),
         ("<region> sample=a key=36 rubbish", 1, "rubbish"),
@@ -181,4 +182,39 @@ fn what_is_passed_over_is_listed_once() {
     assert_eq!(i.passed, want);
     // A release sample is never played as a hit.
     assert!(instrument("<region> sample=a trigger=release", Unknown::PassOver).is_err());
+}
+
+#[test]
+fn defines_and_spaced_values_are_read() {
+    let text = "<control> label_cc27=Release vol\n#define $K 36\n<region> sample=a b.wav key=$K lokey=$K";
+    let i = instrument(text, Unknown::PassOver).unwrap();
+    assert_eq!((i.regions[0].sample.as_str(), i.regions[0].lokey), ("a b.wav", 36));
+    assert_eq!(i.passed, [(1, "label_cc27".to_string())]);
+    // The writer's own shape has no place for them.
+    assert_eq!(parse("#define $K 36").unwrap_err().line, 1);
+    assert_eq!(parse("\n<region> key=$K").unwrap_err().line, 2);
+    assert_eq!(parse("<region> a=b c").unwrap().sections, [s("region", &[("a", "b c")])]);
+}
+
+#[test]
+fn an_included_file_is_read_and_named() {
+    let low = |more: &str| {
+        let low = format!("\n<region> sample=low.wav cutoff=9 {more}");
+        let read = move |path: &str| match path {
+            "kit.sfz" => Ok(b"// a kit\n<group> hikey=48\n#include \"maps/low.sfz\"".to_vec()),
+            "maps/low.sfz" => Ok(low.as_bytes().to_vec()),
+            _ => Err(std::io::ErrorKind::NotFound.into()),
+        };
+        instrument_in("kit.sfz", &read, Unknown::PassOver)
+    };
+    let i = low("lokey=40").unwrap();
+    assert_eq!((i.regions[0].lokey, i.regions[0].hikey, i.regions[0].line), (40, 48, 2));
+    assert_eq!(
+        (i.comments, i.passed),
+        (vec!["a kit".to_string()], vec![(2, "cutoff (maps/low.sfz)".into())])
+    );
+    let e = low("lokey=60").unwrap_err().to_string();
+    assert_eq!(e, "line 2: a region no note can reach: its low is over its high (maps/low.sfz)");
+    let gone = |_: &str| Err(std::io::ErrorKind::NotFound.into());
+    assert!(matches!(instrument_in("kit.sfz", &gone, Unknown::Refuse), Err(Refused::File(_))));
 }

@@ -390,7 +390,8 @@ Written for loot, 2026-12-16, not moved:
   written that day and moved here before anything else took it. The same day `file-sfz` gained its
   reader, written here from `RFC-sfz-reader.md` and sfzformat.com's opcode pages.
 - `crates/file/sfz/src/syntax.rs` (2026-12-21, for sfztidy and belinda): written here, not moved.
-  How a text is cut follows sfizz's `Parser.cpp` at `8f58bd9` (BSD 2-clause), read and not copied.
+  How a text is cut follows sfizz's `Parser.cpp` at `8f58bd9` (BSD 2-clause), read and not copied. So
+  does how `src/resolve.rs` (the same day) follows `#include` and `#define`.
 - `crates/file/sfz/data/syntax.yml` (2026-12-21, for sfztidy and belinda): sfzformat.com's opcode data,
   copied and never edited: `data/sfz/syntax.yml` of `github.com/sfz/sfz.github.io` at
   `43addaf8f532bcdb9c268729c754a850280924ef` (2026-01-23), CC0 1.0, sha256 `6b6d82a6...2873ac`. What
