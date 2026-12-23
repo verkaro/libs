@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-random`: a new crate, a rack's source of uncertainty: `Hold`, a sample or a track and hold, and
+  random values from a seed at each edge, `Stored`, `Quantized` and `Fluctuating` (`BRIEF-lunchbox-libs.md`,
+  step S6; for lunchbox). `synth-env`'s `slope::time`, a time's control, is public for it. Nothing for a
+  tool to do.
 - `synth-clock`: a new crate, what a rack counts with: `Edge`, a gate's rise or fall found between two samples,
   `Pulse`, `Divide` and `Stepper` (`BRIEF-lunchbox-libs.md`, step S5; for lunchbox). `synth-env`'s `slope`
   reads its gate with `Edge` now, and gives the bits it did, so that crate depends on this one. Nothing for a

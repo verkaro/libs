@@ -234,6 +234,7 @@ and gives the same bits on every machine.
   and Buchla's 1.2 V, and pitch quantized to a scale.
 - `synth-clock`: edges found between samples, triggers, dividers and a sequencer's stepper. It has
   no clock of its own: an oscillator, a cycling `slope`, MIDI's or JACK's is one.
+- `synth-random`: sample and hold, and random values stored, quantized or slewed, from a seed.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,

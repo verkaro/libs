@@ -72,6 +72,7 @@ synth-cv = { path = "crates/synth/cv" }
 synth-env = { path = "crates/synth/env" }
 synth-ladder = { path = "crates/synth/ladder" }
 synth-osc = { path = "crates/synth/osc" }
+synth-random = { path = "crates/synth/random" }
 synth-sampler = { path = "crates/synth/sampler" }
 synth-out = { path = "crates/synth/out" }
 ui-keys = { path = "crates/ui/keys" }
@@ -192,6 +193,8 @@ opt-level = 3
 [profile.dev.package.synth-ladder]
 opt-level = 3
 [profile.dev.package.synth-env]
+opt-level = 3
+[profile.dev.package.synth-random]
 opt-level = 3
 [profile.dev.package.core-rng]
 opt-level = 3

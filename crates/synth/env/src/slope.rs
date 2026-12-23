@@ -276,7 +276,9 @@ impl Slope {
 const SHORTEST: f64 = -9.965_784_284_662_087;
 const LONGEST: f64 = 4.906_890_595_608_519;
 
-const fn time(id: &'static str, short: &'static str, long: &'static str, default: f64) -> Control {
+/// A control that's a time, 1 ms to 30 s, its value in octaves of a second: this crate's own, and for a part
+/// elsewhere that takes a time as [`Slope::next`] does.
+pub const fn time(id: &'static str, short: &'static str, long: &'static str, default: f64) -> Control {
     Control {
         id,
         short,

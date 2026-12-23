@@ -371,6 +371,8 @@ Written for lunchbox, 2026-12-22 on, not moved (`BRIEF-lunchbox-libs.md`, in `de
   are commonly said to do; its curves are plain formulas over the crate's own `step`.
 - `crates/synth/clock` (`synth-clock`): a gate's two marks, a trigger, a divider and a stepper, plain
   counting; its random stages are `core-rng`'s.
+- `crates/synth/random` (`synth-random`): sample and hold and random values, after what a Buchla 266 is
+  commonly said to do; the draws are `core-rng`'s and the slew `synth-env`'s `slope`.
 
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.

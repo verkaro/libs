@@ -1330,6 +1330,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "synth-random"
+version = "0.1.0"
+dependencies = [
+ "core-rng",
+ "dsp-control",
+ "libm",
+ "synth-clock",
+ "synth-env",
+]
+
+[[package]]
 name = "synth-sampler"
 version = "0.1.0"
 dependencies = [
