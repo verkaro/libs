@@ -1,7 +1,7 @@
 //! The de-esser (step 5 of `specs/shared.md`, 2026-11-12; the spec is `docs/spec-deess.md`, the
 //! shape `RFC-deess.md`).
 //!
-//! A band-pass (a trapezoidal state-variable filter, an octave wide, unity at its centre) hears the
+//! A band-pass (`dsp-svf`'s, an octave wide, unity at its centre) hears the
 //! ess; two mean-square detectors read the band and the whole, and the reduction follows `ess`,
 //! the band over the whole in dB, against the threshold: so the threshold is relative, and a quiet
 //! voice is de-essed as a loud one is. Below −61 dBFS on the whole, nothing is taken.
@@ -12,6 +12,7 @@
 
 use crate::{FADE_S, Fade, Knee, MeanSquare, RAMP_S, Ramp, gain, samples};
 use dsp_control::{Control, Kind, Scale, Unit};
+use dsp_svf::{Coef, Svf};
 use std::f64::consts::PI;
 
 #[cfg(test)]
@@ -35,9 +36,6 @@ pub const WHOLE_RELEASE: f64 = 100e-3;
 /// The frequency's glide: linear on `log2(f)` over 10 ms, retargeted from where it is.
 /// (`docs/spec-deess.md` had a one-pole; see its "As built".)
 const GLIDE_S: f64 = 0.010;
-
-/// A filter state below this is set to exactly 0.
-const FLUSH: f64 = 1e-200;
 
 /// The band-pass's Q: an octave between its −3 dB points.
 pub fn band_q() -> f64 {
@@ -256,39 +254,15 @@ pub struct Readouts {
     pub ess_db: f64,
 }
 
-/// The band-pass's coefficients at a frequency: the trapezoidal SVF's (Zavalishin's, Simper's).
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Svf {
-    k: f64,
-    a1: f64,
-    a2: f64,
-    a3: f64,
+/// The band-pass's coefficients at a frequency.
+fn coef(hz: f64, rate: f64) -> Coef {
+    Coef::new(libm::tan(PI * hz / rate), 1.0 / band_q())
 }
 
-impl Svf {
-    fn new(hz: f64, rate: f64) -> Svf {
-        let g = libm::tan(PI * hz / rate);
-        let k = 1.0 / band_q();
-        let a1 = 1.0 / (1.0 + g * (g + k));
-        let a2 = g * a1;
-        Svf { k, a1, a2, a3: g * a2 }
-    }
-
-    /// One sample through, `s` its two states: the band, scaled by `k` so the centre is unity.
-    #[inline]
-    fn run(&self, s: &mut [f64; 2], x: f64) -> f64 {
-        let v3 = x - s[1];
-        let v1 = self.a1 * s[0] + self.a2 * v3;
-        let v2 = s[1] + self.a2 * s[0] + self.a3 * v3;
-        s[0] = 2.0 * v1 - s[0];
-        s[1] = 2.0 * v2 - s[1];
-        for v in s.iter_mut() {
-            if v.abs() < FLUSH {
-                *v = 0.0;
-            }
-        }
-        self.k * v1
-    }
+/// One sample of the band, scaled so the centre is unity.
+#[inline]
+fn band(coef: &Coef, svf: &mut Svf, x: f64) -> f64 {
+    coef.k() * svf.run(coef, x).bp
 }
 
 /// The split's magnitude in dB at `hz`, at a depth `g` (a gain, 1 for none), from the band-pass's
@@ -314,9 +288,9 @@ pub fn response(s: &Settings, rate: f64, hz: f64, g: f64) -> f64 {
 /// The de-esser, one or two channels.
 pub struct DeEsser {
     rate: f64,
-    svf: Svf,
-    /// Each channel's filter states.
-    mem: [[f64; 2]; 2],
+    coef: Coef,
+    /// Each channel's filter.
+    svf: [Svf; 2],
     /// The frequency in force, as `log2(Hz)`, gliding to the one last sent.
     lf: Ramp,
     band: MeanSquare,
@@ -341,8 +315,8 @@ impl DeEsser {
         let s = Settings::default();
         DeEsser {
             rate,
-            svf: Svf::new(s.freq, rate),
-            mem: [[0.0; 2]; 2],
+            coef: coef(s.freq, rate),
+            svf: [Svf::new(); 2],
             lf: Ramp::new(libm::log2(s.freq), samples(GLIDE_S, rate)),
             band: MeanSquare::new(rate, BAND_ATTACK, BAND_RELEASE),
             whole: MeanSquare::new(rate, WHOLE_ATTACK, WHOLE_RELEASE),
@@ -378,7 +352,7 @@ impl DeEsser {
             self.range.jump(s.range);
             self.path.jump(s.path());
             self.lf.jump(libm::log2(s.freq));
-            self.svf = Svf::new(s.freq, self.rate);
+            self.coef = coef(s.freq, self.rate);
             return;
         }
         if freq_moved {
@@ -451,12 +425,12 @@ impl DeEsser {
             let lf = self.lf.advance();
             // Landed, the frequency sent exactly, not `exp2` of its log.
             let hz = if self.lf.done() { self.sent.freq } else { libm::exp2(lf) };
-            self.svf = Svf::new(hz, self.rate);
+            self.coef = coef(hz, self.rate);
         }
         let mut b = [0.0; C];
         let (mut bsq, mut xsq) = (0.0f64, 0.0f64);
         for c in 0..C {
-            b[c] = self.svf.run(&mut self.mem[c], x[c]);
+            b[c] = band(&self.coef, &mut self.svf[c], x[c]);
             bsq = bsq.max(b[c] * b[c]);
             xsq = xsq.max(x[c] * x[c]);
         }

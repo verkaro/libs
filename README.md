@@ -167,6 +167,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
   second-order section by the bilinear transform, with second-order high- and low-passes,
   cookbook shelves and shelves with their poles at the corner, Butterworth sections, and Q
   from a bandwidth in octaves.
+- `dsp-svf`: a two-pole state-variable filter, low, band, high and notch at once, its cutoff free to
+  move every sample. The de-esser's band is this one.
 - `dsp-eq`: a four-band channel EQ in a console's manner: a Butterworth high-pass, shelves that
   switch to bells, two overlapping mids with proportional Q, a trim; every bell and shelf matched,
   each change crossfaded from a set run over the last 100 ms, the curve drawn from the same

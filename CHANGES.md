@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-22
 
+- `dsp-svf`: a new crate, a two-pole state-variable filter: low, band, high and notch at once, its cutoff
+  and Q free to move every sample (`BRIEF-lunchbox-libs.md`, step S7; for lunchbox). `dsp-dynamics`'
+  `deess` runs on it, in place of a private one, and gives the bits it did, so that crate depends on this
+  one. Nothing for a tool to do.
 - `synth-random`: a new crate, a rack's source of uncertainty: `Hold`, a sample or a track and hold, and
   random values from a seed at each edge, `Stored`, `Quantized` and `Fluctuating` (`BRIEF-lunchbox-libs.md`,
   step S6; for lunchbox). `synth-env`'s `slope::time`, a time's control, is public for it. Nothing for a

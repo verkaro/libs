@@ -442,6 +442,7 @@ dependencies = [
  "dsp-biquad",
  "dsp-control",
  "dsp-drive",
+ "dsp-svf",
  "libm",
  "realfft",
 ]
@@ -486,6 +487,16 @@ dependencies = [
  "analyze-testkit",
  "libm",
  "realfft",
+]
+
+[[package]]
+name = "dsp-svf"
+version = "0.1.0"
+dependencies = [
+ "analyze-probe",
+ "analyze-testkit",
+ "libm",
+ "synth-ladder",
 ]
 
 [[package]]

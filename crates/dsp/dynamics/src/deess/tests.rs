@@ -48,9 +48,8 @@ fn ms_db(x: &[f64]) -> f64 {
 
 /// The band-pass at 6 kHz, from rest: the band the detector hears.
 fn band_of(rate: u32, x: &[f64]) -> Vec<f64> {
-    let f = Svf::new(6000.0, rate as f64);
-    let mut s = [0.0; 2];
-    x.iter().map(|&v| f.run(&mut s, v)).collect()
+    let (c, mut svf) = (coef(6000.0, rate as f64), Svf::new());
+    x.iter().map(|&v| band(&c, &mut svf, v)).collect()
 }
 
 /// The ess: noise in exactly the octave about 6 kHz (flat, random phases, nothing outside it),
@@ -419,7 +418,7 @@ fn a_tail_to_silence_takes_no_longer() {
     let rate = 48_000;
     let mut u = unit(rate, &with(&[("thr", -30.0)]));
     rigs::tail(&mut u, &pair(rate, rate as usize, 0.0), rate);
-    assert!(u.mem.iter().flatten().all(|&v| v == 0.0), "fallen to 0");
+    assert_eq!(u.svf, [Svf::new(); 2], "fallen to 0");
     assert_eq!((u.band.ms(), u.whole.ms()), (0.0, 0.0));
 }
 

@@ -11,6 +11,7 @@ core-units.workspace = true
 dsp-biquad.workspace = true
 dsp-control.workspace = true
 dsp-drive.workspace = true
+dsp-svf.workspace = true
 libm.workspace = true
 
 [dev-dependencies]
