@@ -11,6 +11,9 @@
 //! refused by name.
 //!
 //! What a file is, its loops too, from its header alone: [`info`] (for sfztidy, 2026-12-22).
+//!
+//! 64-bit float written too, by [`Writer::create_f64`] (for assay, 2026-12-23): what a measurement
+//! plays and reads back, with nothing rounded. It isn't a [`Format`], which is what a project records in.
 
 mod bext;
 mod info;
@@ -90,6 +93,8 @@ pub struct Writer {
     path: PathBuf,
     w: BufWriter<File>,
     format: Format,
+    /// 64-bit float, `format` being F32.
+    wide: bool,
     channels: u16,
     dither: u32,
     hdr_len: u64,
@@ -119,13 +124,33 @@ impl Writer {
         Writer::with_chunks(f, path, rate, format, channels, &[])
     }
 
+    /// Makes a new file of `channels` interleaved channels of 64-bit float: [`Writer::write_f64`]'s
+    /// samples exactly. It never overwrites one.
+    pub fn create_f64(path: impl AsRef<Path>, rate: u32, channels: u16) -> io::Result<Writer> {
+        let path = path.as_ref().to_path_buf();
+        let f = OpenOptions::new().write(true).create_new(true).open(&path)?;
+        Writer::begin(f, path, rate, Format::F32, true, channels, &[])
+    }
+
     /// Writes into a file already made, new and empty (as `core-keep`'s `numbered` makes one, at
     /// `path`), with `chunks` between the format and the samples, each as it was.
     pub fn with_chunks(
+        f: File,
+        path: PathBuf,
+        rate: u32,
+        format: Format,
+        channels: u16,
+        chunks: &[Chunk],
+    ) -> io::Result<Writer> {
+        Writer::begin(f, path, rate, format, false, channels, chunks)
+    }
+
+    fn begin(
         mut f: File,
         path: PathBuf,
         rate: u32,
         format: Format,
+        wide: bool,
         channels: u16,
         chunks: &[Chunk],
     ) -> io::Result<Writer> {
@@ -135,13 +160,14 @@ impl Writer {
         let mut fact_at = None;
         if format == Format::F32 {
             // WAVE_FORMAT_IEEE_FLOAT, which needs the fact chunk.
+            let n: u16 = if wide { 8 } else { 4 };
             h.extend_from_slice(&18u32.to_le_bytes());
             h.extend_from_slice(&3u16.to_le_bytes());
             h.extend_from_slice(&channels.to_le_bytes());
             h.extend_from_slice(&rate.to_le_bytes());
-            h.extend_from_slice(&rate.wrapping_mul(4 * channels as u32).to_le_bytes());
-            h.extend_from_slice(&(4 * channels).to_le_bytes());
-            h.extend_from_slice(&32u16.to_le_bytes());
+            h.extend_from_slice(&rate.wrapping_mul(n as u32 * channels as u32).to_le_bytes());
+            h.extend_from_slice(&(n * channels).to_le_bytes());
+            h.extend_from_slice(&(8 * n).to_le_bytes());
             h.extend_from_slice(&0u16.to_le_bytes());
             h.extend_from_slice(b"fact");
             h.extend_from_slice(&4u32.to_le_bytes());
@@ -173,6 +199,7 @@ impl Writer {
             path,
             w: BufWriter::with_capacity(256 << 10, f),
             format,
+            wide,
             channels,
             dither: DITHER_SEED,
             hdr_len: h.len() as u64,
@@ -184,9 +211,10 @@ impl Writer {
         })
     }
 
-    /// The size of a frame: 3 for 24-bit, 2 for 16-bit, 4 for float, times the channels.
+    /// The size of a frame: 3 for 24-bit, 2 for 16-bit, 4 for float (8 for 64-bit), times the channels.
     pub fn bytes_per_frame(&self) -> u64 {
-        self.format.bytes() * self.channels as u64
+        let sample = if self.wide { 8 } else { self.format.bytes() };
+        sample * self.channels as u64
     }
 
     /// Appends samples, interleaved when there's more than one channel: whole frames only.
@@ -194,6 +222,7 @@ impl Writer {
         let mut b = std::mem::take(&mut self.scratch);
         b.clear();
         match self.format {
+            Format::F32 if self.wide => b.extend(s.iter().flat_map(|&v| (v as f64).to_le_bytes())),
             Format::F32 => b.extend(s.iter().flat_map(|v| v.to_le_bytes())),
             Format::S16 => self.dither = s16(s, self.dither, &mut b),
             Format::S24 => s24(s.iter().map(|&v| v as f64), &mut b),
@@ -204,11 +233,12 @@ impl Writer {
     }
 
     /// [`Writer::write`], from `f64`: rounded once, straight to the format (float rounds to the
-    /// nearest `f32`; 24-bit to the nearest step, clipping at its limits).
+    /// nearest `f32`; 24-bit to the nearest step, clipping at its limits). 64-bit float isn't rounded.
     pub fn write_f64(&mut self, s: &[f64]) -> io::Result<()> {
         let mut b = std::mem::take(&mut self.scratch);
         b.clear();
         match self.format {
+            Format::F32 if self.wide => b.extend(s.iter().flat_map(|v| v.to_le_bytes())),
             Format::F32 => b.extend(s.iter().flat_map(|&v| (v as f32).to_le_bytes())),
             Format::S16 => {
                 let narrow: Vec<f32> = s.iter().map(|&v| v as f32).collect();
@@ -506,7 +536,7 @@ impl Reader {
     }
 
     /// The file's format, as it reads: 32-bit integer PCM (which Dexter reads but never writes)
-    /// comes out as floats, so it counts as F32.
+    /// comes out as floats, so it counts as F32, and so does 64-bit float ([`Reader::bits`] tells).
     pub fn format(&self) -> Format {
         match (self.float, self.bits) {
             (false, 16) => Format::S16,

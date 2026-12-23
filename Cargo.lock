@@ -103,6 +103,7 @@ dependencies = [
  "core-keep",
  "core-scratch",
  "core-units",
+ "file-wav",
  "libm",
  "serde",
  "serde_json",

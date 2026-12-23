@@ -225,6 +225,40 @@ fn reference_files() {
     }
 }
 
+/// 64-bit float as written is what was asked for to the bit, what a 32-bit float can't hold and what
+/// isn't a number included; and the header says what it is, field by field.
+#[test]
+fn sixty_four_bit_float_is_exact() {
+    let dir = Scratch::new("wav-f64");
+    let path = dir.join("a.wav");
+    let s = [0.1, -1.0 / 3.0, 1e-300, 1e300, -0.0, f64::MIN_POSITIVE, f64::NAN, f64::NEG_INFINITY];
+    let mut w = Writer::create_f64(&path, 48000, 2).unwrap();
+    assert_eq!(w.bytes_per_frame(), 16);
+    w.write_f64(&s).unwrap();
+    w.write_silence(1).unwrap();
+    w.write(&[0.1f32, 0.5]).unwrap();
+    w.close().unwrap();
+    assert!(Writer::create_f64(&path, 48000, 2).is_err(), "written over");
+
+    let b = fs::read(&path).unwrap();
+    let u16_at = |i: usize| u16::from_le_bytes(b[i..i + 2].try_into().unwrap());
+    let u32_at = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap());
+    // fmt: 18 bytes, IEEE float, 2 channels, the rate, bytes a second, a frame's bytes, bits.
+    assert_eq!((u32_at(16), u16_at(20), u16_at(22), u32_at(24)), (18, 3, 2, 48000));
+    assert_eq!((u32_at(28), u16_at(32), u16_at(34)), (48000 * 16, 16, 64));
+    assert_eq!((&b[38..42], u32_at(46)), (&b"fact"[..], 6));
+    assert_eq!((&b[50..54], u32_at(54), b.len()), (&b"data"[..], 6 * 16, 58 + 96));
+    assert_eq!(u32_at(4) as usize, b.len() - 8);
+
+    let mut r = Reader::open_any(&path).unwrap();
+    assert_eq!((r.bits(), r.is_float(), r.frames(), r.format()), (64, true, 6, Format::F32));
+    let got = r.read_channels_f64().unwrap();
+    let want = |c: usize| s.iter().skip(c).step_by(2).copied().chain([0.0, [0.1f32, 0.5][c] as f64]);
+    for (c, got) in got.iter().enumerate() {
+        assert!(got.iter().map(|v| v.to_bits()).eq(want(c).map(f64::to_bits)), "channel {c}");
+    }
+}
+
 #[test]
 fn header_layout() {
     let dir = Scratch::new("wav-header");

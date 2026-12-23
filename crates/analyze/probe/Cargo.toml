@@ -12,6 +12,7 @@ analyze-loudness.workspace = true
 analyze-testkit.workspace = true
 core-keep.workspace = true
 core-units.workspace = true
+file-wav.workspace = true
 libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true

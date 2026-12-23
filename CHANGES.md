@@ -4,6 +4,19 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-23
+
+- `analyze-probe`: by files as well as in-process (assay's milestone 2). `run_files` plays each probe
+  through whatever reads one WAV and writes another; `make_files` and `measure_files` do it in two halves.
+  A spec may have a `[process]`: `command`, `mark`, `latency_samples`, `channels`. `Plan::reading` reads with
+  nothing expected, and its verdict is the new `Verdict::Read`; `Expect` has `Read` and `Report` has `way`,
+  `process` and `also`. `Gates::list` gives a `Vec`, with `mark` and `length` in it by files. In-process, every
+  row of the self-test reads as it did, but a process more than 0.2 s late can no longer be lined up for a
+  loop or a burst. Nothing for a tool to do unless it matches on `Verdict` or `Expect`, or writes a `Plan` or a
+  `Report` out in full.
+- `file-wav`: `Writer::create_f64`, a WAV of 64-bit float, written exactly (for `analyze-probe`). It isn't a new
+  `Format`, which is what a project records in and what Dexter matches on. Added to; nothing for a tool to do.
+
 ## 2026-12-22
 
 - `synth-clock`: a new crate, what a rack counts with: `Edge`, a gate's rise or fall found between two samples,

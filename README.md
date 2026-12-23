@@ -138,8 +138,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 
 ### file: file formats: WAV, FLAC, tar, SFZ, and what a processed file says about itself
 
-- `file-wav`: WAV written crash-safe (24-bit, 16-bit dithered, float) and read, exactly into
-  `f64` if asked (64-bit float too), its other chunks kept and written back, BWF's `bext`.
+- `file-wav`: WAV written crash-safe (24-bit, 16-bit dithered, float; 64-bit float for measuring) and
+  read, exactly into `f64` if asked, its other chunks kept and written back, BWF's `bext`.
 - `file-flac`: FLAC written, 24-bit, with no dependencies; and read, or its header alone, through `claxon`.
   `tags`: its Vorbis comments read, and rewritten without risking the audio (a new file, checked
   against the old, journalled, renamed over).
@@ -345,8 +345,10 @@ and gives the same bits on every machine.
   a list of checks in TOML, each a measure, where to read it and what to expect; the probes played
   through the process; what it is found first (finite, linear, the same later, how late), so a
   measure that doesn't hold for it is said to be invalid and never quietly read; and a report in
-  JSON, each reading with its method, its floor and its verdict. In-process for now. Its
-  `self_test` reads processes whose answers are known, and says how far off each was.
+  JSON, each reading with its method, its floor and its verdict. In-process, or by files
+  (`run_files`, `make_files`, `measure_files`): each probe a WAV of 64-bit float with a sync mark in
+  front, for any program that reads one file and writes another. Its `self_test` reads processes
+  whose answers are known, and says how far off each was.
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

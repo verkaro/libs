@@ -10,7 +10,69 @@ pub struct Plan {
     pub rate: u32,
     /// The loudest any probe is played, dBFS (the torture set apart): −1 unless the spec says.
     pub ceiling_dbfs: f64,
+    pub process: Process,
     pub checks: Vec<Check>,
+}
+
+/// `[process]`: what's measured, for a process that isn't a unit in a test. In-process only
+/// `latency_samples` counts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Process {
+    /// The program and its arguments, `{in}` and `{out}` in them for the files' paths. Not a shell's line.
+    #[serde(default)]
+    pub command: Vec<String>,
+    /// Whether each file starts with the bench's sync mark. Off for what moves or stretches it, or rings
+    /// on after it, and then `latency_samples` says how late.
+    #[serde(default)]
+    pub mark: Mark,
+    #[serde(default)]
+    pub latency_samples: Option<u32>,
+    /// 1 for a program that only takes one channel: nothing in two is played.
+    #[serde(default = "two")]
+    pub channels: u16,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mark {
+    #[default]
+    On,
+    Off,
+}
+
+fn two() -> u16 {
+    2
+}
+
+impl Default for Process {
+    fn default() -> Process {
+        Process { command: vec![], mark: Mark::On, latency_samples: None, channels: two() }
+    }
+}
+
+impl Process {
+    fn fault(&self) -> Result<(), String> {
+        for file in ["{in}", "{out}"] {
+            if !self.command.is_empty() && !self.command.iter().skip(1).any(|a| a.contains(file)) {
+                return Err(format!("[process]: the command's arguments need {file}, for the file's path"));
+            }
+        }
+        match (self.mark, self.latency_samples) {
+            (Mark::Off, None) => {
+                Err("[process]: mark = \"off\" needs latency_samples, 0 if it isn't late".into())
+            }
+            (Mark::On, Some(_)) => {
+                Err("[process]: latency_samples goes with mark = \"off\". With the mark on \
+                 it's found: expect it with a latency check"
+                    .into())
+            }
+            _ if !(1..=2).contains(&self.channels) => {
+                Err(format!("[process]: channels = {} isn't 1 or 2", self.channels))
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -21,6 +83,8 @@ struct Written {
     rate: u32,
     #[serde(default = "minus_one")]
     ceiling_dbfs: f64,
+    #[serde(default)]
+    process: Process,
     check: Vec<toml::Spanned<Check>>,
 }
 
@@ -83,6 +147,8 @@ pub enum Expect {
     Curve(Vec<Point>),
     /// `{ holds = true }`: for what's so or isn't.
     Holds(bool),
+    /// Nothing: only read, at each of these if there are any ([`Plan::reading`]). Not a spec's.
+    Read(Vec<f64>),
 }
 
 /// A point of an expected curve.
@@ -114,6 +180,17 @@ struct Raw {
     tol: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tol_pct: Option<f64>,
+}
+
+impl Expect {
+    /// The places it's read at, if it isn't only one.
+    pub(crate) fn points(&self) -> Vec<Point> {
+        match self {
+            Expect::Curve(p) => p.clone(),
+            Expect::Read(at) => at.iter().map(|&at| Point { at, value: 0.0, tol: f64::INFINITY }).collect(),
+            _ => vec![],
+        }
+    }
 }
 
 impl TryFrom<Raw> for Expect {
@@ -190,43 +267,53 @@ impl From<Expect> for Raw {
                 Raw { curve: Some(p.iter().map(|p| vec![p.at, p.value, p.tol]).collect()), ..raw }
             }
             Expect::Holds(h) => Raw { holds: Some(h), ..raw },
+            Expect::Read(_) => raw,
         }
     }
 }
 
-/// What a process is played.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Probe {
-    Impulse,
-    /// Farina's, 20 Hz to 20 kHz (or 0.45 of the rate), two seconds.
-    Sweep,
-    /// A whole-cycle tone, on a fresh unit for each place it's read.
-    Tones,
-    /// 1 kHz, −80 dBFS up to the ceiling by 1 dB, its phase unbroken, the last 100 ms of each read.
-    LevelSteps,
-    /// A tone from a quiet level to a loud one and back, three times.
-    Bursts,
-    /// The same with no tone: a constant.
-    DcStep,
-    /// A slow tone read from a crest, output against input.
-    Xy,
-    /// 19 and 20 kHz.
-    TwinCcif,
-    /// 60 Hz and 7 kHz, four to one.
-    TwinSmpte,
-    /// Whole-cycle tones from 2 to 20 kHz at three levels, each where what folds can be told apart.
-    HighSines,
-    /// A steady tone of a 48th of the rate, for what moves.
-    Carrier,
-    /// White.
-    Noise,
-    Speech,
-    Silence,
-    /// Noise in the left alone, then in both.
-    Stereo,
-    /// The rigs' own signals.
-    Rigs,
+macro_rules! probes {
+    ($($name:ident $about:literal;)*) => {
+        /// What a process is played. [`Probe::about`] says what each is.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+        #[serde(rename_all = "kebab-case")]
+        pub enum Probe { $(#[doc = $about] $name,)* }
+
+        impl Probe {
+            pub const ALL: &[Probe] = &[$(Probe::$name,)*];
+
+            /// What it is, in words.
+            pub fn about(self) -> &'static str {
+                match self { $(Probe::$name => $about,)* }
+            }
+        }
+    };
+}
+
+probes! {
+    Impulse "One sample, then two seconds of silence, at -6 dBFS.";
+    Sweep "Farina's, 20 Hz to 20 kHz (or 0.45 of the rate), two seconds, at -6 dBFS.";
+    Tones "A whole-cycle tone, on a fresh process for each place it's read: `at_hz`, at `at_dbfs`, read over at least 0.2 s once it has run for `settle_secs`, 0.5 unless given.";
+    LevelSteps "1 kHz, -80 dBFS up to the ceiling by 1 dB, its phase unbroken, each held for `settle_secs`, 0.1 unless given, and then read over 100 ms.";
+    Bursts "A tone from a quiet level to a loud one and back, three times: `from_dbfs` to `at_dbfs`, for `quiet_secs` and `loud_secs`.";
+    DcStep "The same with no tone: a constant.";
+    Xy "A slow tone read from a crest, output against input: 20 Hz at the ceiling unless given.";
+    TwinCcif "19 and 20 kHz, equal, together at `at_dbfs`.";
+    TwinSmpte "60 Hz and 7 kHz, four to one, together at `at_dbfs`.";
+    HighSines "Whole-cycle tones from 2 to 20 kHz at three levels, each where what folds can be told apart.";
+    Carrier "A steady tone of a 48th of the rate, for what moves: `secs` of it, 8 unless given.";
+    Noise "White, from a fixed seed.";
+    Speech "A voice's shape made by code, in phrases, from a fixed seed.";
+    Silence "Nothing.";
+    Stereo "The same noise in the left alone, then in both.";
+    Rigs "The signals every unit's tests use: a torture set, silence, DC, noise and a -300 dBFS tail.";
+}
+
+impl Probe {
+    /// Its name in a spec.
+    pub fn name(self) -> String {
+        word(self)
+    }
 }
 
 /// How a response is read. Unsaid: by impulse if the process is linear and steady and no level is
@@ -365,7 +452,7 @@ measures! {
     TimeInvariant "" [Noise] None, []
         "The same later: a sound 331 samples late comes back 331 samples late, within -100 dB.";
     Deterministic "" [Noise] None, []
-        "A second run on a fresh unit is the same to the bit.";
+        "A second run on a fresh unit is the same to the bit; by files, within -140 dB.";
     Blocks "" [Rigs] None, []
         "The same to the bit in blocks of 1, 64 and 1,024.";
     Linked "" [Rigs] None, []
@@ -394,6 +481,53 @@ impl Measure {
     /// What it can be read on, the first unless a check names another.
     pub fn probes(self) -> &'static [Probe] {
         self.info().probes
+    }
+
+    /// Its name in a spec.
+    pub fn name(self) -> String {
+        word(self)
+    }
+
+    /// The one with that name.
+    pub fn named(name: &str) -> Option<Measure> {
+        Measure::ALL.iter().copied().find(|m| m.name() == name)
+    }
+
+    /// The keys a check of it can have, besides `probe`, `expect` and `why`. The first is where a curve's
+    /// points lie, if it can be a curve.
+    pub fn keys(self) -> Vec<&'static str> {
+        let axis = match self.info().axis {
+            Some(Dbfs) => Some("at_dbfs"),
+            Some(Hz) => Some("at_hz"),
+            _ => None,
+        };
+        axis.into_iter().chain(self.info().keys.iter().copied()).collect()
+    }
+
+    /// How close to the truth the self-test holds it, on processes whose answers are known: a test keeps
+    /// this to what it does. A real process's reading has the process in it.
+    pub fn accuracy(self) -> &'static str {
+        use Measure::*;
+        match self {
+            Gain | Harmonic | Thd | ThdN | Imd | Peak | Crest | SelfNoise => "0.001 dB",
+            Response => "0.001 dB; by a sweep 0.1 dB",
+            StaticCurve | Overshoot | Crosstalk | Balance => "0.01 dB",
+            EvenOdd | Aliasing | Threshold => "0.1 dB",
+            TruePeak => "0.05 dB",
+            Loudness => "0.005 LU",
+            Knee => "0.5 dB",
+            Ratio | Attack | Release => "1 %, or a sample if that's more",
+            TremoloRate | VibratoRate => "1 %",
+            TremoloDepth | VibratoDepth => "2 %",
+            Phase => "0.01 degrees",
+            GroupDelay => "0.1 samples",
+            Latency => "0.01 samples; a whole number exactly",
+            Dc => "1e-9 of full scale",
+            Transfer => "1e-5 of full scale",
+            Hysteresis => "under its floor, 1e-9, where there's none",
+            Clicks => "the count exactly",
+            Finite | Linear | TimeInvariant | Deterministic | Blocks | Linked => "right each time",
+        }
     }
 
     /// Whether it's so or isn't, rather than a number.
@@ -452,10 +586,7 @@ impl Check {
         if self.on() == Probe::LevelSteps && self.at_hz.is_some() {
             return refuse("level-steps are at 1 kHz: for at_hz, probe = \"tones\"".into());
         }
-        let points: &[Point] = match &self.expect {
-            Expect::Curve(p) => p,
-            _ => &[],
-        };
+        let points: Vec<Point> = self.expect.points();
         match (info.axis, points.is_empty()) {
             (None, false) => return refuse(format!("{m} is one number, not a curve")),
             (Some(Input), true) => return refuse(format!("{m} is expected as a curve")),
@@ -466,7 +597,8 @@ impl Check {
             (Some(Hz), true) if self.at_hz.is_none() => return refuse(format!("{m} needs at_hz")),
             _ => {}
         }
-        if self.measure.is_flag() != matches!(self.expect, Expect::Holds(_)) {
+        let read = matches!(self.expect, Expect::Read(_));
+        if !read && self.measure.is_flag() != matches!(self.expect, Expect::Holds(_)) {
             return refuse(if self.measure.is_flag() {
                 format!("{m} is so or isn't: expect = {{ holds = true }}")
             } else {
@@ -513,6 +645,67 @@ impl Check {
 }
 
 impl Plan {
+    /// Measures only read, with nothing expected of them: a level's every dB, a frequency's every third
+    /// of an octave, or the one number. The verdict is `read`, or invalid.
+    pub fn reading(rate: u32, what: &[Measure]) -> Result<Plan, String> {
+        let ceiling = minus_one();
+        let mut checks = vec![];
+        for &measure in what {
+            let info = measure.info();
+            let steps = info.probes.contains(&Probe::LevelSteps);
+            let at = match info.axis {
+                Some(Dbfs) if steps => (-80..=ceiling as i32).map(f64::from).collect(),
+                Some(Hz) => {
+                    let under = |f: &f64| *f < 0.5 * rate as f64;
+                    analyze_testkit::signal::THIRDS.into_iter().filter(under).collect()
+                }
+                Some(Input) => (-8..=8).map(|k| k as f64 / 10.0).collect(),
+                _ => vec![],
+            };
+            let harmonics = if measure == Measure::Harmonic { 2..=5 } else { 0..=0 };
+            for harmonic in harmonics {
+                checks.push(Check {
+                    measure,
+                    probe: steps.then_some(Probe::LevelSteps),
+                    method: None,
+                    at_dbfs: (info.axis == Some(Dbfs) && !steps).then_some(-20.0),
+                    at_hz: None,
+                    harmonic: Some(harmonic).filter(|h| *h > 0),
+                    below_hz: None,
+                    weighting: None,
+                    settle_secs: None,
+                    from_dbfs: None,
+                    loud_secs: None,
+                    quiet_secs: None,
+                    secs: None,
+                    expect: Expect::Read(at.clone()),
+                    why: None,
+                });
+            }
+        }
+        let name = "a reading, nothing expected".into();
+        Plan { name, rate, ceiling_dbfs: ceiling, process: Process::default(), checks }.sound(|_| None)
+    }
+
+    /// Whether it could be measured. `line` is where a check was written.
+    fn sound(self, line: impl Fn(usize) -> Option<usize>) -> Result<Plan, String> {
+        if !(8000..=384_000).contains(&self.rate) {
+            return Err(format!("a rate of {} isn't between 8000 and 384000", self.rate));
+        }
+        if !(self.ceiling_dbfs >= -60.0 && self.ceiling_dbfs <= 0.0) {
+            return Err(format!("ceiling_dbfs = {} isn't between -60 and 0", self.ceiling_dbfs));
+        }
+        self.process.fault()?;
+        if self.checks.is_empty() {
+            return Err("it has no checks".into());
+        }
+        for (n, c) in self.checks.iter().enumerate() {
+            let line = line(n).map(|l| format!(" at line {l}")).unwrap_or_default();
+            c.fault(self.rate, self.ceiling_dbfs).map_err(|why| format!("check {}{line}: {why}", n + 1))?;
+        }
+        Ok(self)
+    }
+
     /// A spec read. Refused, with the line, for a word it doesn't know, a key its measure has no use
     /// for, or anything that couldn't be measured.
     pub fn from_toml(text: &str) -> Result<Plan, String> {
@@ -520,22 +713,10 @@ impl Plan {
         if w.schema != 1 {
             return Err(format!("schema {} isn't one this reads: 1 is", w.schema));
         }
-        if !(8000..=384_000).contains(&w.rate) {
-            return Err(format!("a rate of {} isn't between 8000 and 384000", w.rate));
-        }
-        if !(w.ceiling_dbfs >= -60.0 && w.ceiling_dbfs <= 0.0) {
-            return Err(format!("ceiling_dbfs = {} isn't between -60 and 0", w.ceiling_dbfs));
-        }
-        if w.check.is_empty() {
-            return Err("it has no checks".into());
-        }
-        for (n, c) in w.check.iter().enumerate() {
-            let line = 1 + text[..c.span().start].matches('\n').count();
-            c.get_ref()
-                .fault(w.rate, w.ceiling_dbfs)
-                .map_err(|why| format!("check {} at line {line}: {why}", n + 1))?;
-        }
+        let lines: Vec<usize> =
+            w.check.iter().map(|c| 1 + text[..c.span().start].matches('\n').count()).collect();
         let checks = w.check.into_iter().map(toml::Spanned::into_inner).collect();
-        Ok(Plan { name: w.name, rate: w.rate, ceiling_dbfs: w.ceiling_dbfs, checks })
+        let Written { name, rate, ceiling_dbfs, process, .. } = w;
+        Plan { name, rate, ceiling_dbfs, process, checks }.sound(|n| lines.get(n).copied())
     }
 }

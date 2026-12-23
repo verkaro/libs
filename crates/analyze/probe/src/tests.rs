@@ -8,6 +8,24 @@ use core_units::{db_to_gain as level, gain_to_db as db};
 /// Every known answer at a rate, a test each so they run side by side.
 fn self_tested(rate: u32) {
     let rows = self_test(rate);
+    // What a measure says of its accuracy is what it's held to here.
+    for k in &rows {
+        let measure = Measure::named(k.what.split(' ').next().unwrap());
+        let (Some(m), Some((_, tol))) = (measure, k.off) else { continue };
+        let said: Vec<f64> = m.accuracy().split(' ').filter_map(|w| w.parse().ok()).collect();
+        let most = said.into_iter().fold(0.0, f64::max);
+        let want: f64 = k.want.split(' ').next().unwrap().parse().unwrap();
+        let most = if m.accuracy().contains('%') {
+            (most / 100.0 * want.abs()).max(if m.accuracy().contains("sample") {
+                1000.0 / rate as f64
+            } else {
+                0.0
+            })
+        } else {
+            most
+        };
+        assert!(tol <= most * (1.0 + 1e-6), "{} says {}, and is let off with {tol}", k.what, m.accuracy());
+    }
     let wrong: Vec<String> = rows.iter().filter(|k| !k.ok).map(Known::line).collect();
     rows.iter().for_each(|k| eprintln!("{}", k.line()));
     assert!(wrong.is_empty(), "{} of {} are wrong:\n{}", wrong.len(), rows.len(), wrong.join("\n"));
