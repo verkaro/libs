@@ -3,7 +3,10 @@
 use crate::curve;
 use core_units::{db_to_gain, gain_to_db_floored};
 use dsp_biquad::First;
-use dsp_control::{Control, FADE_S, Fade, Kind, RAMP_S, Ramp, Scale, Unit, samples};
+use dsp_control::{
+    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB,
+    Unit, ring, samples,
+};
 use dsp_resample::twice::{Down, Up};
 
 #[cfg(test)]
@@ -13,6 +16,11 @@ mod tests;
 /// the sixteenth of a sample the averaging adds. Right at the bottom; later above a few kHz, since
 /// the half-bands' phase isn't linear.
 pub const LATENCY: usize = 7;
+
+/// How long the round trip rings after a sound at half the rate, its slowest, stops: samples past
+/// [`LATENCY`], at any rate, to 60 dB down (237 measured 2026-12-23) and to 150 (485).
+const RING: usize = 240;
+const REACH: usize = 500;
 
 /// How far up the curve is worked: three doublings. At 4× a soft curve driven 24 dB leaves −78 dBFS
 /// of folding under a 9 kHz tone; at 8×, −117 (Warren, 2026-12-19; the brief's section 5).
@@ -356,6 +364,8 @@ struct Tally {
     of: usize,
 }
 
+dsp_control::stage!(Drive, Settings);
+
 /// Drive, one or two channels, each on its own: there's no detector to link.
 pub struct Drive {
     hp: First,
@@ -432,6 +442,26 @@ impl Drive {
     /// Whether every ramp and crossfade has ended and nothing waits.
     pub fn settled(&self) -> bool {
         self.drive.done() && self.output.done() && self.mix.done() && self.bend.done() && self.on.done()
+    }
+
+    /// What a chain has to know of it, as last set: out, it isn't late.
+    pub fn facts(&self) -> Facts {
+        let s = &self.sent;
+        if !s.on {
+            return Facts::THROUGH;
+        }
+        // The blocker's, counted at 8×.
+        let blocker = |db: f64| {
+            if s.voicing == Voicing::Lopsided { ring(self.hp.a1, db).div_ceil(OVER) } else { 0 }
+        };
+        Facts {
+            latency: LATENCY,
+            tail: RING + blocker(TAIL_DB),
+            memory: Memory::Short(REACH + blocker(MEMORY_DB)),
+            mark: Mark::Above(-s.drive),
+            aliasing: Aliasing::Fault,
+            ..Facts::THROUGH
+        }
     }
 
     pub fn readouts(&self) -> Readouts {

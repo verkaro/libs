@@ -11,7 +11,7 @@
 //! taken. One detector for both channels.
 
 use crate::{FADE_S, Fade, Knee, MeanSquare, RAMP_S, Ramp, gain, samples};
-use dsp_control::{Control, Kind, Scale, Unit};
+use dsp_control::{Aliasing, Control, Facts, Kind, MEMORY_DB, Mark, Memory, Scale, TAIL_DB, Unit, ring};
 use std::f64::consts::PI;
 
 #[cfg(test)]
@@ -274,6 +274,13 @@ impl Svf {
         Svf { k, a1, a2, a3: g * a2 }
     }
 
+    /// The size of its two poles, a pair at every frequency it's set to.
+    fn pole(&self) -> f64 {
+        // With `a3 / a2` for `g`: `(1 − gk + g²) / (1 + gk + g²)`.
+        let g = self.a3 / self.a2;
+        libm::sqrt((1.0 + g * (g - self.k)) / (1.0 + g * (g + self.k)))
+    }
+
     /// One sample through, `s` its two states: the band, scaled by `k` so the centre is unity.
     #[inline]
     fn run(&self, s: &mut [f64; 2], x: f64) -> f64 {
@@ -310,6 +317,8 @@ pub fn response(s: &Settings, rate: f64, hz: f64, g: f64) -> f64 {
     let (hr, hi) = (1.0 - (1.0 - g) * br, -(1.0 - g) * bi);
     core_units::power_to_db_floored(hr * hr + hi * hi)
 }
+
+dsp_control::stage!(DeEsser, Settings);
 
 /// The de-esser, one or two channels.
 pub struct DeEsser {
@@ -401,6 +410,27 @@ impl DeEsser {
     /// Whether every ramp, crossfade and glide has ended and nothing waits.
     pub fn settled(&self) -> bool {
         self.thr.done() && self.range.done() && self.path.done() && self.lf.done()
+    }
+
+    /// What a chain has to know of it, as last set.
+    pub fn facts(&self) -> Facts {
+        let s = &self.sent;
+        if !s.on {
+            return Facts::THROUGH;
+        }
+        // Only what has the band in it rings: wide turns the whole sound down, and no more.
+        let banded = s.mode == Mode::Split || s.listen == Listen::Band;
+        let pole = Svf::new(s.freq, self.rate).pole();
+        // The detectors keep squares, which fall twice as many dB.
+        let detector = ring(1.0 - crate::one_pole(WHOLE_RELEASE, self.rate), 2.0 * MEMORY_DB);
+        Facts {
+            tail: if banded { ring(pole, TAIL_DB) } else { 0 },
+            memory: Memory::Short(ring(pole, MEMORY_DB) + detector),
+            // Listening, what's heard is the band alone, late by its own phase.
+            mark: if banded && s.listen != Listen::Off { Mark::Off } else { Mark::Passes },
+            aliasing: Aliasing::Fault,
+            ..Facts::THROUGH
+        }
     }
 
     /// What the last block read.

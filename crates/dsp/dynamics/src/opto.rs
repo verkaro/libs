@@ -10,7 +10,7 @@
 //! cell's times are its own at any level: no pumping on dialogue.
 
 use crate::{FADE_S, Fade, Follower, Knee, MeanSquare, RAMP_S, Ramp, gain, one_pole, samples};
-use dsp_control::{Control, Kind, Law, Scale, Shows, Unit};
+use dsp_control::{Aliasing, Control, Facts, Kind, Law, Memory, Scale, Shows, Unit};
 
 #[cfg(test)]
 mod tests;
@@ -329,6 +329,8 @@ impl Cell {
     }
 }
 
+dsp_control::stage!(Opto, Settings);
+
 /// The optical, one or two channels.
 pub struct Opto {
     rate: f64,
@@ -394,6 +396,15 @@ impl Opto {
     /// a setting's.)
     pub fn settled(&self) -> bool {
         self.thr.done() && self.makeup.done() && self.on.done()
+    }
+
+    /// What a chain has to know of it, as last set. It only turns the sound down, so it has no tail.
+    pub fn facts(&self) -> Facts {
+        if !self.sent.on {
+            return Facts::THROUGH;
+        }
+        // How fast the cell forgets hangs on how hard it has worked, so no figure is promised.
+        Facts { memory: Memory::FromStart, aliasing: Aliasing::Fault, ..Facts::THROUGH }
     }
 
     pub fn readouts(&self) -> Readouts {

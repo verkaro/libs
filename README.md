@@ -185,7 +185,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `dsp-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
   anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
   dial), and `check`, which a unit's tests run over its list; and `Ramp` and `Fade`, a setting's
-  linear ramp and a crossfade, over whole samples.
+  linear ramp and a crossfade, over whole samples. And `Stage`, what a chain runs, with its `Facts`:
+  the channels it takes, how late it is, its tail, how much it remembers, whether a sync mark passes.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
 - `dsp-drive`: futz's Drive. `Drive`, a sound bent through a curve, soft, lopsided, hard or fold,
   its quiet parts left as they were: worked at eight times the rate and averaged between samples
@@ -354,6 +355,7 @@ and gives the same bits on every machine.
   10 ms, and what's left of one file when another is taken from it. A `Pack` is what every unit of a kind
   should pass (`eq`, `compressor`, `deesser`, `limiter`, `expander`,
   `distortion`, `crush`, `echo`, `modulation`, `wear`, `pitch`, `width`, `synth`): a spec names one and states its own figures.
+  And `facts_hold` holds a unit to the `Facts` it declares for a chain (`dsp-control`'s `Stage`).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

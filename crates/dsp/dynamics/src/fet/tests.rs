@@ -625,3 +625,21 @@ fn the_pack_passes_and_a_broken_one_is_named() {
     let found = report.not_passed();
     assert!(found.contains(&"static_curve"), "8:1 for 4:1 fails {found:?}");
 }
+
+#[test]
+fn its_facts_hold() {
+    assert_eq!(Fet::new(48_000.0).facts(), Facts::THROUGH, "out, as it's made");
+    for rate in RATES {
+        for (input, ratio, attack, release) in
+            [(0.0, 0.0, 3.0, 5.0), (40.0, ALL, 7.0, 7.0), (40.0, 3.0, 1.0, 1.0), (20.0, 0.0, 7.0, 1.0)]
+        {
+            // The slowest release remembers 25 s, so it's run at one rate.
+            if release == 1.0 && rate != 48_000 {
+                continue;
+            }
+            let s = with(&[("input", input), ("ratio", ratio), ("attack", attack), ("release", release)]);
+            analyze_probe::facts_hold(|| unit(rate, &s), rate)
+                .unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+        }
+    }
+}

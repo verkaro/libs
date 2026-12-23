@@ -170,7 +170,11 @@ nothing here knows of it.
 block's last sample, 0 for the EQ), and what a unit adds (`../crates/dynamics/docs/spec.md`). Nothing in a unit draws,
 logs or allocates.
 
-**No shared trait** across the crates. sonorack wires the chain.
+**One shared trait** (2026-12-23; until then there was none): `dsp-control`'s `Stage`, which is the
+methods above and no more. A unit writes it with `dsp_control::stage!`, and has a `facts()`: how late
+it is, its tail, its memory, and what else a chain has to know, as it's set. Its tests hold it to
+them with `analyze_probe::facts_hold`. The readouts stay each unit's own, and a tool still wires its
+own chain.
 
 **What's out:** external side-chains, look-ahead, mid/side, oversampling as a setting, presets in
 a crate, automation, routing.

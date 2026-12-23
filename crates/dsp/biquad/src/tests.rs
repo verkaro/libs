@@ -647,3 +647,21 @@ fn the_matched_designs_in_pieces_are_the_whole() {
         assert_eq!(parts, whole);
     }
 }
+
+#[test]
+fn a_pole_says_how_a_ring_falls() {
+    // A pair: `y[n]² − y[n−1]·y[n+1]` of a ring, wherever it is in its cycle, falls by its size squared.
+    let c = Biquad::highpass(100.0, 8.0, 48_000.0);
+    let mut x = vec![0.0; 20_000];
+    x[0] = 1.0;
+    c.run(&mut x);
+    let left = |n: usize| x[n] * x[n] - x[n - 1] * x[n + 1];
+    let fell = libm::pow(left(6_000) / left(1_000), 0.5 / 5_000.0);
+    assert!((fell - c.pole()).abs() < 1e-9, "{fell} against {}", c.pole());
+    // Two apart, by hand: (1 − 0.9z⁻¹)(1 − 0.2z⁻¹), and either way up.
+    for sign in [1.0, -1.0] {
+        let two = Biquad { a1: -1.1 * sign, a2: 0.18, ..Biquad::IDENTITY };
+        assert!((two.pole() - 0.9).abs() < 1e-12, "{}", two.pole());
+    }
+    assert_eq!(Biquad::IDENTITY.pole(), 0.0);
+}

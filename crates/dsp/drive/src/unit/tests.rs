@@ -672,3 +672,18 @@ fn the_pack_passes_and_a_broken_one_is_named() {
     let report = analyze_probe::run(&plan.only("even_odd"), || unit(R, &lopsided));
     assert_eq!(report.not_passed(), ["even_odd"]);
 }
+
+#[test]
+fn its_facts_hold() {
+    let out = Settings { on: false, ..with(Voicing::Hard, 12.0) };
+    assert_eq!(unit(48_000, &out).facts(), Facts::THROUGH, "out, it isn't late");
+    // The round trip is the same samples at any rate; only lopsided's blocker goes by the clock.
+    let at = |v, drive, mix| Settings { mix, bias: 0.5, ..with(v, drive) };
+    let mut sets =
+        vec![(44_100, at(Voicing::Lopsided, 20.0, 100.0)), (96_000, at(Voicing::Lopsided, 20.0, 100.0))];
+    sets.extend(Voicing::ALL.map(|v| (48_000, at(v, 20.0, 100.0))));
+    sets.extend([(0.0, 100.0), (30.0, 100.0), (20.0, 0.0)].map(|(d, m)| (48_000, at(Voicing::Hard, d, m))));
+    for (rate, s) in sets {
+        analyze_probe::facts_hold(|| unit(rate, &s), rate).unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+    }
+}

@@ -503,3 +503,27 @@ fn the_pack_passes_and_a_broken_one_is_named() {
         assert_eq!(r.not_passed(), [by], "{fault:?}");
     }
 }
+
+#[test]
+fn its_facts_hold() {
+    assert_eq!(DeEsser::new(48_000.0).facts(), Facts::THROUGH, "out, as it's made");
+    // Each path at 48 kHz, at the lowest frequency, which rings longest; the ends of the rest at each rate.
+    for rate in RATES {
+        for freq in [3000.0, 10_000.0] {
+            for (mode, listen) in [(0.0, 0.0), (0.0, 1.0), (0.0, 2.0), (1.0, 0.0), (1.0, 1.0), (1.0, 2.0)] {
+                if (rate != 48_000 || freq != 3000.0) && (mode, listen) != (0.0, 0.0) {
+                    continue;
+                }
+                let s = with(&[
+                    ("freq", freq),
+                    ("thr", -40.0),
+                    ("range", 12.0),
+                    ("mode", mode),
+                    ("listen", listen),
+                ]);
+                analyze_probe::facts_hold(|| unit(rate, &s), rate)
+                    .unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+            }
+        }
+    }
+}

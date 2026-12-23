@@ -475,3 +475,15 @@ fn assay_finds_it_steady_and_linked() {
         .map(|m| format!("[[check]]\nmeasure = \"{m}\"\nexpect = {{ holds = true }}\n"));
     measured("the optical", || unit(48_000, &with(&[("reduce", 60.0)])), &holds.concat()).must_pass();
 }
+
+#[test]
+fn its_facts_hold() {
+    assert_eq!(Opto::new(48_000.0).facts(), Facts::THROUGH, "out, as it's made");
+    for rate in RATES {
+        for (reduce, gain, ratio) in [(40.0, 0.0, P4), (100.0, 30.0, P20), (100.0, 0.0, P2A)] {
+            let s = with(&[("reduce", reduce), ("gain", gain), ("ratio", ratio)]);
+            analyze_probe::facts_hold(|| unit(rate, &s), rate)
+                .unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+        }
+    }
+}

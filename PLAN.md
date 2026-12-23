@@ -226,17 +226,22 @@ move, never copied from one tool to another.
   done:** 0 (`as-bench`, 2026-11-12), 1 (`as-control`, 2026-11-12), 2 (`as-biquad`'s matched
   designs, 2026-11-12), 3 (`as-eq`, 2026-11-12), 4 (`as-dynamics`' core, 2026-11-12), 5 (`deess`, 2026-11-12), 6 (`opto`, RACK, 2026-11-12), 7 (`fet`, RACK, 2026-11-12): all eight built.
 
+- **What a chain runs,** for futz and lunchbox, as `dsp-control`'s `Stage` and `Facts`
+  (`../dexter-family/SURVEY-effects-2026-12-17.md`, section 7, whose steps are one a session).
+  **Step 1 done 2026-12-23:** the trait, and the facts of the EQ, the de-esser, the optical, the FET
+  and Drive, each held to them in its tests. sonorack's and loot's own traits go over it in their
+  sessions. Next: step 2, the file rules, which starts in Tape with a golden render.
 - **Drive,** futz's first new effect, as `dsp-drive` (`../dexter-family/BRIEF-futz-drive.md`,
   steps D1 to D6, one a session). **D1 done 2026-12-19:** the four curves
   and their antiderivatives, and `fet::stage` on `offset_tanh`. **D2 done 2026-12-19:** the `Drive`
   unit, at 8× and not 4× (Warren; the brief's section 5 has why), with no advisor asked (Warren).
-  Next: D3 (solana's `overload`) waits on its BBD golden, D4 (futz's stage) on the survey's steps 1
-  and 3, D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
+  Next: D3 (solana's `overload`) waits on its BBD golden, D4 (futz's stage) on the survey's step
+  3 (step 1 is done), D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
   Warren's word.
 - **Crush,** futz's second, as `dsp-crush` (`../dexter-family/BRIEF-futz-crush.md`, steps C1 to C4,
   one a session). **C1 done 2026-12-21:** the rounding and the hold, as pure functions. Next: C2, the
   `Crush` unit at 4× (an advisor is asked, by the brief). C3 (futz's stage) waits on the survey's
-  steps 1 and 3, C4 (the checks as assay specs) on assay's milestone 1. Modulation
+  step 3 (step 1 is done), C4 (the checks as assay specs) on assay's milestone 1. Modulation
   (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1 after C2; its M0 is done, in solana.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
@@ -253,8 +258,8 @@ move, never copied from one tool to another.
   `deesser`, the last on `deess` here, so milestone 4 is done. Milestone 5 (compare and bless) is optional.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
-  crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waits on
-  the effects survey's step 1 (the `Stage` trait) and isn't done in the same session as it.
+  crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waited on
+  the effects survey's step 1 (the `Stage` trait, done 2026-12-23).
 - **`web-http` for a public site,** for egzz (`RFC-web-http-sites.md`, seven steps, one session):
   a head read within limits, the missing reasons, `Accept-Encoding` and `If-None-Match` read
   properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren). Built the

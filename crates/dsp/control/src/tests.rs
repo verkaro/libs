@@ -328,3 +328,53 @@ fn a_dial_shows_and_reads_hertz() {
     assert_eq!(c.parse("80hz"), Some(2.0));
     assert_eq!(c.parse("80"), Some(10.0));
 }
+
+/// A gain with the methods a unit has, so [`stage!`](crate::stage!) writes the rest.
+struct Gain(f64);
+
+impl Gain {
+    fn new(_rate: f64) -> Gain {
+        Gain(1.0)
+    }
+    fn set(&mut self, g: &f64) {
+        self.0 = *g;
+    }
+    fn settings(&self) -> f64 {
+        self.0
+    }
+    fn process(&mut self, x: &mut [f64]) {
+        x.iter_mut().for_each(|v| *v *= self.0);
+    }
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        self.process(l);
+        self.process(r);
+    }
+    fn facts(&self) -> crate::Facts {
+        crate::Facts::THROUGH
+    }
+}
+
+crate::stage!(Gain, f64);
+
+#[test]
+fn a_stage_is_the_units_own_methods() {
+    fn through<S: crate::Stage>(s: &S::Settings) -> (S, [f64; 2], [f64; 2]) {
+        let mut u = S::make(48_000.0);
+        u.set(s);
+        let (mut l, mut r) = ([1.0, 2.0], [3.0, 4.0]);
+        u.process(&mut l);
+        u.process2(&mut l, &mut r);
+        (u, l, r)
+    }
+    let (u, l, r) = through::<Gain>(&0.5);
+    assert_eq!((l, r), ([0.25, 0.5], [1.5, 2.0]));
+    assert_eq!((crate::Stage::settings(&u), crate::Stage::facts(&u)), (0.5, crate::Facts::THROUGH));
+}
+
+#[test]
+fn a_ring_is_counted_to_its_level() {
+    // A half at each sample is 6.02 dB: 60 dB takes ten, 150 takes 25.
+    assert_eq!((crate::ring(0.5, crate::TAIL_DB), crate::ring(0.5, crate::MEMORY_DB)), (10, 25));
+    assert_eq!(crate::ring(-0.5, -60.0), 10);
+    assert_eq!(crate::ring(0.0, -60.0), 0);
+}

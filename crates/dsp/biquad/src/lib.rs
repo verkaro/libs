@@ -303,6 +303,12 @@ impl Biquad {
         Biquad::bilinear([1.0, a / q, a * a], [1.0, 1.0 / q, 1.0], hz, rate)
     }
 
+    /// The size of its slowest pole, under 1: what a ring falls by at each sample. 0 for no poles.
+    pub fn pole(&self) -> f64 {
+        let apart = self.a1 * self.a1 - 4.0 * self.a2;
+        if apart < 0.0 { libm::sqrt(self.a2) } else { 0.5 * (self.a1.abs() + libm::sqrt(apart)) }
+    }
+
     /// Filters `x` in place, from rest.
     pub fn run(&self, x: &mut [f64]) {
         self.process(x, &mut [0.0; 4]);
