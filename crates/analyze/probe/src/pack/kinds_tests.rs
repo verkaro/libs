@@ -3,9 +3,9 @@
 
 use analyze_testkit::rigs::Unit;
 use core_units::{db_to_gain as level, gain_to_db as db};
-use std::f64::consts::PI;
+use std::f64::consts::{PI, TAU};
 
-use crate::self_test::{each, echo};
+use crate::self_test::{each, echo, hiss, slowed, wobble};
 use crate::{Plan, run};
 
 const RATE: f64 = 48_000.0;
@@ -206,4 +206,75 @@ fn the_widths() {
     run(&still, || Wide(1.0, 1.0)).must_pass();
     fails(&still, || Wide(1.01, 1.0), "null");
     fails(&plan("width", "fold_down_db = -3"), || Wide(1.5, 1.0), "fold_down");
+}
+
+#[test]
+fn the_modulations() {
+    let swing =
+        |by: f64, hz: f64| move || each(move |x, k| x * level(by * libm::sin(TAU * hz * k as f64 / RATE)));
+    let tremolo = plan("modulation", "tremolo_hz = 4\ntremolo_db = 6");
+    run(&tremolo, swing(3.0, 4.0)).must_pass();
+    fails(&tremolo, swing(3.0, 4.2), "tremolo_rate");
+    fails(&tremolo, swing(3.2, 4.0), "tremolo_depth");
+
+    // Moved 1 ms each way at 0.5 Hz: the speed goes 2πfA each way.
+    let slope = TAU * 0.5 * 0.001;
+    let cents = 1200.0 * libm::log2((1.0 + slope) / (1.0 - slope));
+    let vibrato = plan("modulation", &format!("vibrato_hz = 0.5\nvibrato_cents = {cents}"));
+    run(&vibrato, || wobble(48_000, 0.001, 0.5)).must_pass();
+    fails(&vibrato, || wobble(48_000, 0.001, 0.55), "vibrato_rate");
+    fails(&vibrato, || wobble(48_000, 0.0011, 0.5), "vibrato_depth");
+
+    let ring =
+        |hz: f64, dry: f64| move || each(move |x, k| x * (dry + libm::cos(TAU * hz * k as f64 / RATE)));
+    let lines = "products = [[560, -6.0206], [1440, -6.0206]]\ntone_left_db = -100";
+    let rung = plan("modulation", lines);
+    run(&rung, ring(440.0, 0.0)).must_pass();
+    fails(&rung, ring(441.0, 0.0), "product");
+    fails(&rung, ring(440.0, 0.01), "product");
+
+    // Itself added 48 samples later: gone at every odd multiple of 500 Hz to 21.5 kHz.
+    let comb = |by: f64| {
+        move || {
+            let mut past = [0.0; 48];
+            each(move |x, k| x + by * std::mem::replace(&mut past[k % 48], x))
+        }
+    };
+    let still = plan("modulation", "notches = 22");
+    run(&still, comb(1.0)).must_pass();
+    fails(&still, comb(0.3), "notches");
+}
+
+#[test]
+fn the_wears() {
+    // A hiss 60 dB down: white, so a third of an octave has its share of it, 0.2316 f of 24 kHz.
+    let share = |hz: f64| -60.0 + 10.0 * libm::log10(0.231_56 * hz / 24_000.0);
+    let bands = format!("[[1000, {}], [8000, {}]]", share(1000.0), share(8000.0));
+    let rms = level(-60.0) / 2f64.sqrt();
+    let hissed = plan("wear", &format!("hiss_dbfs = -60\nhiss_bands = {bands}"));
+    run(&hissed, || hiss(rms, 7)).must_pass();
+    fails(&hissed, || hiss(1.2 * rms, 7), "self_noise");
+    fails(&hissed, || hiss(1.2 * rms, 7), "noise_band");
+
+    let pct = |by: f64, hz: f64| 100.0 * TAU * hz * by / 2f64.sqrt();
+    for (name, by, hz) in [("wow", 2e-4, 1.0), ("flutter", 1e-5, 12.0)] {
+        let worn = plan("wear", &format!("{name}_pct = {}", pct(by, hz)));
+        run(&worn, || wobble(48_000, by, hz)).must_pass();
+        fails(&worn, || wobble(48_000, 1.5 * by, hz), name);
+    }
+    let cracks = |every: usize| move || each(move |x, k| if k % every == every / 2 { x + 0.05 } else { x });
+    let crackled = plan("wear", "crackles_a_second = 2");
+    run(&crackled, cracks(24_000)).must_pass();
+    fails(&crackled, cracks(12_000), "crackle");
+}
+
+#[test]
+fn the_pitches() {
+    let down = 1200.0 * libm::log2(0.75);
+    let list: String = [55.0, 220.0, 440.0, 1760.0].map(|f| format!("[{f}, {down}],")).concat();
+    let slow = plan("pitch", &format!("shift = [{list}]\nformant_cents = {down}"));
+    run(&slow, || slowed(0.75)).must_pass();
+    fails(&slow, || slowed(0.76), "shift");
+    // It's held, says the spec, and it isn't.
+    fails(&plan("pitch", &format!("shift = [{list}]\nformant_cents = 0")), || slowed(0.75), "formant");
 }

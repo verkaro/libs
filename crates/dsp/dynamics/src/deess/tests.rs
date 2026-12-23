@@ -472,3 +472,34 @@ fn assay_reads_the_threshold() {
         measured(&format!("the de-esser at {thr} dB"), || unit(48_000, &s), &c).must_pass();
     }
 }
+
+/// assay's `deesser` pack, its times read on an ess switched on and off under a voice: set within five of
+/// the band's attack times and let go within five of its release times, as `docs/spec-deess.md` has it. One
+/// that takes 7 dB, one tuned an octave off, and the same broken on purpose each fail by the check for it.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use rigs::{Broken, Fault};
+    let s = with(&[("thr", -12.0), ("range", 6.0)]);
+    let text = format!(
+        "schema = 1\nname = \"the de-esser\"\nrate = 48000\npack = \"deesser\"\n[stated]\ness_hz = 6000\n\
+         cuts = [[-50, -6], [-20, -6], [-6, -6]]\nset_ms = {}\nlet_go_ms = {}\n",
+        5e3 * BAND_ATTACK,
+        5e3 * BAND_RELEASE
+    );
+    let plan = analyze_probe::Plan::from_toml(&text).unwrap();
+    let r = analyze_probe::run(&plan, || unit(48_000, &s));
+    r.must_pass();
+    // The ess is 11 dB over where it's let go, and the band's detector falls 4.3 dB in each of its times.
+    let release = r.outcomes.iter().find(|o| o.name == "release").and_then(|o| o.value).unwrap();
+    assert!(release > 2e3 * BAND_RELEASE, "let go in {release} ms");
+    let failed = |s: Settings, by: &str| {
+        let r = analyze_probe::run(&plan.only(by), || unit(48_000, &s));
+        assert!(r.not_passed().contains(&by), "{by}: {:?}", r.not_passed());
+    };
+    failed(with(&[("thr", -12.0), ("range", 7.0)]), "gain");
+    failed(with(&[("thr", -12.0), ("range", 6.0), ("freq", 12_000.0)]), "gain");
+    for (fault, by) in [(Fault::Click, "clicks"), (Fault::Zipper, "blocks"), (Fault::Quiet, "finite")] {
+        let r = analyze_probe::run(&plan.only(by), || Broken::new(unit(48_000, &s), fault));
+        assert_eq!(r.not_passed(), [by], "{fault:?}");
+    }
+}

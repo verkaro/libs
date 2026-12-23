@@ -1,0 +1,51 @@
+schema = 1
+name = "wear"
+about = "What age does to a sound: wow, flutter, hiss, crackle, dropouts. All of it is drawn from a seed and the sample's number, so it's the same twice."
+by_hand = [
+    "dropouts: how often, how deep and how long",
+    "another seed is another wear, and as much of it",
+    "out, it's the input to the bit",
+]
+
+[states.wow_pct]
+about = "the speed's wander from 0.5 to 6 Hz, RMS, unweighted"
+[states.flutter_pct]
+about = "the same from 6 to 100 Hz"
+[states.hiss_dbfs]
+about = "all that's heard of nothing, unweighted, a full-scale sine being 0"
+[states.hiss_bands]
+about = "the hiss in the third of an octave round each frequency, [[Hz, dBFS], ...]"
+[states.crackles_a_second]
+about = "how often it crackles, on the average"
+[states.listen_secs]
+about = "how long it's listened to: what's random is nearer its average the longer it is"
+default = 16
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "wow"
+secs = "$listen_secs"
+expect = { value = "$wow_pct", tol_pct = 20 }
+[[check]]
+measure = "flutter"
+secs = "$listen_secs"
+expect = { value = "$flutter_pct", tol_pct = 20 }
+[[check]]
+measure = "self_noise"
+expect = { value = "$hiss_dbfs", tol = 0.5 }
+[[check]]
+measure = "noise_band"
+secs = "$listen_secs"
+expect = { curve = "$hiss_bands", tol = 1 }
+[[check]]
+measure = "crackle"
+secs = "$listen_secs"
+expect = { value = "$crackles_a_second", tol_pct = 25 }

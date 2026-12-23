@@ -9,6 +9,8 @@ use crate::gates::Gate;
 /// What came back of a probe: as many channels as were played, each as long.
 pub(crate) struct Back {
     pub y: Vec<Vec<f64>>,
+    /// How many samples really came back, which may be more or fewer than are in `y`.
+    pub got: usize,
     /// The least level that can be told from nothing, dBFS.
     pub abs: f64,
     /// The least that can be told from beside the loudest thing in it, dB.
@@ -69,7 +71,7 @@ impl<U: Unit, F: Fn() -> U> Way for Units<F> {
             [x] => x.chunks_mut(1024).for_each(|b| u.process(b)),
             _ => unreachable!("a probe is one channel or two"),
         }
-        Ok(Back { y, abs: FLOOR_DB, rel: FLOOR_DB })
+        Ok(Back { got: x[0].len(), y, abs: FLOOR_DB, rel: FLOOR_DB })
     }
 
     fn blocks(&mut self, l: &[f64], r: &[f64]) -> Result<bool, String> {

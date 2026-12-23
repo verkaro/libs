@@ -55,6 +55,9 @@ struct Files<'a> {
     late: Option<(usize, String)>,
     astray: Option<String>,
     short: Option<String>,
+    /// How much longer it says it makes a sound, and how long the last file was.
+    length: f64,
+    got: usize,
     ringing: Option<String>,
     rung: bool,
     making: bool,
@@ -76,6 +79,8 @@ impl<'a> Files<'a> {
             late: None,
             astray: None,
             short: None,
+            length: plan.process.length.unwrap_or(1.0),
+            got: 0,
             ringing: None,
             rung: false,
             making: false,
@@ -112,8 +117,10 @@ impl<'a> Files<'a> {
             return Err(said);
         }
         let (want, got) = (whole[0].len(), heard.channels[0].len());
-        if got < want && self.short.is_none() {
-            self.short = Some(format!("{} samples short on {name}", want - got));
+        self.got = got;
+        let due = (want as f64 * self.length).floor() as usize - usize::from(self.length != 1.0);
+        if got < due && self.short.is_none() {
+            self.short = Some(format!("{} samples short on {name}", due - got));
         }
         heard.channels.iter_mut().for_each(|c| c.resize(want, 0.0));
         Ok(heard)
@@ -179,7 +186,7 @@ impl Way for Files<'_> {
             (None, 32) => (crate::FLOOR_DB, -150.0),
             _ => (crate::FLOOR_DB, crate::FLOOR_DB),
         };
-        Ok(Back { y, abs, rel })
+        Ok(Back { y, got: self.got.saturating_sub(self.head.len()), abs, rel })
     }
 
     fn two(&self) -> bool {
@@ -208,7 +215,14 @@ impl Way for Files<'_> {
         });
         let length = match &self.short {
             Some(said) => Gate { ok: false, said: said.clone() },
-            None => Gate { ok: true, said: "as long as what was played, or longer, every time".into() },
+            None => Gate {
+                ok: true,
+                said: if self.length == 1.0 {
+                    "as long as what was played, or longer, every time".into()
+                } else {
+                    format!("{} times as long as what was played, or longer, every time", self.length)
+                },
+            },
         };
         Ok(Between { mark, ringing: self.ringing.clone(), length: Some(length) })
     }

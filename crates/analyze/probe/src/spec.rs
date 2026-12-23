@@ -32,6 +32,9 @@ pub struct Process {
     pub mark: Mark,
     #[serde(default)]
     pub latency_samples: Option<u32>,
+    /// How many times as long as the sound it makes it, for one that stretches: 1 unless it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<f64>,
     /// 1 for a program that only takes one channel: nothing in two is played.
     #[serde(default = "two")]
     pub channels: u16,
@@ -51,12 +54,23 @@ fn two() -> u16 {
 
 impl Default for Process {
     fn default() -> Process {
-        Process { command: vec![], mark: Mark::On, latency_samples: None, channels: two() }
+        Process { command: vec![], mark: Mark::On, latency_samples: None, length: None, channels: two() }
     }
 }
 
 impl Process {
     fn fault(&self) -> Result<(), String> {
+        if let Some(l) = self.length {
+            if !(0.1..=10.0).contains(&l) {
+                return Err(format!("[process]: length = {l} isn't between 0.1 and 10"));
+            }
+            if l != 1.0 && self.mark == Mark::On {
+                return Err(
+                    "[process]: a sync mark can't be found once it's stretched: mark = \"off\", and latency_samples"
+                        .into()
+                );
+            }
+        }
         for file in ["{in}", "{out}"] {
             if !self.command.is_empty() && !self.command.iter().skip(1).any(|a| a.contains(file)) {
                 return Err(format!("[process]: the command's arguments need {file}, for the file's path"));
@@ -319,6 +333,8 @@ probes! {
     Carrier "A steady tone of a 48th of the rate, for what moves: `secs` of it, 8 unless given.";
     Noise "White, from a fixed seed.";
     Speech "A voice's shape made by code, in phrases, from a fixed seed.";
+    Ess "A tone from a quiet level to a loud one and back, three times, as `bursts` is, under a steady 1 kHz at -20 dBFS: 6 kHz, -60 to -12 dBFS, unless given.";
+    Sung "Harmonics of 55 Hz under one resonance, 300 Hz wide at 1 kHz.";
     Silence "Nothing.";
     Stereo "Noise in the left alone, the same in both, or one in each.";
     Rigs "The signals every unit's tests use: a torture set, silence, DC, noise and a -300 dBFS tail.";
@@ -432,9 +448,9 @@ measures! {
         "The second and third order products of two tones, together, against the two tones together; or the one at `at_hz`.";
     Aliasing "dB" [HighSines] None, ["at_dbfs" "at_hz" "below_hz" "settle_secs"]
         "The largest product that isn't a harmonic, against its tone, the worst of all the tones: 2 to 20 kHz, at the ceiling, -12 and -24 dBFS unless given.";
-    Attack "ms" [Bursts DcStep] None, ["at_dbfs" "from_dbfs" "at_hz" "loud_secs" "quiet_secs"]
-        "The time for 63% of the change in gain when the level goes up, the mean of three. From -30 to -6 dBFS, 0.5 s loud and 1 s quiet, 1 kHz unless given.";
-    Release "ms" [Bursts DcStep] None, ["at_dbfs" "from_dbfs" "at_hz" "loud_secs" "quiet_secs"]
+    Attack "ms" [Bursts DcStep Ess] None, ["at_dbfs" "from_dbfs" "at_hz" "loud_secs" "quiet_secs"]
+        "The time for 63% of the change in gain when the level goes up, the mean of three. From -30 to -6 dBFS, 0.5 s loud and 1 s quiet, 1 kHz unless given. On an ess it's the ess's gain, and nothing is told under 1 ms.";
+    Release "ms" [Bursts DcStep Ess] None, ["at_dbfs" "from_dbfs" "at_hz" "loud_secs" "quiet_secs"]
         "The same when the level goes back down.";
     Overshoot "dB" [Bursts DcStep] None, ["at_dbfs" "from_dbfs" "at_hz" "loud_secs" "quiet_secs"]
         "How far the level out goes over where it settles, when the level goes up.";
@@ -484,6 +500,22 @@ measures! {
         "The gain at a frequency from one repeat to the next: `repeat`, 2 unless given, against the one before it.";
     Tail "s" [Impulse] None, ["secs"]
         "How long after an impulse the last of it is 60 dB under its loudest sample. Heard for 4 s unless given.";
+    Notches "notches" [Impulse] None, []
+        "How many dips there are in the response, 20 Hz to 0.45 of the rate, each 10 dB under what's either side: a phaser's, with its sweep held still.";
+    Wow "%" [Carrier] None, ["at_dbfs" "secs"]
+        "How far a tone's speed wanders between 0.5 and 6 Hz: its RMS, unweighted. Over 8 s at -20 dBFS unless given.";
+    Flutter "%" [Carrier] None, ["at_dbfs" "secs"]
+        "The same between 6 and 100 Hz.";
+    NoiseBand "dBFS" [Silence] Some(Hz), ["secs"]
+        "What comes out when nothing goes in, in the third of an octave round a frequency, a full-scale sine's being 0. Heard for 8 s unless given.";
+    Crackle "a second" [Silence] None, ["secs"]
+        "How often there's a click when nothing goes in, as `clicks` counts them. Heard for 8 s unless given.";
+    Shift "cents" [Tones] Some(Hz), ["at_dbfs" "settle_secs"]
+        "How far a tone's pitch is moved: the loudest thing out against the tone in, over a second. At -20 dBFS unless given.";
+    Formant "cents" [Sung] None, ["at_dbfs" "settle_secs"]
+        "How far a resonance is moved, whatever the pitch does: the top of what the harmonics lie under, out against in.";
+    Length "times" [Tones] None, ["at_dbfs" "settle_secs"]
+        "How long a sound comes out against how long it went in. In-process it's always 1.";
     Finite "" [Rigs] None, []
         "Every sample out a number, on the torture set, silence, DC, noise and a -300 dBFS tail, one channel and two.";
     Linear "" [Noise] None, []
@@ -548,9 +580,8 @@ impl Measure {
     pub fn accuracy(self) -> &'static str {
         use Measure::*;
         match self {
-            Gain | Harmonic | Thd | ThdN | Imd | Peak | Crest | SelfNoise | Product | RepeatLevel => {
-                "0.001 dB"
-            }
+            Gain | Harmonic | Thd | ThdN | Imd | Peak | Crest | SelfNoise | Product | RepeatLevel
+            | NoiseBand => "0.001 dB",
             Response => "0.001 dB; by a sweep 0.1 dB",
             StaticCurve | Overshoot | Crosstalk | Balance | Side | FoldDown | Null | Darkening => "0.01 dB",
             EvenOdd | Aliasing | Threshold => "0.1 dB",
@@ -561,7 +592,10 @@ impl Measure {
             Loudness => "0.005 LU",
             Knee => "0.5 dB",
             Ratio | Attack | Release => "1 %, or a sample if that's more",
-            TremoloRate | VibratoRate => "1 %",
+            TremoloRate | VibratoRate | Wow | Flutter => "1 %",
+            Shift => "0.1 cents",
+            Formant => "20 cents",
+            Length => "0 times: a sample either way is seen",
             TremoloDepth | VibratoDepth => "2 %",
             Phase => "0.01 degrees",
             GroupDelay => "0.1 samples",
@@ -569,7 +603,7 @@ impl Measure {
             Dc => "1e-9 of full scale",
             Transfer => "1e-5 of full scale",
             Hysteresis => "under its floor, 1e-9, where there's none",
-            Clicks | Chatter => "the count exactly",
+            Clicks | Chatter | Notches | Crackle => "the count exactly",
             Finite | Linear | TimeInvariant | Deterministic | Blocks | Linked => "right each time",
         }
     }

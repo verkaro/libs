@@ -472,3 +472,38 @@ fn a_process_is_read_strictly() {
         assert!(e.contains(says), "{p}\ngave: {e}");
     }
 }
+
+/// A sound cut to three quarters, or gone on with to one and a half: its pitch is as it was. It passes if
+/// it's said to be that long, and if it isn't, its length fails and nothing else is believed.
+#[test]
+fn a_stretch_is_as_long_as_it_says() {
+    let stretch = |by: f64| {
+        move |from: &Path, to: &Path| {
+            let mut r = Reader::open_any(from)?;
+            let mut x = r.read_channels_f64()?;
+            let n = (by * x[0].len() as f64).round() as usize;
+            x.iter_mut().for_each(|c| c.resize(n, 0.0));
+            write(to, r.rate(), None, &x)
+        }
+    };
+    let spec = |length: f64, mark: &str| {
+        Plan::from_toml(&format!(
+            "schema = 1\nname = \"a stretch\"\nrate = 48000\npack = \"pitch\"\n[stated]\n\
+             shift = [[110, 0], [880, 0]]\nformant_cents = 0\nlength = {length}\n\
+             [process]\nlength = {length}\nmark = \"{mark}\"\nlatency_samples = 0\n"
+        ))
+    };
+    let run = |says: f64, by: f64| {
+        run_files(&spec(says, "off").unwrap(), Scratch::new(mine("probe-files")), false, stretch(by)).unwrap()
+    };
+    run(0.75, 0.75).must_pass();
+    run(1.5, 1.5).must_pass();
+    let short = run(0.75, 0.7);
+    let length = short.outcomes.iter().find(|o| o.name == "length").unwrap();
+    assert_eq!((length.verdict, length.value), (Verdict::Fail, Some(0.7)));
+    let shift = short.outcomes.iter().find(|o| o.name == "shift").unwrap();
+    assert!(shift.reason.as_ref().unwrap().contains("cut short"), "{}", shift.line());
+    assert_eq!(run(1.5, 1.6).not_passed(), ["length"]);
+    assert!(spec(1.5, "on").unwrap_err().contains("mark = \"off\""));
+    assert!(spec(20.0, "off").unwrap_err().contains("0.1 and 10"));
+}

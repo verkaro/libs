@@ -6,6 +6,12 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-probe`: the last four packs, `modulation`, `wear`, `pitch` and `deesser` (assay's milestone 4, its third
+  part). New measures: `notches`, `wow`, `flutter`, `noise_band`, `crackle`, `shift`, `formant` and `length`; and
+  `attack` and `release` are read on a new probe, `ess`, a tone switched under a steady voice. `[process]` may say
+  `length = 1.5`, for what stretches a sound, with its mark off. Added to; nothing for a tool to do unless it
+  matches on `Measure` or `Probe`, or writes a `Process` out in full.
+- `analyze-testkit`: `signal::sung`, harmonics under one resonance. Added to; nothing for a tool to do.
 - `analyze-probe`: five more packs, `limiter`, `expander`, `crush`, `echo` and `width` (assay's milestone 4, its
   second part), each held to a process of plain arithmetic, since libs has no unit of their kinds yet. Their
   measures are new: `product`, `bits`, `chatter`, `loudest`, `side`, `fold_down`, `null`, `repeat_time`,

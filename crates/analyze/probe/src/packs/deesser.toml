@@ -1,0 +1,67 @@
+schema = 1
+name = "deesser"
+about = "What turns down an ess by how much of the sound it is, however loud: a relative de-esser. One that goes by level alone is a compressor."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "its detector reads the ess's true share of a voice",
+    "out, it's the input to the bit",
+]
+
+[states.ess_hz]
+about = "the middle of its band"
+needed = true
+[states.cuts]
+about = "the gain on a tone there, which is all ess, at levels loud and quiet, [[dBFS, dB], ...]"
+needed = true
+[states.curve]
+about = "what a tone at each frequency has taken off it, [[Hz, dB], ...]"
+[states.voice_hz]
+about = "a tone that's no ess, and is let by"
+default = 1000
+[states.set_ms]
+about = "the longest it may take to turn an ess down, by the detector's own time: five of them, say. 1 or more"
+needed = true
+[states.let_go_ms]
+about = "the longest it may take to let go once the ess stops"
+needed = true
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "linked"
+expect = { holds = true }
+[[check]]
+measure = "gain"
+at_hz = "$ess_hz"
+expect = { curve = "$cuts", tol = 0.1 }
+[[check]]
+measure = "response"
+expect = { curve = "$curve", tol = 0.1 }
+[[check]]
+measure = "gain"
+at_hz = "$voice_hz"
+at_dbfs = -12
+expect = { value = 0, tol = 0.1 }
+[[check]]
+measure = "attack"
+probe = "ess"
+at_hz = "$ess_hz"
+expect = { max = "$set_ms" }
+[[check]]
+measure = "release"
+probe = "ess"
+at_hz = "$ess_hz"
+expect = { max = "$let_go_ms" }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

@@ -14,14 +14,18 @@ use toml::{Table, Value};
 
 use crate::spec::{Check, Expect, Measure};
 
-const TEXTS: [&str; 9] = [
+const TEXTS: [&str; 13] = [
     include_str!("packs/eq.toml"),
     include_str!("packs/compressor.toml"),
+    include_str!("packs/deesser.toml"),
     include_str!("packs/limiter.toml"),
     include_str!("packs/expander.toml"),
     include_str!("packs/distortion.toml"),
     include_str!("packs/crush.toml"),
     include_str!("packs/echo.toml"),
+    include_str!("packs/modulation.toml"),
+    include_str!("packs/wear.toml"),
+    include_str!("packs/pitch.toml"),
     include_str!("packs/width.toml"),
     include_str!("packs/synth.toml"),
 ];

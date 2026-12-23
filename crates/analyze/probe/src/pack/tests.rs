@@ -9,14 +9,18 @@ fn spec(pack: &str, rest: &str) -> String {
 }
 
 /// Something to state for each pack that needs it.
-const STATED: [(&str, &str); 9] = [
+const STATED: [(&str, &str); 13] = [
     ("eq", "[stated]\ncurve = [[100, 0], [1000, 0], [10000, 0]]\n"),
     ("compressor", "[stated]\nquiet_dbfs = -60\ncurve = [[-60, -60], [-10, -10]]\n"),
+    ("deesser", "[stated]\ness_hz = 6000\ncuts = [[-20, -6]]\nset_ms = 3\nlet_go_ms = 200\n"),
     ("limiter", "[stated]\nceiling_dbtp = -1\nlatency_samples = 0\n"),
     ("expander", "[stated]\nopen_dbfs = -10\nthreshold_dbfs = -40\ncurve = [[-60, -80], [-10, -10]]\n"),
     ("distortion", ""),
     ("crush", ""),
     ("echo", "[stated]\ntimes = [[1, 4800]]\nlevels = [[1, -6]]\nends_secs = 1\n"),
+    ("modulation", ""),
+    ("wear", ""),
+    ("pitch", "[stated]\nshift = [[55, 700], [440, 700]]\n"),
     ("width", ""),
     ("synth", ""),
 ];
@@ -39,8 +43,11 @@ fn every_pack_is_read_with_what_it_needs_and_not_without() {
         let numbers = |s: &State| match s.name.as_str() {
             "curve" if name == "compressor" => "[[-60, -60], [-10, -20]]".to_string(),
             "times" | "levels" => "[[1, 10], [2, 20]]".into(),
+            "cuts" => "[[-50, -6], [-10, -6]]".into(),
             "curve" if name == "expander" => "[[-60, -80], [-10, -10]]".into(),
-            "curve" | "phase" | "images" | "darkening" => "[[100, 0], [1000, 0]]".into(),
+            "curve" | "phase" | "images" | "darkening" | "products" | "hiss_bands" | "shift" => {
+                "[[100, 0], [1000, 0]]".into()
+            }
             n if n.ends_with("_dbfs") => "-20".into(),
             n if n.ends_with("hz") => "440".into(),
             _ => "1".into(),

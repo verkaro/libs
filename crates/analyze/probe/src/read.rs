@@ -17,6 +17,7 @@ use crate::spec::{Axis, Check, Measure, Method, Plan, Probe, Weighting};
 use crate::way::{Units, Way};
 
 mod kinds;
+mod moved;
 
 /// How long a tone runs before it's read, unless a check says.
 const SETTLE_SECS: f64 = 0.5;
@@ -38,6 +39,8 @@ const ROOM_SECS: f64 = analyze_bench::signal::MARK_GAP_SECS;
 struct Played {
     x: Vec<f64>,
     y: Vec<f64>,
+    /// How many samples came back.
+    got: usize,
     /// The least that can be told in it, dBFS, and beside the loudest thing in it, dB: `way::Back`'s.
     abs: f64,
     rel: f64,
@@ -147,7 +150,8 @@ impl Run<'_> {
     /// Whether anything of `m` can be believed, by files: `Err` is why not.
     fn sound(&self, m: Measure) -> Result<(), String> {
         let Gates { mark, length, ringing, .. } = &self.gates;
-        if m == Measure::Finite {
+        // How long it is is what `length` says, cut short or not.
+        if matches!(m, Measure::Finite | Measure::Length) {
             return Ok(());
         }
         if let Some(g) = length.as_ref().filter(|g| !g.ok) {
@@ -193,7 +197,7 @@ impl Run<'_> {
                     self.gates.finite.ok = false;
                     self.gates.finite.said = format!("a sample that's not a number on {key}");
                 }
-                let p = Rc::new(Played { x, y, abs: back.abs, rel: back.rel });
+                let p = Rc::new(Played { x, y, got: back.got, abs: back.abs, rel: back.rel });
                 self.played.insert(key.clone(), p.clone());
                 p
             }
@@ -436,18 +440,8 @@ impl Run<'_> {
         let (late, rate) = (self.late("a burst")?, self.rate);
         let hz = if c.on() == Probe::DcStep { 0.0 } else { c.at_hz.unwrap_or(1000.0) };
         let (lo, hi) = (c.from_dbfs.unwrap_or(-30.0), c.at_dbfs.unwrap_or(-6.0));
-        if lo >= hi {
-            return Err(format!("a burst goes up: from_dbfs {lo} isn't under at_dbfs {hi}"));
-        }
-        let (loud, quiet) = (self.n(c.loud_secs.unwrap_or(0.5)), self.n(c.quiet_secs.unwrap_or(1.0)));
-        let (mut parts, room) = (vec![], self.room());
-        let mut start = 0;
-        for (db, len) in
-            [(lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet)]
-        {
-            parts.push(Part { start, len, db, what: What::Tone { hz } });
-            start += len;
-        }
+        let ((parts, start), room) = (self.parts(c, hz, lo, hi)?, self.room());
+        let (loud, quiet) = (parts[1].len, parts[0].len);
         let on =
             self.play(format!("bursts of {hz} Hz, {lo} to {hi} dBFS over {loud} and {quiet}"), || {
                 let mut x = if hz > 0.0 { sine(hz, 1.0, start, rate) } else { vec![1.0; start] };
@@ -464,15 +458,34 @@ impl Run<'_> {
                 gain.push(((p.start as f64 + k + 1.0) / rate as f64, db(a) - p.db));
             }
         }
-        let signal = Signal {
+        Ok(Burst { signal: self.bursts(parts), gain, hz })
+    }
+
+    /// Quiet and loud, three times, and quiet: where each lies, and how long it all is.
+    fn parts(&self, c: &Check, hz: f64, lo: f64, hi: f64) -> Result<(Vec<Part>, usize), String> {
+        if lo >= hi {
+            return Err(format!("a burst goes up: from_dbfs {lo} isn't under at_dbfs {hi}"));
+        }
+        let (loud, quiet) = (self.n(c.loud_secs.unwrap_or(0.5)), self.n(c.quiet_secs.unwrap_or(1.0)));
+        let (mut parts, mut start) = (vec![], 0);
+        for (db, len) in
+            [(lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet)]
+        {
+            parts.push(Part { start, len, db, what: What::Tone { hz } });
+            start += len;
+        }
+        Ok((parts, start))
+    }
+
+    fn bursts(&self, parts: Vec<Part>) -> Signal {
+        Signal {
             name: "bursts".into(),
-            rate,
+            rate: self.rate,
             ceiling_db: self.plan.ceiling_dbfs,
             samples: vec![],
             body: 0,
             parts,
-        };
-        Ok(Burst { signal, gain, hz })
+        }
     }
 
     /// The mean gain over the 10 ms up to `at` samples.
@@ -483,7 +496,8 @@ impl Run<'_> {
     }
 
     fn times(&mut self, c: &Check) -> Result<Reading, String> {
-        let Burst { signal: s, gain, hz } = self.burst(c)?;
+        let ess = c.on() == Probe::Ess;
+        let Burst { signal: s, gain, hz } = if ess { self.ess(c)? } else { self.burst(c)? };
         let louder = c.measure != Measure::Release;
         let mut found = vec![];
         for (i, p) in s.parts.iter().enumerate().skip(1) {
@@ -498,7 +512,12 @@ impl Run<'_> {
                 found.push(inside.fold(f64::MIN, |m, g| m.max(g.1)) - end);
                 continue;
             }
-            let t = levels::time(&gain, &s, p).ok_or("the gain moved by less than 0.1 dB")?;
+            let t = if ess {
+                moved::last_short_of(&gain, (from / s.rate as f64, to / s.rate as f64), was, end)
+            } else {
+                levels::time(&gain, &s, p)
+            };
+            let t = t.ok_or("the gain moved by less than 0.1 dB")?;
             // Three quarters of the way through it has to be there, or where it ends isn't known.
             if (late - end).abs() > 0.01 * (end - was).abs() {
                 let which = if louder { "loud_secs" } else { "quiet_secs" };
@@ -512,6 +531,11 @@ impl Run<'_> {
         let (mean, spread) = levels::mean_spread(&found);
         if c.measure == Measure::Overshoot {
             let mut r = number(mean, None, "envelope")?;
+            r.notes.push(("spread", spread));
+            return Ok(r);
+        }
+        if ess {
+            let mut r = number(mean, 1.0, "ess-envelope")?;
             r.notes.push(("spread", spread));
             return Ok(r);
         }
@@ -779,6 +803,10 @@ impl Run<'_> {
             Measure::Product => self.product(c),
             Measure::Bits => self.bits(c),
             Measure::Chatter => self.chatter(c),
+            Measure::Notches => self.notches(),
+            Measure::Wow | Measure::Flutter => self.wander(c),
+            Measure::NoiseBand | Measure::Crackle => self.of_silence(c),
+            Measure::Shift | Measure::Formant | Measure::Length => self.pitched(c),
             Measure::Loudest => self.loudest(),
             Measure::Side | Measure::FoldDown | Measure::Null => self.between(c),
             Measure::RepeatTime | Measure::RepeatLevel | Measure::Darkening | Measure::Tail => {

@@ -352,8 +352,8 @@ and gives the same bits on every machine.
   whose answers are known, and says how far off each was. Its `view` looks at any WAV as a scope
   does, and gives numbers: a trace from a trigger, one file against another, a spectrum, bands every
   10 ms, and what's left of one file when another is taken from it. A `Pack` is what every unit of a kind
-  should pass (`eq`, `compressor`, `limiter`, `expander`, `distortion`,
-  `crush`, `echo`, `width`, `synth`): a spec names one and states its own figures.
+  should pass (`eq`, `compressor`, `deesser`, `limiter`, `expander`,
+  `distortion`, `crush`, `echo`, `modulation`, `wear`, `pitch`, `width`, `synth`): a spec names one and states its own figures.
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,
