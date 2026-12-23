@@ -16,6 +16,8 @@ use crate::report::{Got, Outcome, Reading, Report};
 use crate::spec::{Axis, Check, Measure, Method, Plan, Probe, Weighting};
 use crate::way::{Units, Way};
 
+mod kinds;
+
 /// How long a tone runs before it's read, unless a check says.
 const SETTLE_SECS: f64 = 0.5;
 /// The level of a probe where a check needn't say: a response's tones, and what moves.
@@ -155,8 +157,20 @@ impl Run<'_> {
             return Err(said.clone());
         }
         use Measure::*;
-        let timed =
-            matches!(m, Phase | GroupDelay | Latency | Transfer | Hysteresis | Attack | Release | Overshoot);
+        let timed = matches!(
+            m,
+            Phase
+                | GroupDelay
+                | Latency
+                | Transfer
+                | Hysteresis
+                | Attack
+                | Release
+                | Overshoot
+                | Null
+                | RepeatTime
+                | Tail
+        );
         match mark.as_ref().filter(|g| timed && !g.ok) {
             Some(g) => Err(format!("it can't be timed, the sync mark was {}", g.said)),
             None => Ok(()),
@@ -511,13 +525,20 @@ impl Run<'_> {
         Ok(r)
     }
 
+    /// A steady tone of a 48th of the rate, `SETTLE_SECS` more of it than is read.
+    fn carrier(&mut self, c: &Check) -> Result<Rc<Played>, String> {
+        let (rate, dbfs) = (self.rate, c.at_dbfs.unwrap_or(QUIET_DB));
+        let (lead, n) = (self.n(SETTLE_SECS), self.n(c.secs.unwrap_or(8.0)));
+        self.play(format!("a carrier at {dbfs} dBFS over {n}"), || {
+            sine(rate as f64 / 48.0, level(dbfs), lead + n, rate)
+        })
+    }
+
     /// What goes up and down in a steady tone.
     fn moving(&mut self, c: &Check) -> Result<Reading, String> {
         let (rate, hop) = (self.rate, 48);
-        let (hz, dbfs) = (rate as f64 / hop as f64, c.at_dbfs.unwrap_or(QUIET_DB));
-        let (lead, n) = (self.n(SETTLE_SECS), self.n(c.secs.unwrap_or(8.0)));
-        let on = self
-            .play(format!("a carrier at {dbfs} dBFS over {n}"), || sine(hz, level(dbfs), lead + n, rate))?;
+        let (hz, lead) = (rate as f64 / hop as f64, self.n(SETTLE_SECS));
+        let on = self.carrier(c)?;
         let track = measure::track(&on.y[lead..], hz, rate, hop);
         let level_too = matches!(c.measure, Measure::TremoloRate | Measure::TremoloDepth);
         if track.iter().any(|t| db(t.0) < on.abs) {
@@ -755,6 +776,14 @@ impl Run<'_> {
                 Ok(r)
             }
             Measure::Crosstalk | Measure::Balance => self.stereo(c),
+            Measure::Product => self.product(c),
+            Measure::Bits => self.bits(c),
+            Measure::Chatter => self.chatter(c),
+            Measure::Loudest => self.loudest(),
+            Measure::Side | Measure::FoldDown | Measure::Null => self.between(c),
+            Measure::RepeatTime | Measure::RepeatLevel | Measure::Darkening | Measure::Tail => {
+                self.echo(c, at)
+            }
             Measure::Finite => flag(self.gates.finite.ok, "trials"),
             Measure::Linear => flag(self.gates.linear.ok, "superposition"),
             Measure::TimeInvariant => flag(self.gates.time_invariant.ok, "later"),

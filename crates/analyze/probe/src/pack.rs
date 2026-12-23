@@ -14,10 +14,15 @@ use toml::{Table, Value};
 
 use crate::spec::{Check, Expect, Measure};
 
-const TEXTS: [&str; 4] = [
+const TEXTS: [&str; 9] = [
     include_str!("packs/eq.toml"),
     include_str!("packs/compressor.toml"),
+    include_str!("packs/limiter.toml"),
+    include_str!("packs/expander.toml"),
     include_str!("packs/distortion.toml"),
+    include_str!("packs/crush.toml"),
+    include_str!("packs/echo.toml"),
+    include_str!("packs/width.toml"),
     include_str!("packs/synth.toml"),
 ];
 
@@ -214,5 +219,7 @@ pub(crate) fn in_process_only(m: Measure) -> bool {
     matches!(m, Measure::Blocks | Measure::Linked)
 }
 
+#[cfg(test)]
+mod kinds_tests;
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,38 @@
+schema = 1
+name = "width"
+about = "What works between two channels: a widener, a mid and side, a pan. Mono in is mono out."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "an auto-pan's rate and depth, which move the two channels apart and so aren't this pack's",
+]
+
+[states.fold_down_db]
+about = "what summing the two to one loses or gains against the same sum of what went in: 0 if only the side is changed"
+default = 0
+[states.null_db]
+about = "if it's set to change nothing, the most that may be left when the input is taken away"
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "side"
+expect = { max = -150 }
+[[check]]
+measure = "balance"
+expect = { value = 0, tol = 0.001 }
+[[check]]
+measure = "fold_down"
+expect = { value = "$fold_down_db", tol = 0.1 }
+[[check]]
+measure = "null"
+expect = { max = "$null_db" }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

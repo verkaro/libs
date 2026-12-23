@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-probe`: five more packs, `limiter`, `expander`, `crush`, `echo` and `width` (assay's milestone 4, its
+  second part), each held to a process of plain arithmetic, since libs has no unit of their kinds yet. Their
+  measures are new: `product`, `bits`, `chatter`, `loudest`, `side`, `fold_down`, `null`, `repeat_time`,
+  `repeat_level`, `darkening` and `tail`, each with known answers in the self-test. A check may say `tone_hz` and
+  `repeat`. Added to; nothing for a tool to do unless it matches on `Measure` or writes a `Check` out in full.
 - `analyze-probe`: packs, what every unit of a kind should pass (assay's milestone 4, its first part): `eq`,
   `compressor`, `distortion` and `synth`. A spec names one, `pack = "eq"`, and states the unit's own figures in
   `[stated]`; its own checks may take the pack's places, a looser one only with a `why`. What wasn't checked is

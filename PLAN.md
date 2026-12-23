@@ -247,8 +247,9 @@ move, never copied from one tool to another.
   float, and `analyze-probe` plays its probes by files. The other half is assay's own, its CLI. **Milestone 3's
   half done 2026-12-23:** `analyze-probe`'s `view`. **Milestone 4, the packs, begun
   2026-12-23:** how one works, and `eq`, `compressor`, `distortion` and `synth`, each proved on units here and
-  on the same broken on purpose. Next: `crush`, `limiter`, `expander`, `width` and `echo`, and the measures
-  they need.
+  on the same broken on purpose. Then `limiter`, `expander`,
+  `crush`, `echo` and `width`, with eleven new measures, each proved on plain arithmetic until a unit of its
+  kind is here. Next: `modulation`, `wear` and `pitch`, and the de-esser's probe.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waits on

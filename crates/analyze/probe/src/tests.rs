@@ -239,6 +239,7 @@ fn any(m: Measure) -> String {
     let expect = match m {
         _ if m.is_flag() => "holds = true",
         Measure::Transfer => "curve = [[0, 0]], tol = 1",
+        Measure::RepeatTime | Measure::RepeatLevel => "curve = [[1, 0]], tol = 1",
         _ => "min = -1000",
     };
     format!("{} | {keys} | {expect}", spec::word(m))
@@ -279,7 +280,8 @@ fn a_spec_is_read_strictly() {
     // serde's own refusal has the line.
     assert!(check(&format!("{thd}expect = {{ mux = 0 }}")).unwrap_err().contains("line 7"));
     let says = |text: &str| Plan::from_toml(text).unwrap_err();
-    assert!(says(&head.replace("1", "2")).contains("missing field `check`"));
+    assert!(says(&head.replace("1", "2")).contains("schema 2"));
+    assert!(says(head).contains("it has no checks"));
     assert!(says(&format!("schema = 2\n{}check = []", &head[11..])).contains("schema 2"));
     assert!(says(&format!("{head}check = []")).contains("no checks"));
 }

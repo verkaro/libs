@@ -1,0 +1,85 @@
+schema = 1
+name = "expander"
+about = "What turns quiet sound down further: an expander, a gate. Over its threshold it does nothing."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "out, it's the input to the bit",
+]
+
+[states.open_dbfs]
+about = "a level over the threshold, where nothing's turned down: a whole number of dBFS"
+needed = true
+[states.open_db]
+about = "the gain at open_dbfs"
+default = 0
+[states.curve]
+about = "its static curve, worked out from its threshold, ratio and range: [[dBFS in, dBFS out], ...], whole dBFS in"
+needed = true
+[states.threshold_dbfs]
+about = "its threshold, where a tone that's held mustn't open and shut it"
+needed = true
+[states.settle_secs]
+about = "how long a level is held before the curve is read: longer for a slow release"
+default = 0.1
+[states.opens_ms]
+about = "the time for 63% of the change in gain when the level goes up, on a constant"
+[states.shuts_ms]
+about = "the time for 63% of the change in gain when the level goes back down, on a constant"
+[states.from_dbfs]
+about = "the quiet level its times are read from: not so quiet that the change is over what it takes to open"
+default = -60
+[states.to_dbfs]
+about = "the loud level its times are read at"
+default = -6
+[states.loud_secs]
+about = "how long the level is loud, for its times"
+default = 0.5
+[states.quiet_secs]
+about = "how long the level is quiet between, for its times: long enough to shut"
+default = 1
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "linked"
+expect = { holds = true }
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = "$open_dbfs"
+settle_secs = "$settle_secs"
+expect = { value = "$open_db", tol = 0.01 }
+[[check]]
+measure = "static_curve"
+settle_secs = "$settle_secs"
+expect = { curve = "$curve", tol = 0.1 }
+[[check]]
+measure = "attack"
+probe = "dc-step"
+from_dbfs = "$from_dbfs"
+at_dbfs = "$to_dbfs"
+loud_secs = "$loud_secs"
+quiet_secs = "$quiet_secs"
+expect = { value = "$opens_ms", tol_pct = 5 }
+[[check]]
+measure = "release"
+probe = "dc-step"
+from_dbfs = "$from_dbfs"
+at_dbfs = "$to_dbfs"
+loud_secs = "$loud_secs"
+quiet_secs = "$quiet_secs"
+expect = { value = "$shuts_ms", tol_pct = 5 }
+[[check]]
+measure = "chatter"
+at_dbfs = "$threshold_dbfs"
+expect = { value = 0, tol = 0 }

@@ -9,10 +9,15 @@ fn spec(pack: &str, rest: &str) -> String {
 }
 
 /// Something to state for each pack that needs it.
-const STATED: [(&str, &str); 4] = [
+const STATED: [(&str, &str); 9] = [
     ("eq", "[stated]\ncurve = [[100, 0], [1000, 0], [10000, 0]]\n"),
     ("compressor", "[stated]\nquiet_dbfs = -60\ncurve = [[-60, -60], [-10, -10]]\n"),
+    ("limiter", "[stated]\nceiling_dbtp = -1\nlatency_samples = 0\n"),
+    ("expander", "[stated]\nopen_dbfs = -10\nthreshold_dbfs = -40\ncurve = [[-60, -80], [-10, -10]]\n"),
     ("distortion", ""),
+    ("crush", ""),
+    ("echo", "[stated]\ntimes = [[1, 4800]]\nlevels = [[1, -6]]\nends_secs = 1\n"),
+    ("width", ""),
     ("synth", ""),
 ];
 
@@ -20,7 +25,7 @@ const STATED: [(&str, &str); 4] = [
 fn every_pack_is_read_with_what_it_needs_and_not_without() {
     let all = Pack::all();
     let aliasing = ("aliasing", "at_dbfs = \"$loud_dbfs\", below_hz = \"$heard_to_hz\"", "{ max = -90 }");
-    let checks = all[2].checks();
+    let checks = Pack::named("distortion").unwrap().checks();
     assert!(checks.iter().any(|(m, at, e)| (m.as_str(), at.as_str(), e.as_str()) == aliasing), "{checks:?}");
     assert_eq!(all.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), STATED.map(|s| s.0));
     for (p, (name, stated)) in all.iter().zip(STATED) {
@@ -33,7 +38,9 @@ fn every_pack_is_read_with_what_it_needs_and_not_without() {
         // the pack is one it says it takes.
         let numbers = |s: &State| match s.name.as_str() {
             "curve" if name == "compressor" => "[[-60, -60], [-10, -20]]".to_string(),
-            "curve" | "phase" => "[[100, 0], [1000, 0]]".into(),
+            "times" | "levels" => "[[1, 10], [2, 20]]".into(),
+            "curve" if name == "expander" => "[[-60, -80], [-10, -10]]".into(),
+            "curve" | "phase" | "images" | "darkening" => "[[100, 0], [1000, 0]]".into(),
             n if n.ends_with("_dbfs") => "-20".into(),
             n if n.ends_with("hz") => "440".into(),
             _ => "1".into(),

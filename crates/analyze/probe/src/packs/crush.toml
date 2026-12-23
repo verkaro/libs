@@ -1,0 +1,36 @@
+schema = 1
+name = "crush"
+about = "What samples a sound at a lower rate and rounds it to fewer steps. Its images, its aliases and its rounding are the effect, so nothing here limits them: they're held to be where the arithmetic puts them."
+by_hand = [
+    "every control glides or fades when it's moved, with no click",
+    "out, it's the input to the bit",
+]
+
+[states.images]
+about = "with a tone in, each line the hold makes and its level against the tone, [[Hz, dB], ...], whole Hz: a hold of R makes one at f as loud as sinc(f / R)"
+[states.tone_hz]
+about = "that tone, whole Hz"
+default = 1000
+[states.tone_dbfs]
+about = "its level"
+default = -6
+[states.bits]
+about = "how finely it rounds, with the hold off: its bits if its steps are even, and with dither or a curve what the formula for the error gives, (level - error - 1.76) / 6.02"
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "product"
+tone_hz = "$tone_hz"
+at_dbfs = "$tone_dbfs"
+expect = { curve = "$images", tol = 0.2 }
+[[check]]
+measure = "bits"
+expect = { value = "$bits", tol = 0.1 }

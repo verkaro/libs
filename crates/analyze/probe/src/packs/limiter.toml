@@ -1,0 +1,62 @@
+schema = 1
+name = "limiter"
+about = "What lets nothing over a ceiling, between the samples too, and leaves what's under it alone."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "out, it's the input to the bit, as late as it says",
+]
+
+[states.ceiling_dbtp]
+about = "the most a true peak may be: its ceiling, and what it says its own meter may be out by"
+needed = true
+[states.latency_samples]
+about = "how far it looks ahead: 0 if what it gives back is lined up already"
+needed = true
+[states.quiet_dbfs]
+about = "a level under the ceiling, where nothing's turned down"
+default = -20
+[states.quiet_db]
+about = "the gain at quiet_dbfs"
+default = 0
+[states.loud_dbfs]
+about = "the level of the speech and the noise it's tried on"
+default = -1
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "linked"
+expect = { holds = true }
+[[check]]
+measure = "loudest"
+expect = { max = "$ceiling_dbtp" }
+[[check]]
+measure = "true_peak"
+probe = "speech"
+at_dbfs = "$loud_dbfs"
+expect = { max = "$ceiling_dbtp" }
+[[check]]
+measure = "true_peak"
+probe = "noise"
+at_dbfs = "$loud_dbfs"
+expect = { max = "$ceiling_dbtp" }
+[[check]]
+measure = "gain"
+at_dbfs = "$quiet_dbfs"
+expect = { value = "$quiet_db", tol = 0.001 }
+[[check]]
+measure = "latency"
+expect = { value = "$latency_samples", tol = 0 }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

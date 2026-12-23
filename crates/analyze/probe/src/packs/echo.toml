@@ -1,0 +1,55 @@
+schema = 1
+name = "echo"
+about = "What gives a sound back later, and again: a delay line with its end fed to its start. For one that isn't moving."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "its feedback can't be set to where it grows",
+    "out, it's the input to the bit",
+]
+
+[states.times]
+about = "when each repeat comes, [[which, samples], ...], counted from 1"
+needed = true
+[states.levels]
+about = "each repeat's level against the sound, by its energy, [[which, dB], ...]"
+needed = true
+[states.darkening]
+about = "if it darkens, the gain from one repeat to the next, feedback and filter together, [[Hz, dB], ...]"
+[states.ends_secs]
+about = "the longest it may go on: until 60 dB under its loudest"
+needed = true
+[states.listen_secs]
+about = "how long it's listened to: well over ends_secs"
+default = 4
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "repeat_time"
+secs = "$listen_secs"
+expect = { curve = "$times", tol = 0 }
+[[check]]
+measure = "repeat_level"
+secs = "$listen_secs"
+expect = { curve = "$levels", tol = 0.1 }
+[[check]]
+measure = "darkening"
+secs = "$listen_secs"
+expect = { curve = "$darkening", tol = 0.1 }
+[[check]]
+measure = "tail"
+secs = "$listen_secs"
+expect = { max = "$ends_secs" }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

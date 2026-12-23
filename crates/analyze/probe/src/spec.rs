@@ -116,6 +116,12 @@ pub struct Check {
     /// Which harmonic: 2 is the first over the fundamental.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub harmonic: Option<usize>,
+    /// The tone that's in, where `at_hz` is what's read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tone_hz: Option<f64>,
+    /// Which repeat of an echo, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<usize>,
     /// Products over this aren't counted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub below_hz: Option<f64>,
@@ -300,7 +306,7 @@ macro_rules! probes {
 }
 
 probes! {
-    Impulse "One sample, then two seconds of silence, at -6 dBFS.";
+    Impulse "One sample, then two seconds of silence, or `secs`, at -6 dBFS.";
     Sweep "Farina's, 20 Hz to 20 kHz (or 0.45 of the rate), two seconds, at -6 dBFS.";
     Tones "A whole-cycle tone, on a fresh process for each place it's read: `at_hz`, at `at_dbfs`, read over at least 0.2 s once it has run for `settle_secs`, 0.5 unless given.";
     LevelSteps "1 kHz, -80 dBFS up to the ceiling by 1 dB, its phase unbroken, each held for `settle_secs`, 0.1 unless given, and then read over 100 ms.";
@@ -314,7 +320,7 @@ probes! {
     Noise "White, from a fixed seed.";
     Speech "A voice's shape made by code, in phrases, from a fixed seed.";
     Silence "Nothing.";
-    Stereo "The same noise in the left alone, then in both.";
+    Stereo "Noise in the left alone, the same in both, or one in each.";
     Rigs "The signals every unit's tests use: a torture set, silence, DC, noise and a -300 dBFS tail.";
 }
 
@@ -349,6 +355,8 @@ pub(crate) enum Axis {
     Hz,
     /// The input, full scale 1: only as a curve.
     Input,
+    /// Which repeat, from 1: only as a curve.
+    Repeat,
 }
 
 pub(crate) struct Info {
@@ -385,7 +393,7 @@ macro_rules! measures {
     };
 }
 
-use Axis::{Dbfs, Hz, Input};
+use Axis::{Dbfs, Hz, Input, Repeat};
 
 measures! {
     Gain "dB" [Tones LevelSteps] Some(Dbfs), ["at_hz" "settle_secs"]
@@ -454,6 +462,28 @@ measures! {
         "With noise in the left alone, the right out against the left out.";
     Balance "dB" [Stereo] None, ["at_dbfs"]
         "With the same noise in both, the left out against the right out.";
+    Side "dB" [Stereo] None, ["at_dbfs"]
+        "With the same noise in both, what comes out different in the two, against what comes out the same: nothing, if mono in is mono out.";
+    FoldDown "dB" [Stereo] None, ["at_dbfs"]
+        "With a noise in each, the two channels summed to one: out against in.";
+    Null "dB" [Stereo] None, ["at_dbfs"]
+        "With a noise in each, what's left when what went in is taken from what came out, lined up by its latency, against what went in: nothing, if it changes nothing.";
+    Product "dB" [Tones] Some(Hz), ["tone_hz" "at_dbfs" "settle_secs"]
+        "The level at a frequency with a tone of `tone_hz` in, 1000 unless given, against the tone that went in: an image, or a ring modulator's sum. Read over a second, so both are whole Hz. At -20 dBFS unless given.";
+    Bits "bits" [Tones] None, ["at_dbfs" "at_hz" "settle_secs"]
+        "How finely it's rounded: everything that isn't the tone, taken for the error of even steps from -1 to 1. A 1 kHz tone at the ceiling unless given.";
+    Chatter "turns" [Carrier] None, ["at_dbfs" "secs"]
+        "How many times the gain on a steady tone turns round by over 1 dB, read every 4 ms: a gate that can't settle. Over 8 s at -20 dBFS unless given.";
+    Loudest "dBTP" [Rigs] None, []
+        "The largest true peak out of the torture set, silence, DC, full-scale noise and a -300 dBFS tail, whatever the ceiling: there are spikes to +24 dBFS in it.";
+    RepeatTime "samples" [Impulse] Some(Repeat), ["secs"]
+        "How long after an impulse a repeat's largest sample comes, the declared latency taken off. Repeats are counted from 1, over -90 dB, a millisecond's quiet between them. Heard for 4 s unless given.";
+    RepeatLevel "dB" [Impulse] Some(Repeat), ["secs"]
+        "A repeat's level against the impulse that went in, by its energy.";
+    Darkening "dB" [Impulse] Some(Hz), ["repeat" "secs"]
+        "The gain at a frequency from one repeat to the next: `repeat`, 2 unless given, against the one before it.";
+    Tail "s" [Impulse] None, ["secs"]
+        "How long after an impulse the last of it is 60 dB under its loudest sample. Heard for 4 s unless given.";
     Finite "" [Rigs] None, []
         "Every sample out a number, on the torture set, silence, DC, noise and a -300 dBFS tail, one channel and two.";
     Linear "" [Noise] None, []
@@ -518,11 +548,16 @@ impl Measure {
     pub fn accuracy(self) -> &'static str {
         use Measure::*;
         match self {
-            Gain | Harmonic | Thd | ThdN | Imd | Peak | Crest | SelfNoise => "0.001 dB",
+            Gain | Harmonic | Thd | ThdN | Imd | Peak | Crest | SelfNoise | Product | RepeatLevel => {
+                "0.001 dB"
+            }
             Response => "0.001 dB; by a sweep 0.1 dB",
-            StaticCurve | Overshoot | Crosstalk | Balance => "0.01 dB",
+            StaticCurve | Overshoot | Crosstalk | Balance | Side | FoldDown | Null | Darkening => "0.01 dB",
             EvenOdd | Aliasing | Threshold => "0.1 dB",
-            TruePeak => "0.05 dB",
+            TruePeak | Loudest => "0.05 dB",
+            Bits => "0.05 bits",
+            RepeatTime => "0 samples: it's a whole one",
+            Tail => "0.001 s",
             Loudness => "0.005 LU",
             Knee => "0.5 dB",
             Ratio | Attack | Release => "1 %, or a sample if that's more",
@@ -534,7 +569,7 @@ impl Measure {
             Dc => "1e-9 of full scale",
             Transfer => "1e-5 of full scale",
             Hysteresis => "under its floor, 1e-9, where there's none",
-            Clicks => "the count exactly",
+            Clicks | Chatter => "the count exactly",
             Finite | Linear | TimeInvariant | Deterministic | Blocks | Linked => "right each time",
         }
     }
@@ -559,6 +594,8 @@ impl Check {
             ("at_dbfs", self.at_dbfs.is_some()),
             ("at_hz", self.at_hz.is_some()),
             ("harmonic", self.harmonic.is_some()),
+            ("tone_hz", self.tone_hz.is_some()),
+            ("repeat", self.repeat.is_some()),
             ("below_hz", self.below_hz.is_some()),
             ("weighting", self.weighting.is_some()),
             ("settle_secs", self.settle_secs.is_some()),
@@ -604,7 +641,7 @@ impl Check {
         let points: Vec<Point> = self.expect.points();
         match (info.axis, points.is_empty()) {
             (None, false) => return refuse(format!("{m} is one number, not a curve")),
-            (Some(Input), true) => return refuse(format!("{m} is expected as a curve")),
+            (Some(Input | Repeat), true) => return refuse(format!("{m} is expected as a curve")),
             (Some(_), false) if axis.is_some_and(|a| self.given().contains(&a)) => {
                 return refuse(format!("a curve's points say where: leave out {}", axis.unwrap_or_default()));
             }
@@ -623,11 +660,15 @@ impl Check {
         if self.measure == Measure::Harmonic && self.harmonic.is_none_or(|h| h < 2) {
             return refuse("it needs harmonic = 2 or more".into());
         }
+        if self.repeat.is_some_and(|n| n < 2) {
+            return refuse("repeat is held against the one before: 2 or more".into());
+        }
         if self.measure == Measure::Phase && self.method == Some(Method::Sweep) {
             return refuse("a sweep gives no phase here: impulse or stepped".into());
         }
         // Everywhere it's read, and every time and level it names.
-        let mut hz: Vec<f64> = self.at_hz.iter().chain(&self.below_hz).copied().collect();
+        let mut hz: Vec<f64> =
+            self.at_hz.iter().chain(&self.tone_hz).chain(&self.below_hz).copied().collect();
         let mut dbfs: Vec<f64> = self.at_dbfs.iter().chain(&self.from_dbfs).copied().collect();
         match info.axis {
             Some(Hz) => hz.extend(points.iter().map(|p| p.at)),
@@ -636,6 +677,11 @@ impl Check {
                 let top = core_units::db_to_gain(self.at_dbfs.unwrap_or(ceiling));
                 if let Some(p) = points.iter().find(|p| p.at.abs() >= top) {
                     return refuse(format!("an input of {} isn't inside the probe's ±{top:.3}", p.at));
+                }
+            }
+            Some(Repeat) => {
+                if let Some(p) = points.iter().find(|p| p.at < 1.0 || p.at.fract() != 0.0) {
+                    return refuse(format!("repeats are counted 1, 2, 3, and not {}", p.at));
                 }
             }
             None => {}
@@ -675,6 +721,7 @@ impl Plan {
                     analyze_testkit::signal::THIRDS.into_iter().filter(under).collect()
                 }
                 Some(Input) => (-8..=8).map(|k| k as f64 / 10.0).collect(),
+                Some(Repeat) => vec![1.0, 2.0, 3.0],
                 _ => vec![],
             };
             let harmonics = if measure == Measure::Harmonic { 2..=5 } else { 0..=0 };
@@ -686,6 +733,8 @@ impl Plan {
                     at_dbfs: (info.axis == Some(Dbfs) && !steps).then_some(-20.0),
                     at_hz: None,
                     harmonic: Some(harmonic).filter(|h| *h > 0),
+                    tone_hz: None,
+                    repeat: None,
                     below_hz: None,
                     weighting: None,
                     settle_secs: None,
