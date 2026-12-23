@@ -19,6 +19,17 @@ impl Pulse {
         Pulse { rate, left: 0 }
     }
 
+    /// How many samples a `length` is. Not a number is a sample; more than there are is as many as there are.
+    #[inline]
+    fn samples(&self, length: f64) -> u64 {
+        (libm::exp2(length) * self.rate).round().max(1.0) as u64
+    }
+
+    /// What a rack has to know of one fired for `length`: it goes on after the sample that fired it.
+    pub fn facts(&self, length: f64) -> dsp_control::Facts {
+        dsp_control::Facts { tail: self.samples(length) as usize - 1, ..dsp_control::Facts::SOURCE }
+    }
+
     /// The next sample, 1 while it's high and 0 after. `fire` starts it, in this sample; `length`, in
     /// octaves of a second, is how long it lasts, to the nearest sample and never less than one. It's
     /// read only when it's fired, so one that's out keeps its length.
@@ -28,8 +39,7 @@ impl Pulse {
     #[inline]
     pub fn next(&mut self, fire: bool, length: f64) -> f64 {
         if fire {
-            // Not a number is a sample; more samples than there are is as many as there are.
-            self.left = (libm::exp2(length) * self.rate).round().max(1.0) as u64;
+            self.left = self.samples(length);
         }
         if self.left == 0 {
             return 0.0;

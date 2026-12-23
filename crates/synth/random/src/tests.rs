@@ -261,3 +261,17 @@ fn cost_a_sample() {
     let mut f = Fluctuating::new(1, 0, RATE);
     time("fluctuating, its time moving", &mut |i| f.next(beat(i), 0.5, -1.32 - f64::from(i) * 1e-6));
 }
+
+/// Nothing here is late: a new value is out in its edge's own sample, or on its way to it.
+#[test]
+fn their_facts_hold() {
+    use dsp_control::{Facts, Memory};
+    let all = [("hold", Hold::FACTS), ("stored", Stored::FACTS), ("quantized", Quantized::FACTS)];
+    for (name, f) in all.into_iter().chain([("fluctuating", Fluctuating::FACTS)]) {
+        println!("{name}: {f:?}");
+        assert_eq!((f, f.latency, f.memory), (Facts::SOURCE, 0, Memory::FromStart));
+    }
+    assert_eq!(Hold::new(Mode::Sample).next(0.4, 1.0), 0.4);
+    assert_ne!(Stored::new(1, 0).next(true, 0.0), 0.0);
+    assert_ne!(Fluctuating::new(1, 0, 48_000.0).next(true, 0.0, -3.0), 0.0);
+}

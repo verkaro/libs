@@ -42,6 +42,9 @@ pub struct Stepper {
 }
 
 impl Stepper {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     pub fn new(stages: usize, dir: Dir) -> Stepper {
         Stepper { stages, dir, at: 0, up: true, count: 0, waiting: true }
     }

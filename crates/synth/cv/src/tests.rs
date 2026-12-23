@@ -207,3 +207,22 @@ fn cost_a_sample() {
     time("pitch::hz", &pitch::hz);
     time("quantize, chromatic", &|v| quantize(v, &CHROMATIC, Mode::Nearest));
 }
+
+/// What comes out hangs on this sample alone: the same whatever came before, and silence after silence.
+#[test]
+fn it_keeps_nothing() {
+    use dsp_control::{Aliasing, Memory};
+    println!("{FACTS:?}");
+    assert_eq!(
+        (FACTS.latency, FACTS.tail, FACTS.memory, FACTS.aliasing),
+        (0, 0, Memory::None, Aliasing::None)
+    );
+    let vca = Vca::new(Law::Exp { span_db: 60.0 }, 0.0);
+    let all = |x: f64| [vca.run(x, 0.4), mix(&[0.5, 1.0], &[x, x]), scale(x, -0.5), ring(x, 0.7), am(x, 0.7)];
+    let first = all(0.3);
+    random(1, 1_000, -1.0, 1.0).for_each(|x| {
+        all(x);
+    });
+    assert_eq!(all(0.3), first);
+    assert_eq!(all(0.0).map(f64::abs), [0.0; 5]);
+}

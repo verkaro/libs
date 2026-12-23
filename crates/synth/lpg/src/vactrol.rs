@@ -66,6 +66,12 @@ pub struct Vactrol {
     worked: f64,
 }
 
+/// The light a control signal is: 0 to 1, and what isn't a number is dark.
+#[inline]
+fn lit(cv: f64) -> f64 {
+    if cv >= FLOOR { cv.min(1.0) } else { 0.0 }
+}
+
 /// The part of the way left that a sample covers.
 fn step(tau: f64, rate: f64) -> f64 {
     -libm::expm1(-1.0 / (tau * rate))
@@ -91,10 +97,17 @@ impl Vactrol {
         self.level
     }
 
+    /// At a light of `cv` at once, as if it had been lit by it for good.
+    pub fn jump(&mut self, cv: f64) {
+        self.level = lit(cv);
+        let (work, rest) = (self.level * self.work, (1.0 - self.level) * self.rest);
+        self.worked = work / (work + rest);
+    }
+
     /// The next sample's level, 0 to 1. `cv` is the light, held to 0 to 1; what isn't a number is dark.
     #[inline]
     pub fn next(&mut self, cv: f64) -> f64 {
-        let light = if cv >= FLOOR { cv.min(1.0) } else { 0.0 };
+        let light = lit(cv);
         let gap = self.level - light;
         if gap < 0.0 {
             self.level = if gap > -NEAR { light } else { self.level - self.on * gap };

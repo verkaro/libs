@@ -344,3 +344,32 @@ fn cost_a_sample() {
         });
     }
 }
+
+/// It's a thousandth of 1 by its tail, and wasn't long before.
+#[test]
+fn its_tail_is_as_long_as_it_says() {
+    let rate = 48_000.0;
+    for mode in [Mode::Slew, Mode::Transient, Mode::Sustained] {
+        for fall in [Curve::Linear, Curve::Exp, Curve::Log] {
+            let mut s = Slope::new(mode, Curve::Linear, fall, rate);
+            let (up, down) = (-5.0, -4.0);
+            let f = s.facts(up, down);
+            println!("{mode:?} {fall:?}: {f:?}");
+            assert_eq!((f.latency, f.memory), (0, dsp_control::Memory::FromStart));
+            // A transient's gate is one sample; the others' lasts until they're up.
+            let on = if mode == Mode::Transient { 1 } else { 10_000 };
+            let y: Vec<f64> = (0..on + 2 * f.tail)
+                .map(|k| if k < on { 1.0 } else { 0.0 })
+                .map(|v| s.next(v, v, up, down).level)
+                .collect();
+            let ends = y.iter().rposition(|v| *v > 1e-3).unwrap() + 1 - on;
+            assert!(
+                ends <= f.tail && ends as f64 > 0.9 * f.tail as f64,
+                "{mode:?} {fall:?}: {ends}, {}",
+                f.tail
+            );
+        }
+    }
+    let cycle = Slope::new(Mode::Cycle, Curve::Linear, Curve::Linear, rate);
+    assert_eq!(cycle.facts(0.0, 0.0), dsp_control::Facts::SOURCE);
+}

@@ -14,6 +14,9 @@ pub struct Divide {
 }
 
 impl Divide {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     pub fn new(every: u32, offset: u32) -> Divide {
         Divide { every, offset, count: 0 }
     }

@@ -28,6 +28,7 @@
 //!   pitch that's heard. At 1, [`Mode::Vca`] is the input itself.
 //! - A change of [`Mode`] is at once, and can click if it's made while something sounds: who switches it
 //!   live fades across.
+//! - [`stage::Gate`] is this as an effect in a chain, its light held by a setting.
 //! - Nothing is late. Linear, but for its level: the light bends nothing in the sound.
 //!
 //! **A 1 ms ping, from the light going out** (measured 2026-12-22, at 96 kHz, as everything here):
@@ -54,6 +55,7 @@
 //!
 //! Written here, not moved.
 
+pub mod stage;
 #[cfg(test)]
 mod tests;
 pub mod vactrol;
@@ -87,6 +89,30 @@ pub enum Mode {
     Both,
 }
 
+/// The low-pass at a level.
+#[inline]
+fn cutoff(level: f64, rate: f64) -> Coef {
+    Coef::new(coef(SHUT_HZ + (OPEN_HZ - SHUT_HZ) * level, rate, 0.0), DAMPING)
+}
+
+/// One sample out by each mode.
+struct Ways {
+    low: f64,
+    vca: f64,
+    both: f64,
+}
+
+impl Ways {
+    #[inline]
+    fn by(&self, mode: Mode) -> f64 {
+        match mode {
+            Mode::LowPass => self.low,
+            Mode::Vca => self.vca,
+            Mode::Both => self.both,
+        }
+    }
+}
+
 /// A low-pass gate, one channel's.
 #[derive(Clone, Copy, Debug)]
 pub struct Lpg {
@@ -111,7 +137,7 @@ impl Lpg {
             rate,
             svf: Svf::new(),
             at: (0.0, RESPONSE),
-            coef: Coef::new(coef(SHUT_HZ, rate, 0.0), DAMPING),
+            coef: cutoff(0.0, rate),
             gain: 0.0,
         }
     }
@@ -119,20 +145,22 @@ impl Lpg {
     /// One sample through, `cv` the light, 0 to 1. A sample that isn't a finite number is as if it were 0.
     #[inline]
     pub fn run(&mut self, x: f64, cv: f64, mode: Mode) -> f64 {
+        self.ways(x, cv).by(mode)
+    }
+
+    /// [`Lpg::run`] by every mode at once. The filter runs whichever is heard, so a change of mode finds it
+    /// where the sound is.
+    #[inline]
+    fn ways(&mut self, x: f64, cv: f64) -> Ways {
         let level = self.cell.next(cv);
         if self.at != (level, self.response) {
             self.at = (level, self.response);
-            self.coef = Coef::new(coef(SHUT_HZ + (OPEN_HZ - SHUT_HZ) * level, self.rate, 0.0), DAMPING);
+            self.coef = cutoff(level, self.rate);
             self.gain = libm::pow(level, self.response);
         }
         let x = if x.is_finite() { x } else { 0.0 };
-        // It runs in every mode, so a change of mode finds it where the sound is.
         let low = self.svf.run(&self.coef, x).lp;
-        match mode {
-            Mode::LowPass => low * (level / LEAK).min(1.0),
-            Mode::Vca => x * self.gain,
-            Mode::Both => low * self.gain,
-        }
+        Ways { low: low * (level / LEAK).min(1.0), vca: x * self.gain, both: low * self.gain }
     }
 }
 

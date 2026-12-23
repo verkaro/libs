@@ -11,6 +11,9 @@
 //!   hardware's does. Nothing makes it up.
 //! - **It starts from nothing only if something starts it:** silence in and nothing held gives
 //!   silence out at any feedback. A player wanting self-oscillation feeds it a whisper.
+//! - **High and loud, it can catch on a tone of its own that never ends,** at a feedback under that (found
+//!   2026-12-23, not mended): from 3.9 with the cutoff at 0.14 of the rate, 2.75 at 0.2, 0.5 at 0.3. One
+//!   Newton step isn't enough there, and two are. [`stage`] keeps clear of it.
 //!
 //! The input is in the stage's own units: ±1 is well into the curve. Scaling what's mixed into
 //! it is the player's choice of drive. Plain arithmetic, the same bits on every machine at any
@@ -28,9 +31,12 @@
 //!
 //! Four times the rate is 10 to 20 dB better, for twice the work: a player's choice, by ear.
 //!
+//! [`stage::Filter`] is this as an effect in a chain.
+//!
 //! Written here, not moved.
 
 pub mod fast;
+pub mod stage;
 #[cfg(test)]
 mod tests;
 

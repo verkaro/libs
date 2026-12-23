@@ -18,6 +18,9 @@ pub struct Quantized {
 }
 
 impl Quantized {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     /// At 0, until its first edge, even where 0 isn't one of its levels.
     pub fn new(levels: u32, seed: u64, voice: u64) -> Quantized {
         Quantized { levels, stored: Stored::new(seed, voice), value: 0.0 }

@@ -40,6 +40,8 @@ mod tests;
 
 use std::f64::consts::TAU;
 
+use dsp_control::{Aliasing, Facts};
+
 /// The largest step of phase a sample: past this an oscillator is above half the sample rate,
 /// and its corrections would overlap.
 pub const MAX_STEP: f64 = 0.45;
@@ -70,6 +72,13 @@ pub struct Osc {
 }
 
 impl Osc {
+    /// What a rack has to know of one playing `shape`. A steady sine makes only itself; the rest fold back
+    /// some, by the crate's table.
+    pub fn facts(shape: Shape) -> Facts {
+        let aliasing = if shape == Shape::Sine { Aliasing::None } else { Aliasing::Fault };
+        Facts { aliasing, ..Facts::SOURCE }
+    }
+
     pub fn new(phase: f64) -> Osc {
         let mut o = Osc::default();
         o.set_phase(phase);

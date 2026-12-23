@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "A wavefolder, triangle or sine, its gain and bias free to move every sample, anti-aliased by its antiderivative"
 
 [dependencies]
+core-units.workspace = true
 dsp-control.workspace = true
 dsp-drive.workspace = true
 

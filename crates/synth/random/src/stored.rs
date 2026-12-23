@@ -17,6 +17,9 @@ pub struct Stored {
 }
 
 impl Stored {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     /// At 0, until its first edge.
     pub fn new(seed: u64, voice: u64) -> Stored {
         Stored { seed, voice, count: 0, value: 0.0 }

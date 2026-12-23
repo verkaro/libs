@@ -6,6 +6,16 @@ the git log.
 
 ## 2026-12-23
 
+- `dsp-svf`, `synth-ladder`, `synth-fold` and `synth-lpg`: each has a `stage` module, the part as a chain's `Stage`
+  with controls, settings and `Facts` (step S10 of the family's `BRIEF-lunchbox-libs.md`): `stage::Filter` in the
+  first two, `stage::Folder` and `stage::Gate`. `synth-cv`, `synth-osc`, `synth-env`'s `slope`, `synth-clock` and
+  `synth-random` say their `Facts` too, by a `FACTS` or a `facts()`. No part's sound has changed by a bit. Nothing for
+  a tool to do; `synth-ladder` and `synth-osc` depend on `dsp-control` now, which a tool's `Cargo.lock` will show.
+- `synth-ladder`: **found, not mended:** with its cutoff past about 0.14 of the rate it can catch on a loud tone that
+  never ends, at a feedback well under 4 (from 0.5 at 0.3 of the rate). One Newton step a sample isn't enough there;
+  two are. Mending it changes its bits, so it waits on Warren. The new stage holds its resonance short of it.
+- `dsp-control`: `Facts::SOURCE`, for a part that makes a signal, and `Mark::of`, whether a sync mark gets through
+  something linear. `dsp-svf`: `Coef::pole`. `synth-lpg`: `Vactrol::jump`. Added to; nothing for a tool to do.
 - `dsp-control`: `Stage`, what a chain runs, and `Facts`, what it has to know of a unit: channels, latency, tail,
   memory, the sync mark, aliasing (the effects survey's step 1, for futz and lunchbox). `stage!` writes the trait
   for a unit with the usual methods; `ring`, `TAIL_DB` and `MEMORY_DB` are for working the figures out. `dsp-eq`'s

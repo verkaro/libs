@@ -317,3 +317,20 @@ fn cost_a_sample() {
         time(&format!("stepper, {dir:?}"), &mut |i| s.next(beat(i), false) as f64);
     }
 }
+
+/// Nothing here is late, and a pulse goes on after the sample that fired it by its tail.
+#[test]
+fn their_facts_hold() {
+    use dsp_control::{Facts, Memory};
+    for (name, f) in [("edge", Edge::FACTS), ("divide", Divide::FACTS), ("stepper", Stepper::FACTS)] {
+        println!("{name}: {f:?}");
+        assert_eq!((f, f.latency, f.memory), (Facts::SOURCE, 0, Memory::FromStart));
+    }
+    for length in [-12.0, -9.97, -3.0, f64::NAN] {
+        let mut p = Pulse::new(48_000.0);
+        let f = p.facts(length);
+        println!("pulse: {f:?}");
+        let y: Vec<f64> = (0..f.tail + 10).map(|k| p.next(k == 0, length)).collect();
+        assert_eq!(y.iter().rposition(|v| *v > 0.0), Some(f.tail), "{length}");
+    }
+}

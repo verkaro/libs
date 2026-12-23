@@ -32,6 +32,9 @@ pub struct Edge {
 }
 
 impl Edge {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     /// Whether it's high, as of the last sample.
     #[inline]
     pub fn high(&self) -> bool {

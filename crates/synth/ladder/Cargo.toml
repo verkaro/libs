@@ -7,6 +7,9 @@ rust-version.workspace = true
 description = "A four-pole ladder filter, zero-delay feedback with a tanh in each stage: 24 dB an octave to self-oscillation, the same bits on every machine"
 
 [dependencies]
+core-units.workspace = true
+dsp-control.workspace = true
+libm.workspace = true
 
 [dev-dependencies]
 analyze-pitch.workspace = true
@@ -15,5 +18,4 @@ analyze-testkit.workspace = true
 core-scratch.workspace = true
 dsp-resample.workspace = true
 file-wav.workspace = true
-libm.workspace = true
 synth-osc.workspace = true

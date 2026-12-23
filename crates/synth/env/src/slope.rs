@@ -27,7 +27,7 @@
 //!
 //! Written here, not moved.
 
-use dsp_control::{Control, Kind, Law, Scale, Shows, Unit};
+use dsp_control::{Control, Facts, Kind, Law, Scale, Shows, Unit};
 use synth_clock::Edge;
 use synth_osc::fast::exp2;
 
@@ -193,6 +193,20 @@ impl Slope {
 
     pub fn level(&self) -> f64 {
         self.level
+    }
+
+    /// What a rack has to know of it as it's set, with those times, in octaves of a second. Its tail is how
+    /// long after its gate, or its input, drops from 1: the fall, and before that the rise a transient
+    /// still has to go. One that cycles never stops, and so has none.
+    pub fn facts(&self, rise: f64, fall: f64) -> Facts {
+        let secs = match self.mode {
+            Mode::Cycle => return Facts::SOURCE,
+            Mode::Transient => exp2(rise) + exp2(fall),
+            // To a thousandth, where its time is to a hundredth.
+            Mode::Slew if self.fall == Curve::Exp => 1.5 * exp2(fall),
+            Mode::Slew | Mode::Sustained => exp2(fall),
+        };
+        Facts { tail: libm::ceil(secs * self.rate) as usize, ..Facts::SOURCE }
     }
 
     /// At `level`, at once, as if it had come to rest there. Outside a slew, anything but 0 then falls.

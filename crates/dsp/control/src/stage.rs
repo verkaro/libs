@@ -54,6 +54,12 @@ impl Facts {
         mark: Mark::Passes,
         aliasing: Aliasing::None,
     };
+
+    /// A part that makes a signal, or counts, rather than passing a sound on (2026-12-23, for lunchbox's
+    /// parts): an oscillator, an envelope, a clock. What it gives hangs on all that came before, and there's
+    /// no mark in it to find. A tail of 0, since it ends when it's no longer called: one with a tail says so.
+    pub const SOURCE: Facts =
+        Facts { channels: Channels::One, memory: Memory::FromStart, mark: Mark::Off, ..Facts::THROUGH };
 }
 
 /// How many channels it takes, and gives.
@@ -91,6 +97,24 @@ pub enum Mark {
     Off,
     /// It can't be counted on once it's louder than this, in dBFS.
     Above(f64),
+}
+
+impl Mark {
+    /// For something linear, by its gain and its phase (radians) at a frequency in Hz: it passes if from 2
+    /// to 8 kHz the gain keeps within 6 dB, and nothing is later or sooner than a sample.
+    pub fn of(rate: f64, response: impl Fn(f64) -> (f64, f64)) -> Mark {
+        use std::f64::consts::{PI, TAU};
+        const APART: f64 = 0.01;
+        let (mut lo, mut hi, mut late) = (f64::MAX, 0.0f64, 0.0f64);
+        for k in 0..=12 {
+            let hz = 2000.0 * libm::exp2(k as f64 / 6.0);
+            let ((gain, phase), (_, next)) = (response(hz), response(hz * (1.0 + APART)));
+            let turned = (phase - next + PI).rem_euclid(TAU) - PI;
+            (lo, hi, late) =
+                (lo.min(gain), hi.max(gain), late.max((turned * rate / (TAU * APART * hz)).abs()));
+        }
+        if lo > 0.0 && hi <= 2.0 * lo && late <= 1.0 { Mark::Passes } else { Mark::Off }
+    }
 }
 
 /// What it means if something folds back from over half the rate.

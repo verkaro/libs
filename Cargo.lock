@@ -1323,6 +1323,7 @@ dependencies = [
  "analyze-probe",
  "analyze-testkit",
  "core-rng",
+ "core-units",
  "dsp-control",
  "dsp-drive",
  "libm",
@@ -1336,6 +1337,8 @@ dependencies = [
  "analyze-probe",
  "analyze-testkit",
  "core-scratch",
+ "core-units",
+ "dsp-control",
  "dsp-resample",
  "file-wav",
  "libm",
@@ -1372,6 +1375,7 @@ dependencies = [
  "analyze-probe",
  "analyze-testkit",
  "core-rng",
+ "dsp-control",
  "libm",
 ]
 

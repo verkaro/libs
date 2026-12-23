@@ -26,6 +26,13 @@ pub use mixer::mix;
 pub use quantize::{CHROMATIC, MAJOR, Mode, quantize};
 pub use vca::{Law, Vca};
 
+use dsp_control::{Channels, Facts};
+
+/// What everything here is, for a chain or a rack: each sample worked out from itself, now, with nothing
+/// kept. Two sounds multiplied ([`ring`], [`am`], a [`Vca`] driven by one) make their sums, which fold back
+/// past half the rate: at twice the rate heard, no two that can be heard do.
+pub const FACTS: Facts = Facts { channels: Channels::One, ..Facts::THROUGH };
+
 /// An attenuverter: `x` turned down by `s`, and upside down when `s` is under 0. `s` is held to
 /// −1 to 1.
 #[inline]

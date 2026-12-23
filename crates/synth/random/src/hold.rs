@@ -22,6 +22,9 @@ pub struct Hold {
 }
 
 impl Hold {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     /// Holding 0.
     pub fn new(mode: Mode) -> Hold {
         Hold { mode, ..Hold::default() }

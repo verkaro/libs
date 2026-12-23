@@ -38,11 +38,14 @@
 //! harmonics stop by themselves soon after the gain's own number of them, which is why there's so little to
 //! fold back.
 //!
+//! [`stage::Folder`] is this as an effect in a chain.
+//!
 //! Its transcendentals are `libm`'s, so it gives the same bits on every machine, at any block size.
 //! Nothing allocates, so it may run on JACK's thread.
 //!
 //! Written here, not moved.
 
+pub mod stage;
 #[cfg(test)]
 mod tests;
 

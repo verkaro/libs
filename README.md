@@ -168,7 +168,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   cookbook shelves and shelves with their poles at the corner, Butterworth sections, and Q
   from a bandwidth in octaves.
 - `dsp-svf`: a two-pole state-variable filter, low, band, high and notch at once, its cutoff free to
-  move every sample. The de-esser's band is this one.
+  move every sample. The de-esser's band is this one, and `stage` is it as an effect in a chain.
 - `dsp-eq`: a four-band channel EQ in a console's manner: a Butterworth high-pass, shelves that
   switch to bells, two overlapping mids with proportional Q, a trim; every bell and shelf matched,
   each change crossfaded from a set run over the last 100 ms, the curve drawn from the same
@@ -229,7 +229,7 @@ and gives the same bits on every machine.
   a fast `2^x`; and an organ's divide-down, one master and the octaves halved from it, as squares and
   as saws built from them.
 - `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton
-  step a sample; its own tone on the key; a linear mode for measuring.
+  step a sample; its own tone on the key; a linear mode for measuring; `stage`, it as an effect in a chain.
 - `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; `slope`,
   a function generator: slew, AD, AR or cycling, linear, exponential or logarithmic, its times free
   to move every sample; a one-voice keyboard's note priority, single or multiple triggering and
@@ -240,9 +240,9 @@ and gives the same bits on every machine.
   no clock of its own: an oscillator, a cycling `slope`, MIDI's or JACK's is one.
 - `synth-random`: sample and hold, and random values stored, quantized or slewed, from a seed.
 - `synth-fold`: a wavefolder, triangle or sine, its gain and bias free to move every sample,
-  anti-aliased by its antiderivative.
+  anti-aliased by its antiderivative; `stage`, it as an effect in a chain.
 - `synth-lpg`: the low-pass gate: a vactrol's light and slow fade, closing a low-pass and a gain
-  together. Its example `sketches` renders lunchbox's five sign-off sounds from these parts.
+  together; `stage`, it as an effect in a chain, its light held. Its example `sketches` renders lunchbox's five sign-off sounds from these parts.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,

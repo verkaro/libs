@@ -378,3 +378,20 @@ fn a_ring_is_counted_to_its_level() {
     assert_eq!(crate::ring(-0.5, -60.0), 10);
     assert_eq!(crate::ring(0.0, -60.0), 0);
 }
+
+/// A delay turns every frequency by its own part of a cycle; a slope is a gain that goes by it.
+#[test]
+fn a_mark_passes_what_hardly_moves_it() {
+    let late = |by: f64| Mark::of(48_000.0, |hz| (0.1, -std::f64::consts::TAU * by * hz / 48_000.0));
+    assert_eq!(
+        [late(0.0), late(0.9), late(1.1), late(7.0)],
+        [Mark::Passes, Mark::Passes, Mark::Off, Mark::Off]
+    );
+    let slope =
+        |db: f64| Mark::of(48_000.0, |hz| (libm::pow(10.0, db * libm::log2(hz / 2000.0) / 20.0), 0.0));
+    assert_eq!(
+        [slope(2.9), slope(-2.9), slope(3.2), slope(-3.2)],
+        [Mark::Passes, Mark::Passes, Mark::Off, Mark::Off]
+    );
+    assert_eq!(Mark::of(48_000.0, |_| (0.0, 0.0)), Mark::Off, "nothing comes through");
+}

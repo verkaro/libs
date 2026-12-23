@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "A synth's sources: antialiased oscillators (polyBLEP and polyBLAMP), a sine, FM through zero, hard sync, divide-down octaves from one master, white and pink noise, pitch drift from a seed"
 
 [dependencies]
+dsp-control.workspace = true
 core-rng.workspace = true
 libm.workspace = true
 

@@ -39,6 +39,8 @@
 
 use std::f64::consts::TAU;
 
+use dsp_control::{Aliasing, Facts};
+
 use crate::{MAX_STEP, Osc, Shape, bend, jump_after, jump_before};
 
 /// An oscillator that's reset by a master's cycle.
@@ -57,6 +59,9 @@ pub struct Synced {
 impl Synced {
     /// How many samples behind its master it is.
     pub const LATENCY: usize = 1;
+
+    /// What a rack has to know of it. A sine folds back too, cut short.
+    pub const FACTS: Facts = Facts { latency: Synced::LATENCY, aliasing: Aliasing::Fault, ..Facts::SOURCE };
 
     /// One that starts at `phase` of its cycle (only its fraction counts).
     pub fn new(phase: f64) -> Synced {

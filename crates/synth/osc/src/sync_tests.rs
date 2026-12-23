@@ -293,3 +293,28 @@ fn what_folds_back_is_the_headers() {
     }
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+/// `Osc` isn't late, and `Synced` is by what it says: in step with its master, its slave's own wave.
+#[test]
+fn its_facts_hold() {
+    use dsp_control::{Aliasing, Facts, Mark, Memory};
+    let step = 0.0123;
+    let (mut master, mut slave, mut synced) = (Osc::new(0.0), Osc::new(0.0), Synced::new(0.0));
+    let (mut own, mut late) = (Vec::new(), Vec::new());
+    for _ in 0..4_000 {
+        master.next(Shape::Sine, step);
+        own.push(slave.next(Shape::Sine, step));
+        late.push(synced.next(Shape::Sine, step, master.wrapped()));
+    }
+    let off = |by: usize| own.iter().zip(&late[by..]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+    assert!(off(Synced::FACTS.latency) < 1e-9, "{:e}", off(Synced::FACTS.latency));
+    assert!(off(0) > 0.01 && own[1] == libm::sin(std::f64::consts::TAU * step), "and the slave isn't");
+    for shape in SHAPES {
+        let f = Osc::facts(shape);
+        println!("{shape:?}: {f:?}");
+        assert_eq!((f.latency, f.memory, f.mark), (0, Memory::FromStart, Mark::Off));
+        assert_eq!(f.aliasing == Aliasing::None, shape == Shape::Sine);
+    }
+    println!("synced: {:?}", Synced::FACTS);
+    assert_eq!(Synced::FACTS, Facts { latency: 1, ..Osc::facts(Shape::Triangle) });
+}

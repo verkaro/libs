@@ -37,11 +37,14 @@
 //! So the low and the band stay under `2·q`. The high and the notch let a jump straight through, on top
 //! of what they hold, so at a low Q they go over it.
 //!
+//! [`stage::Filter`] is this as an effect in a chain, one way out at a time.
+//!
 //! Linear: the ladder's tanh isn't here. Plain arithmetic, the same bits on every machine at any block
 //! size; nothing allocates, so it may run on JACK's thread.
 //!
 //! Written here, not moved.
 
+pub mod stage;
 #[cfg(test)]
 mod tests;
 

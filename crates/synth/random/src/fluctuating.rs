@@ -16,6 +16,9 @@ pub struct Fluctuating {
 }
 
 impl Fluctuating {
+    /// What a rack has to know of it.
+    pub const FACTS: dsp_control::Facts = dsp_control::Facts::SOURCE;
+
     /// At 0, until its first edge, to run at `rate` samples a second.
     pub fn new(seed: u64, voice: u64, rate: f64) -> Fluctuating {
         let slew = Slope::new(slope::Mode::Slew, Curve::Exp, Curve::Exp, rate);
