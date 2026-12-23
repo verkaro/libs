@@ -149,6 +149,10 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   step 5 is the tool itself, in its own repository. Step 6, the room's tail in `room-array`, and
   step 7, `jack-record` with any number of inputs, are done (2026-12-20). Step 10's part, `room-ir`'s
   `split` and `shorten`, is done (2026-12-21).
+- **lunchbox** (a working title, no code yet) is being built libs first, by `../dexter-family/`'s
+  `BRIEF-lunchbox-libs.md`, on the branch `modular`, in a folder of its own, `../libs-modular`. Steps
+  S1 to S5 are done and merged (2026-12-22): `synth-cv`, `synth-osc`'s sine, `next_tz` and `sync`,
+  `synth-env`'s `slope`, and `synth-clock`. S6 to S10 follow on the branch.
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its
