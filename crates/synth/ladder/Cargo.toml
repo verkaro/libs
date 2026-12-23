@@ -10,8 +10,10 @@ description = "A four-pole ladder filter, zero-delay feedback with a tanh in eac
 
 [dev-dependencies]
 analyze-pitch.workspace = true
+analyze-probe.workspace = true
 analyze-testkit.workspace = true
 core-scratch.workspace = true
 dsp-resample.workspace = true
 file-wav.workspace = true
+libm.workspace = true
 synth-osc.workspace = true

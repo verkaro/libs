@@ -5,16 +5,25 @@
 //! - `curve`: output against input: the transfer curve, the loop it draws, a compressor's
 //!   threshold, ratio and knee fitted.
 //! - `movement`: a tone's level and phase over time, and the rate and depth of what moves.
+//!
+//! And two for looking at any sound, not only a probe's (assay's milestone 3, 2026-12-23):
+//!
+//! - `window`: a spectrum through a window, and the tones in it, on a bin or not.
+//! - `matched`: two signals laid over each other, moved and scaled to fit, and what's left.
 
 use std::f64::consts::TAU;
 
 mod curve;
+mod matched;
 mod movement;
 mod response;
+mod window;
 
 pub use curve::{Fit, fit_knee, loop_area, transfer};
+pub use matched::{Matched, lateness, matched};
 pub use movement::{Modulation, cents, envelope, modulation, track};
 pub use response::{Response, latency, response};
+pub use window::{Spectrum, Tone, Window, phasor};
 
 /// A tone's amplitude and phase at `hz` in `x[from..from + len]`: one bin of a DFT, exact for
 /// whole cycles.

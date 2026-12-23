@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value, json};
 
-use crate::Gates;
-use crate::spec::{Check, Expect, Point, word};
+use crate::spec::{Check, Expect, Mark, Point, Process, word};
+use crate::{Gates, Packed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -16,6 +16,8 @@ pub enum Verdict {
     Fail,
     /// The number can't be trusted here: change what's played, not the process.
     Invalid,
+    /// Only read: nothing was expected of it ([`Plan::reading`](crate::Plan::reading)).
+    Read,
 }
 
 /// What was read at one place.
@@ -87,6 +89,7 @@ impl Outcome {
             method: None,
             notes: vec![],
         };
+        let under = |floor: f64| format!("under the least this can read, {floor:.1}");
         // The reading shown is the worst: a fail, then an invalid, then the furthest from the middle.
         let mut shown: Option<(u8, f64)> = None;
         for (point, reading) in readings {
@@ -99,6 +102,11 @@ impl Outcome {
                     (Got::Number(v, _), _) if !v.is_finite() => {
                         (Verdict::Invalid, 0.0, Some(format!("it reads {v}")), None)
                     }
+                    (Got::Flag(_), Expect::Read(_)) => (Verdict::Read, 0.0, None, Some(r)),
+                    (Got::Number(v, floor), Expect::Read(_)) => match floor {
+                        Some(f) if v <= f => (Verdict::Invalid, 0.0, Some(under(*f)), Some(r)),
+                        _ => (Verdict::Read, 0.0, None, Some(r)),
+                    },
                     (Got::Number(v, floor), expect) => {
                         let (min, max) = match (expect, point) {
                             (_, Some(p)) => (p.value - p.tol, p.value + p.tol),
@@ -107,8 +115,7 @@ impl Outcome {
                             _ => (f64::NAN, f64::NAN),
                         };
                         let verdict = judge(*v, *floor, min, max);
-                        let why = (verdict == Verdict::Invalid)
-                            .then(|| format!("under the least this can read, {:.1}", floor.unwrap_or(0.0)));
+                        let why = (verdict == Verdict::Invalid).then(|| under(floor.unwrap_or(0.0)));
                         let far = point.map_or(0.0, |p| (v - p.value).abs() / p.tol.max(1e-12));
                         (verdict, far, why, Some(r))
                     }
@@ -124,7 +131,7 @@ impl Outcome {
             }
             let rated = (rank as u8, far);
             let worse = |was: (u8, f64)| {
-                let order = |v: u8| [0, 2, 1][v as usize];
+                let order = |v: u8| [0, 2, 1, 0][v as usize];
                 (order(rated.0), rated.1) > (order(was.0), was.1)
             };
             if shown.is_none_or(worse) {
@@ -142,6 +149,15 @@ impl Outcome {
                     out.method = Some(r.method);
                     out.notes.extend(r.notes);
                 }
+            }
+        }
+        // Many readings and nothing expected: none of them is the one to show, and one that couldn't be
+        // read doesn't spoil the others.
+        if matches!(check.expect, Expect::Read(_)) && !out.points.is_empty() {
+            out.notes.clear();
+            (out.value, out.floor) = (None, None);
+            if out.points.iter().any(|p| p.2 == Verdict::Read) {
+                (out.verdict, out.reason) = (Verdict::Read, None);
             }
         }
         out
@@ -172,12 +188,17 @@ impl Outcome {
         s += &match (self.value, self.holds) {
             (Some(v), _) => format!("{v:.6} {}", c.measure.unit()),
             (_, Some(is)) => format!("{is}"),
-            _ => "nothing read".into(),
+            _ => match self.points.iter().filter(|p| p.2 == Verdict::Read).count() {
+                0 => "nothing read".into(),
+                n => format!("read at {n} places of {}, in {}", self.points.len(), c.measure.unit()),
+            },
         };
         for (what, v) in &self.notes {
             s += &format!(", {what} {}", (v * 1e4).round() / 1e4);
         }
-        s += &format!("; expected {}", serde_json::to_string(&c.expect).expect("plain data"));
+        if !matches!(c.expect, Expect::Read(_)) {
+            s += &format!("; expected {}", serde_json::to_string(&c.expect).expect("plain data"));
+        }
         if let Some(r) = &self.reason {
             s += &format!(" ({r})");
         }
@@ -195,7 +216,7 @@ impl Outcome {
             },
             None => Map::from_iter([("rig".to_string(), json!(self.name))]),
         };
-        let expect = asked.shift_remove("expect");
+        let expect = asked.shift_remove("expect").filter(|e| e.as_object().is_some_and(|e| !e.is_empty()));
         let why = asked.shift_remove("why");
         m.extend(asked);
         let mut put = |k: &str, v: Option<Value>| {
@@ -221,6 +242,7 @@ impl Outcome {
         }
         put("expect", expect);
         put("why", why);
+        put("from_pack", self.check.as_ref().is_some_and(|c| c.from_pack).then(|| json!(true)));
         put("verdict", Some(json!(self.verdict)));
         Value::Object(m)
     }
@@ -231,8 +253,16 @@ impl Outcome {
 pub struct Report {
     pub name: String,
     pub rate: u32,
+    /// How the probes went through it: `in-process`, `by-command` or `by-files`.
+    pub way: &'static str,
+    pub process: Process,
     pub gates: Gates,
+    /// The spec's pack, with what of it wasn't checked.
+    pub pack: Option<Packed>,
     pub outcomes: Vec<Outcome>,
+    /// What whoever ran it has to say of the run, put in the report after `engine`: a tool's version, the
+    /// spec's file.
+    pub also: Map<String, Value>,
 }
 
 impl Report {
@@ -266,6 +296,13 @@ impl Report {
         }
     }
 
+    /// The names of the checks that didn't pass, so a test can hold a broken unit to being found out by
+    /// the right one.
+    pub fn not_passed(&self) -> Vec<&str> {
+        let bad = |o: &&Outcome| matches!(o.verdict, Verdict::Fail | Verdict::Invalid);
+        self.outcomes.iter().filter(bad).map(|o| o.name.as_str()).collect()
+    }
+
     /// For a test: panics with every check that didn't pass, and what the process was found to be.
     pub fn must_pass(&self) {
         if self.exit_code() != 0 {
@@ -297,24 +334,40 @@ impl Serialize for Report {
         let ok: Map<String, Value> = gates.iter().map(|(n, g)| (n.to_string(), json!(g.ok))).collect();
         let said: Map<String, Value> = gates.iter().map(|(n, g)| (n.to_string(), json!(g.said))).collect();
         let checks: Vec<Value> = self.outcomes.iter().enumerate().map(|(i, o)| o.json(i + 1)).collect();
-        json!({
-            "schema": 1,
-            "engine": concat!("analyze-probe/", env!("CARGO_PKG_VERSION")),
-            "name": self.name,
-            "rate": self.rate,
-            "process": {
-                "way": "in-process",
-                "latency_samples": self.gates.samples,
-                "gates": ok,
-                "gates_said": said,
-            },
-            "checks": checks,
-            "summary": {
-                "pass": self.count(Verdict::Pass),
-                "fail": self.count(Verdict::Fail),
-                "invalid": self.count(Verdict::Invalid),
-            },
-        })
-        .serialize(s)
+        let mut process = Map::from_iter([("way".to_string(), json!(self.way))]);
+        if self.way != "in-process" {
+            if !self.process.command.is_empty() {
+                process.insert("command".into(), json!(self.process.command));
+            }
+            process.insert("mark".into(), json!(self.process.mark));
+        }
+        // By the spec's word and not by the mark, and so not found.
+        if self.process.mark == Mark::Off {
+            process.insert("latency_declared".into(), json!(true));
+        }
+        process.insert("latency_samples".into(), json!(self.gates.samples));
+        process.insert("gates".into(), json!(ok));
+        process.insert("gates_said".into(), json!(said));
+        let mut summary = Map::new();
+        for v in [Verdict::Pass, Verdict::Fail, Verdict::Invalid, Verdict::Read] {
+            if v != Verdict::Read || self.count(v) > 0 {
+                summary.insert(word(v), json!(self.count(v)));
+            }
+        }
+        let mut all =
+            Map::from_iter([("schema".to_string(), json!(1)), ("engine".into(), json!(crate::ENGINE))]);
+        all.extend(self.also.clone());
+        all.insert("name".into(), json!(self.name));
+        all.insert("rate".into(), json!(self.rate));
+        all.insert("process".into(), process.into());
+        if let Some(p) = &self.pack {
+            let left: Vec<Value> =
+                p.left_out.iter().map(|(m, why)| json!({ "measure": m, "why": why })).collect();
+            let pack = json!({ "name": p.name, "stated": p.stated, "left_out": left, "by_hand": p.by_hand });
+            all.insert("pack".into(), pack);
+        }
+        all.insert("checks".into(), checks.into());
+        all.insert("summary".into(), summary.into());
+        all.serialize(s)
     }
 }

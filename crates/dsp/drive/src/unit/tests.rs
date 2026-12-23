@@ -630,3 +630,45 @@ fn a_tail_to_silence_takes_no_longer() {
     rigs::tail(&mut u, &speech(110.0, 0.9, 1.0, 0.2, rate, 9), rate);
     assert!(u.channels.iter().flat_map(|c| c.hp).all(|v| v == 0.0 || v.abs() >= FLUSH), "flushed");
 }
+
+/// assay's `distortion` pack on the soft curve, with the loop that Drive's brief allows for its round trip;
+/// and on the same broken on purpose, each fault failing by the check that's for it. A lopsided curve that
+/// says it's the same both ways up is found out too.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use rigs::{Broken, Fault};
+    let plan = analyze_probe::Plan::from_toml(
+        r#"
+        schema = 1
+        name = "Drive, soft"
+        rate = 44100
+        pack = "distortion"
+        [stated]
+        symmetric_at_dbfs = -6
+        [[check]]
+        measure = "hysteresis"
+        expect = { max = 3e-3 }
+        why = "the brief's starting figure: 4x and back isn't a pure delay"
+        "#,
+    )
+    .unwrap();
+    let soft = || unit(R, &with(Voicing::Soft, 12.0));
+    analyze_probe::run(&plan, soft).must_pass();
+    if std::env::var_os("FAMILY_SLOW").is_none() {
+        eprintln!("the broken ones skipped: slow, set FAMILY_SLOW=1 to run them");
+        return;
+    }
+    for (fault, by) in [
+        (Fault::Click, "clicks"),
+        (Fault::Zipper, "blocks"),
+        (Fault::Quiet, "finite"),
+        (Fault::Dc, "dc"),
+        (Fault::Folds, "aliasing"),
+    ] {
+        let report = analyze_probe::run(&plan.only(by), || Broken::new(soft(), fault));
+        assert_eq!(report.not_passed(), [by], "{fault:?}");
+    }
+    let lopsided = Settings { bias: 0.5, ..with(Voicing::Lopsided, 12.0) };
+    let report = analyze_probe::run(&plan.only("even_odd"), || unit(R, &lopsided));
+    assert_eq!(report.not_passed(), ["even_odd"]);
+}

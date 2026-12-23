@@ -166,3 +166,42 @@ fn a_saw_through_it_renders_in_tune_and_clean() {
         assert!(level < floor, "{hz}: {level:.1} dB");
     }
 }
+
+/// The ladder with its curves out, at a cutoff and a feedback.
+struct Straight([Ladder; 2], f64, f64);
+
+impl analyze_testkit::rigs::Unit for Straight {
+    fn process(&mut self, x: &mut [f64]) {
+        x.iter_mut().for_each(|v| *v = self.0[0].run(*v, self.1, self.2));
+    }
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        self.process(l);
+        r.iter_mut().for_each(|v| *v = self.0[1].run(*v, self.1, self.2));
+    }
+    fn gr_db(&self) -> f64 {
+        0.0
+    }
+}
+
+/// assay's `eq` pack on the linear ladder, against four one-pole stages in a loop as they're written down:
+/// `1 / ((1 + s)⁴ + k)`, `s = j·tan(πf / rate) / tan(πf₀ / rate)`. One tuned 1% off fails by its response.
+#[test]
+fn the_eqs_pack_passes_on_the_linear_ladder() {
+    let (cutoff, k) = (1000.0, 1.0);
+    let at = |hz: f64| {
+        let w = libm::tan(PI * hz / RATE as f64) / libm::tan(PI * cutoff / RATE as f64);
+        // (1 + jw)², and that squared.
+        let (a, b) = (1.0 - w * w, 2.0 * w);
+        let (re, im) = (a * a - b * b + k, 2.0 * a * b);
+        -10.0 * libm::log10(re * re + im * im)
+    };
+    let curve: String =
+        [20.0, 200.0, 700.0, 1000.0, 1500.0, 4000.0].map(|hz| format!("[{hz}, {}],", at(hz))).concat();
+    let text = format!(
+        "schema = 1\nname = \"the ladder, linear\"\nrate = {RATE}\npack = \"eq\"\n[stated]\ncurve = [{curve}]\n"
+    );
+    let plan = analyze_probe::Plan::from_toml(&text).unwrap();
+    let made = |hz: f64| Straight([Ladder::linear(); 2], coef(hz, RATE as f64, k), k);
+    analyze_probe::run(&plan, || made(cutoff)).must_pass();
+    assert_eq!(analyze_probe::run(&plan, || made(cutoff * 1.01)).not_passed(), ["response"]);
+}

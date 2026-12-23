@@ -1,0 +1,108 @@
+schema = 1
+name = "compressor"
+about = "What turns loud sound down by a ratio, in a time: a compressor of any kind."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "out, it's the input to the bit",
+]
+
+[states.quiet_dbfs]
+about = "a level under the knee, where nothing's turned down: a whole number of dBFS, -80 or over"
+needed = true
+[states.makeup_db]
+about = "the gain at quiet_dbfs"
+default = 0
+[states.curve]
+about = "its static curve, worked out from its threshold, ratio and knee: [[dBFS in, dBFS out], ...], whole dBFS in"
+needed = true
+[states.settle_secs]
+about = "how long a level is held before the curve is read: longer for a slow release"
+default = 0.1
+[states.threshold_dbfs]
+about = "where the two lines of its curve meet"
+[states.ratio]
+about = "dB in for each dB out, over the knee"
+[states.knee_db]
+about = "the knee's whole width"
+[states.attack_ms]
+about = "the time for 63% of the change in gain when the level goes up, on a constant"
+[states.release_ms]
+about = "the time for 63% of the change in gain when the level goes back down, on a constant"
+[states.from_dbfs]
+about = "the level its times are read from: under the knee"
+default = -60
+[states.to_dbfs]
+about = "the loud level its times are read at"
+default = -6
+[states.loud_secs]
+about = "how long the level is loud, for its times"
+default = 0.5
+[states.quiet_secs]
+about = "how long the level is quiet between, for its times: long enough to let go of everything"
+default = 1
+[states.ripple_db]
+about = "the most its reduction may follow a 50 Hz tone's own cycles, as distortion"
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "linked"
+expect = { holds = true }
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = "$quiet_dbfs"
+settle_secs = "$settle_secs"
+expect = { value = "$makeup_db", tol = 0.01 }
+[[check]]
+measure = "static_curve"
+settle_secs = "$settle_secs"
+expect = { curve = "$curve", tol = 0.1 }
+[[check]]
+measure = "threshold"
+settle_secs = "$settle_secs"
+expect = { value = "$threshold_dbfs", tol = 0.2 }
+[[check]]
+measure = "ratio"
+settle_secs = "$settle_secs"
+expect = { value = "$ratio", tol_pct = 2 }
+[[check]]
+measure = "knee"
+settle_secs = "$settle_secs"
+expect = { value = "$knee_db", tol = 1 }
+[[check]]
+# A constant stepped, not a tone: a peak detector pulls only near a tone's crests, so on one it isn't the dial's
+# own time (dsp-dynamics' FET, 2026-12-22).
+measure = "attack"
+probe = "dc-step"
+from_dbfs = "$from_dbfs"
+at_dbfs = "$to_dbfs"
+loud_secs = "$loud_secs"
+quiet_secs = "$quiet_secs"
+expect = { value = "$attack_ms", tol_pct = 5 }
+[[check]]
+measure = "release"
+probe = "dc-step"
+from_dbfs = "$from_dbfs"
+at_dbfs = "$to_dbfs"
+loud_secs = "$loud_secs"
+quiet_secs = "$quiet_secs"
+expect = { value = "$release_ms", tol_pct = 5 }
+[[check]]
+measure = "thd"
+at_hz = 50
+at_dbfs = "$to_dbfs"
+expect = { max = "$ripple_db" }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

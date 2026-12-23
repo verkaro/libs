@@ -11,10 +11,13 @@ use analyze_testkit::rigs::{self, Unit};
 use analyze_testkit::signal::{self, sine, telling, whole_cycles};
 use core_units::{db_to_gain as level, gain_to_db_floored as db};
 
-use crate::FLOOR_DB;
-use crate::gates::{Gates, LINEAR_DB, through};
+use crate::gates::{Gates, LINEAR_DB};
 use crate::report::{Got, Outcome, Reading, Report};
-use crate::spec::{Axis, Check, Expect, Measure, Method, Plan, Probe, Weighting};
+use crate::spec::{Axis, Check, Measure, Method, Plan, Probe, Weighting};
+use crate::way::{Units, Way};
+
+mod kinds;
+mod moved;
 
 /// How long a tone runs before it's read, unless a check says.
 const SETTLE_SECS: f64 = 0.5;
@@ -29,11 +32,18 @@ const CLICK_DB: f64 = -100.0;
 /// How far a fitted curve may lie from what was read, dB.
 const FIT_WITHIN_DB: f64 = 0.5;
 const SWEEP_SECS: f64 = 2.0;
+/// The latest a process can be and still be lined up, seconds: the most the sync mark is looked for.
+const ROOM_SECS: f64 = analyze_bench::signal::MARK_GAP_SECS;
 
-/// What a unit was played, and what it gave back.
+/// What a process was played, and what it gave back.
 struct Played {
     x: Vec<f64>,
     y: Vec<f64>,
+    /// How many samples came back.
+    got: usize,
+    /// The least that can be told in it, dBFS, and beside the loudest thing in it, dB: `way::Back`'s.
+    abs: f64,
+    rel: f64,
 }
 
 /// A stretch of a steady tone, to read: the tone, and where.
@@ -52,23 +62,49 @@ struct Burst {
     hz: f64,
 }
 
-struct Run<'a, F> {
-    make: &'a F,
+/// A loop: the input, the output lined up with it, how many cycles, and the least that can be told, dB.
+struct Drawn {
+    x: Vec<f64>,
+    y: Vec<f64>,
+    cycles: f64,
+    rel: f64,
+}
+
+struct Run<'a> {
+    way: &'a mut dyn Way,
     plan: &'a Plan,
     rate: u32,
     gates: Gates,
     /// Each probe is played once, however many checks read it.
     played: BTreeMap<String, Rc<Played>>,
     /// The sweep's third-octave centres, Hz and dB, once it's been played.
-    swept: Option<Vec<(f64, f64)>>,
+    swept: Option<(Vec<(f64, f64)>, f64)>,
 }
 
 /// Every check of the plan, each probe through a fresh unit from `make`: a report.
 pub fn run<U: Unit>(plan: &Plan, make: impl Fn() -> U) -> Report {
-    let gates = Gates::find(&make, plan.rate, plan.ceiling_dbfs);
-    let mut run = Run { make: &make, plan, rate: plan.rate, gates, played: BTreeMap::new(), swept: None };
-    let outcomes: Vec<Outcome> = plan.checks.iter().map(|c| run.check(c)).collect();
-    Report { name: plan.name.clone(), rate: plan.rate, gates: run.gates, outcomes }
+    run_way(plan, &mut Units(make)).expect("nothing in-process stops it")
+}
+
+/// [`run`], whatever the probes go through. An error is what stopped it from being played at all.
+pub(crate) fn run_way(plan: &Plan, way: &mut dyn Way) -> Result<Report, String> {
+    let gates = Gates::find(way, plan.rate, plan.ceiling_dbfs, plan.process.latency_samples)?;
+    let mut run = Run { way, plan, rate: plan.rate, gates, played: BTreeMap::new(), swept: None };
+    let mut outcomes = vec![];
+    for c in &plan.checks {
+        outcomes.push(run.check(c));
+    }
+    run.gates.look_between(run.way)?;
+    Ok(Report {
+        name: plan.name.clone(),
+        rate: plan.rate,
+        way: "in-process",
+        process: plan.process.clone(),
+        gates: run.gates,
+        pack: plan.pack.clone(),
+        outcomes,
+        also: Default::default(),
+    })
 }
 
 fn number(value: f64, floor: impl Into<Option<f64>>, method: &'static str) -> Result<Reading, String> {
@@ -81,16 +117,16 @@ fn flag(is: bool, method: &'static str) -> Result<Reading, String> {
 
 const DFT: &str = "dft-whole-cycles";
 
-impl<U: Unit, F: Fn() -> U> Run<'_, F> {
+impl Run<'_> {
     fn n(&self, secs: f64) -> usize {
         (secs * self.rate as f64).round() as usize
     }
 
     fn check(&mut self, c: &Check) -> Outcome {
-        let places = match &c.expect {
-            Expect::Curve(points) => points.iter().map(|p| Some(*p)).collect(),
-            _ => vec![None],
-        };
+        let mut places: Vec<_> = c.expect.points().into_iter().map(Some).collect();
+        if places.is_empty() {
+            places.push(None);
+        }
         let mut readings = vec![];
         for point in places {
             // The check as it is at this point.
@@ -103,12 +139,49 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                     _ => at = p.at,
                 }
             }
-            readings.push((point, self.read(&here, at)));
+            let read = self.read(&here, at);
+            // What the files showed, this one's probe among them, comes before what was read.
+            let read = self.gates.look_between(self.way).and_then(|()| self.sound(c.measure)).and(read);
+            readings.push((point, read));
         }
         Outcome::of(c, readings)
     }
 
-    /// `x` through a fresh unit, and what followed: `key` names it, so it's played once.
+    /// Whether anything of `m` can be believed, by files: `Err` is why not.
+    fn sound(&self, m: Measure) -> Result<(), String> {
+        let Gates { mark, length, ringing, .. } = &self.gates;
+        // How long it is is what `length` says, cut short or not.
+        if matches!(m, Measure::Finite | Measure::Length) {
+            return Ok(());
+        }
+        if let Some(g) = length.as_ref().filter(|g| !g.ok) {
+            return Err(format!("what came back was cut short: {}", g.said));
+        }
+        if let Some(said) = ringing {
+            return Err(said.clone());
+        }
+        use Measure::*;
+        let timed = matches!(
+            m,
+            Phase
+                | GroupDelay
+                | Latency
+                | Transfer
+                | Hysteresis
+                | Attack
+                | Release
+                | Overshoot
+                | Null
+                | RepeatTime
+                | Tail
+        );
+        match mark.as_ref().filter(|g| timed && !g.ok) {
+            Some(g) => Err(format!("it can't be timed, the sync mark was {}", g.said)),
+            None => Ok(()),
+        }
+    }
+
+    /// `x` through a fresh process, and what followed: `key` names it, so it's played once.
     fn play(&mut self, key: String, x: impl FnOnce() -> Vec<f64>) -> Result<Rc<Played>, String> {
         let on = match self.played.get(&key) {
             Some(p) => p.clone(),
@@ -118,12 +191,13 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                     self.gates.probe_under_ceiling.ok = false;
                     self.gates.probe_under_ceiling.said = format!("{key} goes over it");
                 }
-                let y = through(&mut (self.make)(), &x);
+                let mut back = self.way.play(&key, &[&x])?;
+                let y = back.y.remove(0);
                 if !y.iter().all(|v| v.is_finite()) && self.gates.finite.ok {
                     self.gates.finite.ok = false;
                     self.gates.finite.said = format!("a sample that's not a number on {key}");
                 }
-                let p = Rc::new(Played { x, y });
+                let p = Rc::new(Played { x, y, got: back.got, abs: back.abs, rel: back.rel });
                 self.played.insert(key.clone(), p.clone());
                 p
             }
@@ -134,11 +208,19 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
     /// How late, in whole samples: what's timed, or drawn against the input, is lined up by it.
     fn late(&self, for_what: &str) -> Result<usize, String> {
         let l = self.gates.samples.ok_or(format!("its latency isn't steady: {}", self.gates.latency.said))?;
-        if l.fract() == 0.0 {
+        if l > self.room() as f64 {
+            Err(format!("it's {l} samples late, and past {ROOM_SECS} s {for_what} can't be lined up"))
+        } else if l.fract() == 0.0 {
             Ok(l as usize)
         } else {
             Err(format!("it's {l:.3} samples late, not a whole number, so {for_what} can't be lined up"))
         }
+    }
+
+    /// How much longer than it's read a probe is that has to be lined up: the same for any process, so a
+    /// probe can be made before the process has been heard.
+    fn room(&self) -> usize {
+        self.n(ROOM_SECS)
     }
 
     fn needs_impulse(&self) -> Result<(), String> {
@@ -185,11 +267,14 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
     /// What's read off one steady tone.
     fn steady(&mut self, c: &Check) -> Result<Reading, String> {
         let (p, rate) = (self.place(c)?, self.rate);
+        if self.way.only_making() {
+            return Err("only made".into());
+        }
         let y = &p.on.y;
         let (a, _) = tone(y, p.hz, rate, p.from, p.len);
         let played = tone(&p.on.x, p.hz, rate, p.from, p.len).0;
         // What a reading at `hz` stands on, as a level.
-        let under = |hz: f64| db(beside(y, hz, p.hz, rate, p.from, p.len)).max(FLOOR_DB);
+        let under = |hz: f64| db(beside(y, hz, p.hz, rate, p.from, p.len)).max(p.on.abs);
         if c.measure == Measure::Dc {
             return number(measure::dc(&y[p.from..p.from + p.len]), None, "mean");
         }
@@ -203,7 +288,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
             Measure::StaticCurve => return number(db(a), under(p.hz), DFT),
             Measure::ThdN => {
                 let r = measure::thd_n(y, p.hz, rate, p.from, p.len);
-                return number(db(r), FLOOR_DB, "all-but-the-fundamental");
+                return number(db(r), p.on.rel, "all-but-the-fundamental");
             }
             _ => {}
         }
@@ -213,7 +298,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
         let list = harmonics(y, p.hz, rate, p.from, p.len, most);
         let floors: Vec<f64> =
             (1..=list.len()).map(|n| beside(y, n as f64 * p.hz, p.hz, rate, p.from, p.len)).collect();
-        let least = a * level(FLOOR_DB);
+        let least = a * level(p.on.rel);
         let over = |v: f64| db(v / a);
         let together = |f: &[f64]| f.iter().map(|v| v * v).sum::<f64>().sqrt();
         match c.measure {
@@ -273,7 +358,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                     // What was still ringing when it stopped being listened to.
                     _ => {
                         let left: f64 = h[h.len() - h.len() / 10..].iter().map(|v| v.abs()).sum();
-                        number(db(r.gain), db(left).max(FLOOR_DB), "impulse")
+                        number(db(r.gain), db(left).max(self.gates.impulse_rel), "impulse")
                     }
                 }
             }
@@ -307,13 +392,13 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                         let sweep = Maker::new(rate, top).sweep(SWEEP_SECS, 0.0);
                         let on = self.play("the sweep".into(), || sweep.samples[sweep.body..].to_vec())?;
                         let d = deconvolve(&on.x[..sweep.parts[0].len], &on.y, SWEEP_SECS, rate);
-                        thirds(&d.linear, d.n, rate)
+                        (thirds(&d.linear, d.n, rate), on.rel)
                     }
                 };
-                let gain = read.iter().find(|(f, _)| *f == hz).map(|r| r.1);
+                let (gain, rel) = (read.0.iter().find(|(f, _)| *f == hz).map(|r| r.1), read.1);
                 self.swept = Some(read);
                 let gain = gain.ok_or(format!("a sweep is read on the third-octave centres, not {hz} Hz"))?;
-                number(gain, FLOOR_DB, "sweep")
+                number(gain, rel, "sweep")
             }
         }
     }
@@ -332,44 +417,38 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
         Ok(f)
     }
 
-    /// The slow tone, one stretch of whole cycles from a crest: the input, the output lined up with
-    /// it, and how many cycles.
-    fn drawn(&mut self, c: &Check) -> Result<(Vec<f64>, Vec<f64>, f64), String> {
+    /// The slow tone, one stretch of whole cycles from a crest.
+    fn drawn(&mut self, c: &Check) -> Result<Drawn, String> {
         let (late, rate) = (self.late("a loop")?, self.rate);
         let (hz, dbfs) = (c.at_hz.unwrap_or(20.0), c.at_dbfs.unwrap_or(self.plan.ceiling_dbfs));
         let len = whole_cycles(hz, rate, 1).ok_or(format!("{hz} Hz has no whole number of cycles in 1 s"))?;
-        let lead = self.n(c.settle_secs.unwrap_or(SETTLE_SECS));
+        let (lead, room) = (self.n(c.settle_secs.unwrap_or(SETTLE_SECS)), self.room());
         let on = self.play(format!("a loop of {hz} Hz at {dbfs} dBFS over {lead}"), || {
-            // On past the stretch read, by as much as the process is late, and a sample to close it.
-            signal::loop_tone(hz, level(dbfs), lead, len + late + 1, rate)
+            // On past the stretch read, by as much as a process may be late, and a sample to close it.
+            signal::loop_tone(hz, level(dbfs), lead, len + room + 1, rate)
         })?;
         let cut = |s: &[f64], at: usize| s[at..at + len + 1].to_vec();
-        Ok((cut(&on.x, lead), cut(&on.y, lead + late), (hz * len as f64 / rate as f64).round()))
+        Ok(Drawn {
+            x: cut(&on.x, lead),
+            y: cut(&on.y, lead + late),
+            cycles: (hz * len as f64 / rate as f64).round(),
+            rel: on.rel,
+        })
     }
 
     fn burst(&mut self, c: &Check) -> Result<Burst, String> {
         let (late, rate) = (self.late("a burst")?, self.rate);
         let hz = if c.on() == Probe::DcStep { 0.0 } else { c.at_hz.unwrap_or(1000.0) };
         let (lo, hi) = (c.from_dbfs.unwrap_or(-30.0), c.at_dbfs.unwrap_or(-6.0));
-        if lo >= hi {
-            return Err(format!("a burst goes up: from_dbfs {lo} isn't under at_dbfs {hi}"));
-        }
-        let (loud, quiet) = (self.n(c.loud_secs.unwrap_or(0.5)), self.n(c.quiet_secs.unwrap_or(1.0)));
-        let mut parts = vec![];
-        let mut start = 0;
-        for (db, len) in
-            [(lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet)]
-        {
-            parts.push(Part { start, len, db, what: What::Tone { hz } });
-            start += len;
-        }
+        let ((parts, start), room) = (self.parts(c, hz, lo, hi)?, self.room());
+        let (loud, quiet) = (parts[1].len, parts[0].len);
         let on =
             self.play(format!("bursts of {hz} Hz, {lo} to {hi} dBFS over {loud} and {quiet}"), || {
                 let mut x = if hz > 0.0 { sine(hz, 1.0, start, rate) } else { vec![1.0; start] };
                 for p in &parts {
                     x[p.start..p.start + p.len].iter_mut().for_each(|v| *v *= level(p.db));
                 }
-                x.resize(start + late, 0.0);
+                x.resize(start + room, 0.0);
                 x
             })?;
         // No reading spans two levels; each is timed at the end of the samples it's from.
@@ -379,15 +458,34 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                 gain.push(((p.start as f64 + k + 1.0) / rate as f64, db(a) - p.db));
             }
         }
-        let signal = Signal {
+        Ok(Burst { signal: self.bursts(parts), gain, hz })
+    }
+
+    /// Quiet and loud, three times, and quiet: where each lies, and how long it all is.
+    fn parts(&self, c: &Check, hz: f64, lo: f64, hi: f64) -> Result<(Vec<Part>, usize), String> {
+        if lo >= hi {
+            return Err(format!("a burst goes up: from_dbfs {lo} isn't under at_dbfs {hi}"));
+        }
+        let (loud, quiet) = (self.n(c.loud_secs.unwrap_or(0.5)), self.n(c.quiet_secs.unwrap_or(1.0)));
+        let (mut parts, mut start) = (vec![], 0);
+        for (db, len) in
+            [(lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet), (hi, loud), (lo, quiet)]
+        {
+            parts.push(Part { start, len, db, what: What::Tone { hz } });
+            start += len;
+        }
+        Ok((parts, start))
+    }
+
+    fn bursts(&self, parts: Vec<Part>) -> Signal {
+        Signal {
             name: "bursts".into(),
-            rate,
+            rate: self.rate,
             ceiling_db: self.plan.ceiling_dbfs,
             samples: vec![],
             body: 0,
             parts,
-        };
-        Ok(Burst { signal, gain, hz })
+        }
     }
 
     /// The mean gain over the 10 ms up to `at` samples.
@@ -398,7 +496,8 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
     }
 
     fn times(&mut self, c: &Check) -> Result<Reading, String> {
-        let Burst { signal: s, gain, hz } = self.burst(c)?;
+        let ess = c.on() == Probe::Ess;
+        let Burst { signal: s, gain, hz } = if ess { self.ess(c)? } else { self.burst(c)? };
         let louder = c.measure != Measure::Release;
         let mut found = vec![];
         for (i, p) in s.parts.iter().enumerate().skip(1) {
@@ -413,7 +512,12 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                 found.push(inside.fold(f64::MIN, |m, g| m.max(g.1)) - end);
                 continue;
             }
-            let t = levels::time(&gain, &s, p).ok_or("the gain moved by less than 0.1 dB")?;
+            let t = if ess {
+                moved::last_short_of(&gain, (from / s.rate as f64, to / s.rate as f64), was, end)
+            } else {
+                levels::time(&gain, &s, p)
+            };
+            let t = t.ok_or("the gain moved by less than 0.1 dB")?;
             // Three quarters of the way through it has to be there, or where it ends isn't known.
             if (late - end).abs() > 0.01 * (end - was).abs() {
                 let which = if louder { "loud_secs" } else { "quiet_secs" };
@@ -430,6 +534,11 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
             r.notes.push(("spread", spread));
             return Ok(r);
         }
+        if ess {
+            let mut r = number(mean, 1.0, "ess-envelope")?;
+            r.notes.push(("spread", spread));
+            return Ok(r);
+        }
         if hz > 0.0 && mean < 250.0 / hz {
             return Err(format!(
                 "{mean:.3} ms is under a quarter cycle of {hz} Hz: a higher at_hz, or probe = \"dc-step\""
@@ -440,16 +549,23 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
         Ok(r)
     }
 
+    /// A steady tone of a 48th of the rate, `SETTLE_SECS` more of it than is read.
+    fn carrier(&mut self, c: &Check) -> Result<Rc<Played>, String> {
+        let (rate, dbfs) = (self.rate, c.at_dbfs.unwrap_or(QUIET_DB));
+        let (lead, n) = (self.n(SETTLE_SECS), self.n(c.secs.unwrap_or(8.0)));
+        self.play(format!("a carrier at {dbfs} dBFS over {n}"), || {
+            sine(rate as f64 / 48.0, level(dbfs), lead + n, rate)
+        })
+    }
+
     /// What goes up and down in a steady tone.
     fn moving(&mut self, c: &Check) -> Result<Reading, String> {
         let (rate, hop) = (self.rate, 48);
-        let (hz, dbfs) = (rate as f64 / hop as f64, c.at_dbfs.unwrap_or(QUIET_DB));
-        let (lead, n) = (self.n(SETTLE_SECS), self.n(c.secs.unwrap_or(8.0)));
-        let on = self
-            .play(format!("a carrier at {dbfs} dBFS over {n}"), || sine(hz, level(dbfs), lead + n, rate))?;
+        let (hz, lead) = (rate as f64 / hop as f64, self.n(SETTLE_SECS));
+        let on = self.carrier(c)?;
         let track = measure::track(&on.y[lead..], hz, rate, hop);
         let level_too = matches!(c.measure, Measure::TremoloRate | Measure::TremoloDepth);
-        if track.iter().any(|t| db(t.0) < FLOOR_DB) {
+        if track.iter().any(|t| db(t.0) < on.abs) {
             return Err("the tone goes away altogether".into());
         }
         let x = if level_too {
@@ -458,8 +574,8 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
             measure::cents(&track, hz, rate, hop)
         };
         let how = if level_too { "level-track" } else { "phase-track" };
-        // Under this, dB or cents, it's the arithmetic that moves.
-        let least = 1e-6;
+        // Under this, dB or cents, it's the arithmetic that moves, or what a file rounded.
+        let least = (level(on.rel) * if level_too { 87.0 } else { 1731.0 }).max(1e-6);
         let m = measure::modulation(&x, rate as f64 / hop as f64).filter(|m| m.depth > least);
         let wants_rate = matches!(c.measure, Measure::TremoloRate | Measure::VibratoRate);
         match (m, wants_rate) {
@@ -493,7 +609,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
             Some(d) => vec![d],
             None => [top, -12.0, -24.0].into_iter().filter(|d| *d <= top).collect(),
         };
-        let mut worst: Option<(f64, [f64; 3])> = None;
+        let mut worst: Option<(f64, [f64; 3], f64)> = None;
         for hz in tones {
             let hz = telling(hz, n, rate);
             for &d in &levels {
@@ -501,18 +617,18 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                     sine(hz, level(d), lead + n, rate)
                 })?;
                 let y = &on.y[lead..];
-                if db(tone(y, hz, rate, 0, n).0) <= FLOOR_DB {
+                if db(tone(y, hz, rate, 0, n).0) <= on.abs {
                     return Err(format!("nothing came back of {hz} Hz at {d} dBFS"));
                 }
                 let below = c.below_hz.unwrap_or(rate as f64);
                 let (ratio, at) = measure::worst_product_below(y, hz, rate, 0, below);
                 if worst.is_none_or(|w| db(ratio) > w.0) {
-                    worst = Some((db(ratio), [at, hz, d]));
+                    worst = Some((db(ratio), [at, hz, d], on.rel));
                 }
             }
         }
-        let (value, [at, hz, d]) = worst.ok_or("no tone to play")?;
-        let mut r = number(value, FLOOR_DB, "worst-product")?;
+        let (value, [at, hz, d], floor) = worst.ok_or("no tone to play")?;
+        let mut r = number(value, floor, "worst-product")?;
         r.notes = vec![("product_hz", at), ("input_hz", hz), ("input_dbfs", d)];
         Ok(r)
     }
@@ -531,7 +647,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
         })?;
         let two = [low.0, high.0].map(|f| tone(&on.y, f, rate, lead, len).0);
         let whole = (two[0] * two[0] + two[1] * two[1]).sqrt();
-        if db(whole) <= FLOOR_DB {
+        if db(whole) <= on.abs {
             return Err("nothing of the two tones came back".into());
         }
         let made = products(&on.y, low.0, high.0, rate, lead, len);
@@ -541,7 +657,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
             return Err(format!("no product is there: they're at {} Hz", at.join(", ")));
         }
         let sum = of.iter().map(|p| p.1 * p.1).sum::<f64>().sqrt();
-        number(db(sum / whole), FLOOR_DB, DFT)
+        number(db(sum / whole), on.rel, DFT)
     }
 
     /// What's read off a sound as a whole.
@@ -559,13 +675,13 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
             _ => analyze_testkit::corpus::speech(110.0, level(dbfs), n as f64 / rate as f64, 0.2, rate, 3),
         })?;
         let y = &on.y[lead.min(on.y.len())..];
-        let quiet = || format!("nothing came back over {FLOOR_DB} dBFS");
+        let quiet = || format!("nothing came back over {:.0} dBFS", on.abs);
         match c.measure {
-            Measure::Peak => number(db(measure::peak(y)), FLOOR_DB, "largest-sample"),
+            Measure::Peak => number(db(measure::peak(y)), on.abs, "largest-sample"),
             Measure::TruePeak => {
-                number(db(analyze_loudness::true_peak(y, rate)), FLOOR_DB, "bs.1770-true-peak")
+                number(db(analyze_loudness::true_peak(y, rate)), on.abs, "bs.1770-true-peak")
             }
-            Measure::Crest if db(measure::peak(y)) <= FLOOR_DB => Err(quiet()),
+            Measure::Crest if db(measure::peak(y)) <= on.abs => Err(quiet()),
             Measure::Crest => number(db(measure::peak(y) / measure::rms(y)), None, "peak-over-rms"),
             _ => {
                 let l = analyze_loudness::integrated(&[y], rate).sum;
@@ -575,19 +691,23 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
     }
 
     fn stereo(&mut self, c: &Check) -> Result<Reading, String> {
-        let x = signal::noise(self.rate as usize, level(c.at_dbfs.unwrap_or(QUIET_DB)), 41);
+        if !self.way.two() {
+            return Err("it takes one channel: [process] says channels = 1".into());
+        }
+        let dbfs = c.at_dbfs.unwrap_or(QUIET_DB);
+        let x = signal::noise(self.rate as usize, level(dbfs), 41);
         let [left, _, both, _] = signal::stereo_set(&x);
-        let (_, mut l, mut r) = if c.measure == Measure::Crosstalk { left } else { both };
-        let mut u = (self.make)();
-        l.chunks_mut(1024).zip(r.chunks_mut(1024)).for_each(|(l, r)| u.process2(l, r));
-        let [l, r] = [l, r].map(|x| measure::rms(&x));
-        if db(l) <= FLOOR_DB {
+        let (what, l, r) = if c.measure == Measure::Crosstalk { left } else { both };
+        let back = self.way.play(&format!("noise in stereo at {dbfs} dBFS: {what}"), &[&l, &r])?;
+        let floor = back.abs;
+        let [l, r] = [&back.y[0], &back.y[1]].map(|x| measure::rms(x));
+        if db(l) <= floor {
             return Err("nothing came back in the left".into());
         }
         if c.measure == Measure::Crosstalk {
-            return number(db(r / l), FLOOR_DB - db(l), "rms");
+            return number(db(r / l), floor - db(l), "rms");
         }
-        if db(r) <= FLOOR_DB {
+        if db(r) <= floor {
             Err("nothing came back in the right".into())
         } else {
             number(db(l / r), None, "rms")
@@ -623,12 +743,9 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                 Ok(r)
             }
             Measure::Response | Measure::Phase | Measure::GroupDelay => self.response(c),
-            Measure::Latency => match self.gates.samples {
-                Some(l) => number(l, None, "impulse-peak"),
-                None => Err(self.gates.latency.said.clone()),
-            },
+            Measure::Latency => number(self.gates.heard.clone()?, None, "impulse-peak"),
             Measure::Transfer => {
-                let (x, y, _) = self.drawn(c)?;
+                let Drawn { x, y, .. } = self.drawn(c)?;
                 let (v, apart) =
                     measure::transfer(&x, &y, at).ok_or(format!("the probe never passes {at}"))?;
                 let mut r = number(v, None, "between-samples")?;
@@ -636,9 +753,9 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                 Ok(r)
             }
             Measure::Hysteresis => {
-                let (x, y, cycles) = self.drawn(c)?;
-                let n = x.len() - 1;
-                number(measure::loop_area(&x[..n], &y[..n]) / cycles, LOOP_FLOOR, "loop-area")
+                let Drawn { x, y, cycles, rel } = self.drawn(c)?;
+                let (n, floor) = (x.len() - 1, LOOP_FLOOR.max(level(rel)));
+                number(measure::loop_area(&x[..n], &y[..n]) / cycles, floor, "loop-area")
             }
             Measure::Imd => self.imd(c),
             Measure::Aliasing => self.aliasing(c),
@@ -654,7 +771,7 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                 let a = c.weighting == Some(Weighting::A);
                 let rms = if a { measure::rms_a(y, rate) } else { measure::rms(y) };
                 // A full-scale sine's RMS is 0 dB, as every level here is.
-                number(db(rms * 2f64.sqrt()), FLOOR_DB, if a { "rms-a-weighted" } else { "rms" })
+                number(db(rms * 2f64.sqrt()), on.abs, if a { "rms-a-weighted" } else { "rms" })
             }
             Measure::Clicks => {
                 let (hz, dbfs, n) =
@@ -683,18 +800,30 @@ impl<U: Unit, F: Fn() -> U> Run<'_, F> {
                 Ok(r)
             }
             Measure::Crosstalk | Measure::Balance => self.stereo(c),
+            Measure::Product => self.product(c),
+            Measure::Bits => self.bits(c),
+            Measure::Chatter => self.chatter(c),
+            Measure::Notches => self.notches(),
+            Measure::Wow | Measure::Flutter => self.wander(c),
+            Measure::NoiseBand | Measure::Crackle => self.of_silence(c),
+            Measure::Shift | Measure::Formant | Measure::Length => self.pitched(c),
+            Measure::Loudest => self.loudest(),
+            Measure::Side | Measure::FoldDown | Measure::Null => self.between(c),
+            Measure::RepeatTime | Measure::RepeatLevel | Measure::Darkening | Measure::Tail => {
+                self.echo(c, at)
+            }
             Measure::Finite => flag(self.gates.finite.ok, "trials"),
             Measure::Linear => flag(self.gates.linear.ok, "superposition"),
             Measure::TimeInvariant => flag(self.gates.time_invariant.ok, "later"),
             Measure::Deterministic => flag(self.gates.deterministic.ok, "twice"),
             Measure::Blocks => {
                 let (l, r) = (self.phrase(3), self.phrase(4));
-                flag(rigs::try_blocks(self.make, |_, _| {}, &l, &r).is_ok(), "rig-blocks")
+                flag(self.way.blocks(&l, &r)?, "rig-blocks")
             }
             Measure::Linked => {
                 let r = rate as usize;
                 let x = rigs::burst(rate, r, r / 5, 3 * r / 5);
-                flag(rigs::try_linked(self.make, &x).is_ok(), "rig-linked")
+                flag(self.way.linked(&x)?, "rig-linked")
             }
         }
     }

@@ -6,12 +6,19 @@
 //!
 //! - [`Plan`]: a spec, as TOML: a rate and a list of [`Check`]s, each a [`Measure`], where to read
 //!   it and what to [`Expect`]. Read strictly: a word it doesn't know is refused, with its line.
-//! - [`run`]: plays each check's probe through a fresh unit, in-process.
+//! - [`run`]: plays each check's probe through a fresh unit, in-process. [`run_files`] plays it through
+//!   whatever reads one WAV and writes another; [`make_files`] and [`measure_files`] do that in two
+//!   halves, for a program that's run by hand (assay's milestone 2, 2026-12-23).
 //! - [`Gates`]: what the process is, found first: finite, linear, the same later, the same twice, how
 //!   late. A measure that doesn't hold for the process is invalid, never quietly read another way.
 //! - [`Report`]: every reading with its method, its floor and its verdict, as JSON.
 //! - [`self_test`]: whether any of that is to be trusted: the engine on processes whose answers are
 //!   known, a row for each, with how far off it was (session C, 2026-12-22).
+//! - [`view`]: any file looked at as on a scope, as numbers: a trace from a trigger, one file against
+//!   another, a spectrum, bands, and what's left of one when another is taken from it (milestone 3).
+//!
+//! - [`Pack`]: what every unit of a kind should pass, which a spec names and states its own figures for
+//!   (milestone 4, begun 2026-12-23).
 //!
 //! **Three verdicts.** Pass, fail, and invalid: the number can't be trusted here, which isn't the same
 //! as wrong. A reading under its own floor passes a ceiling that's above the floor, fails an
@@ -45,20 +52,31 @@
 //! The same plan and process give the same report, but where the FFT picks a SIMD path: the same for
 //! one build, not promised between machines (as `analyze-bands` says).
 
+mod files;
 mod gates;
+mod pack;
 mod read;
 mod report;
 mod self_test;
 mod spec;
+pub mod view;
+mod way;
 
+pub use files::{Ask, make_files, measure_files, run_files};
 pub use gates::{Gate, Gates};
+pub use pack::{Pack, Packed, State};
 pub use read::run;
 pub use report::{Outcome, Report, Verdict};
 pub use self_test::{Known, SELF_TEST_RATES, self_test};
-pub use spec::{Check, Expect, Measure, Method, Plan, Probe, Weighting};
+pub use spec::{Check, Expect, Mark, Measure, Method, Plan, Probe, Process, Weighting};
+
+/// What a report says made it.
+pub const ENGINE: &str = concat!("analyze-probe/", env!("CARGO_PKG_VERSION"));
 
 /// The least a level is trusted at, in-process, dB: far over what the arithmetic leaves behind.
 pub const FLOOR_DB: f64 = -200.0;
 
+#[cfg(test)]
+mod files_tests;
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,70 @@
+schema = 1
+name = "modulation"
+about = "What moves a sound: a tremolo, a vibrato, a chorus, a flanger, a phaser, a ring modulator. Each states what it does and is read for that."
+by_hand = [
+    "its sweep's shape and where it starts, by the sample's number",
+    "every control glides when it's moved, with no click and no step",
+    "out, it's the input to the bit",
+]
+
+[states.tremolo_hz]
+about = "how often the level goes up and down"
+[states.tremolo_db]
+about = "how far, lowest to highest, in dB"
+[states.vibrato_hz]
+about = "how often the pitch goes up and down"
+[states.vibrato_cents]
+about = "how far, lowest to highest: a delay of A seconds each way at f Hz moves the speed by 2 pi f A each way"
+[states.notches]
+about = "a phaser's or a flanger's dips with its sweep held still, 20 Hz to 0.45 of the rate"
+[states.products]
+about = "a ring modulator's lines with a tone in, against the tone, [[Hz, dB], ...], whole Hz: half as loud at the tone's frequency plus the carrier's and minus it"
+[states.tone_hz]
+about = "that tone, whole Hz"
+default = 1000
+[states.tone_left_db]
+about = "the most of the tone itself a ring modulator may leave"
+[states.listen_secs]
+about = "how long what moves is listened to: a cycle and a half or more"
+default = 8
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "tremolo_rate"
+secs = "$listen_secs"
+expect = { value = "$tremolo_hz", tol_pct = 2 }
+[[check]]
+measure = "tremolo_depth"
+secs = "$listen_secs"
+expect = { value = "$tremolo_db", tol_pct = 2 }
+[[check]]
+measure = "vibrato_rate"
+secs = "$listen_secs"
+expect = { value = "$vibrato_hz", tol_pct = 2 }
+[[check]]
+measure = "vibrato_depth"
+secs = "$listen_secs"
+expect = { value = "$vibrato_cents", tol_pct = 2 }
+[[check]]
+measure = "notches"
+expect = { value = "$notches", tol = 0 }
+[[check]]
+measure = "product"
+tone_hz = "$tone_hz"
+expect = { curve = "$products", tol = 0.1 }
+[[check]]
+measure = "product"
+tone_hz = "$tone_hz"
+at_hz = "$tone_hz"
+expect = { max = "$tone_left_db" }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

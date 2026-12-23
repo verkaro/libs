@@ -710,3 +710,38 @@ fn assay_reads_each_band_at_its_dial() {
         measured(48_000, name, &with(set), &check).must_pass();
     }
 }
+
+/// assay's `eq` pack on a curve with every band in, and on the same EQ broken on purpose: each fault fails,
+/// and the check that fails is the one that's for it.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use rigs::{Broken, Fault};
+    let s = with(&[("hpf.in", 1.0), ("lf.gain", 6.0), ("lmf.gain", -4.5), ("hf.gain", 9.0)]);
+    let drawn: String = [30.0, 100.0, 1000.0, 10_000.0, 20_000.0]
+        .iter()
+        .map(|hz| format!("[{hz}, {}],", response(&s, 48_000.0, *hz)))
+        .collect();
+    let text =
+        format!("schema = 1\nname = \"the EQ\"\nrate = 48000\npack = \"eq\"\n[stated]\ncurve = [{drawn}]\n");
+    let plan = analyze_probe::Plan::from_toml(&text).unwrap();
+    let made = |s: &Settings| {
+        let mut eq = Eq::new(48_000.0);
+        eq.set(s);
+        eq
+    };
+    analyze_probe::run(&plan, || made(&s)).must_pass();
+    for (fault, by) in [
+        (Fault::Click, "clicks"),
+        (Fault::Zipper, "blocks"),
+        (Fault::Quiet, "finite"),
+        (Fault::Dc, "dc"),
+        (Fault::Folds, "linear"),
+    ] {
+        let report = analyze_probe::run(&plan, || Broken::new(made(&s), fault));
+        let found = report.not_passed();
+        assert!(found.contains(&by), "{fault:?} fails {found:?}, and not {by}");
+    }
+    // A band a tenth of a dB out.
+    let off = Settings { trim: s.trim + 0.1, ..s };
+    assert_eq!(analyze_probe::run(&plan, || made(&off)).not_passed(), ["response"]);
+}

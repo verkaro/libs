@@ -589,3 +589,39 @@ fn assay_reads_the_colour() {
         "[[check]]\nmeasure = \"dc\"\nat_dbfs = 0\nsettle_secs = 2\nexpect = { value = 0, tol = 1e-6 }\n";
     measured("the FET worked hard", || unit(48_000, &hard), dc).must_pass();
 }
+
+/// assay's `compressor` pack on the cell at 4:1, its dials' own times stated (a slow attack with a fast
+/// release never reaches a tone's crest, and reads under the curve); and on the cell broken on
+/// purpose, or with another ratio than it states. Each fails by the check that's for it.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use rigs::{Broken, Fault};
+    let cell = |ratio: f64| {
+        let mut u =
+            unit(48_000, &with(&[("input", 20.0), ("attack", 4.0), ("release", 4.0), ("ratio", ratio)]));
+        u.bare = true;
+        u
+    };
+    // The spec's table: threshold, ratio, knee. The input's 20 dB is the gain under it.
+    let (t, r, w) = (-18.0, 4.0, 6.0);
+    let points: String = [-60.0, -45.0, -36.0, -30.0, -24.0, -12.0, 0.0]
+        .iter()
+        .map(|x| format!("[{x}, {}],", fed_back(t, r, w, x + 20.0)))
+        .collect();
+    let text = format!(
+        "schema = 1\nname = \"the FET's cell\"\nrate = 48000\nceiling_dbfs = 0\npack = \"compressor\"\n\
+         [stated]\nquiet_dbfs = -60\nmakeup_db = 20\ncurve = [{points}]\nattack_ms = {}\n\
+         release_ms = 234.5\nloud_secs = 0.1\nquiet_secs = 2\n",
+        0.1265 + 1000.0 / 48_000.0
+    );
+    let plan = analyze_probe::Plan::from_toml(&text).unwrap();
+    analyze_probe::run(&plan, || cell(0.0)).must_pass();
+    for (fault, by) in [(Fault::Click, "clicks"), (Fault::Zipper, "blocks"), (Fault::Quiet, "finite")] {
+        let report = analyze_probe::run(&plan, || Broken::new(cell(0.0), fault));
+        let found = report.not_passed();
+        assert!(found.contains(&by), "{fault:?} fails {found:?}, and not {by}");
+    }
+    let report = analyze_probe::run(&plan, || cell(1.0));
+    let found = report.not_passed();
+    assert!(found.contains(&"static_curve"), "8:1 for 4:1 fails {found:?}");
+}

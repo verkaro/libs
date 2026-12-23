@@ -1,0 +1,35 @@
+schema = 1
+name = "pitch"
+about = "What changes a sound's pitch, its resonances or its length, each without the others or with them. One that stretches says so in [process], length = 1.5, with its mark off."
+by_hand = [
+    "speech and strikes through it, by ear",
+    "as it was, neither shifted nor stretched, it's the input to the bit",
+]
+
+[states.shift]
+about = "how far each pitch is moved, [[Hz, cents], ...]: 55 to 1760 Hz, A1 to A6"
+needed = true
+[states.formant_cents]
+about = "how far a voice's resonances are moved: 0 if they're held, and the shift if they go with it"
+[states.length]
+about = "how long a sound comes out, against how long it went in"
+default = 1
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "shift"
+expect = { curve = "$shift", tol = 2 }
+[[check]]
+measure = "formant"
+expect = { value = "$formant_cents", tol = 30 }
+[[check]]
+measure = "length"
+expect = { value = "$length", tol = 1e-5 }

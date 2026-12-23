@@ -4,6 +4,45 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-23
+
+- `analyze-probe`: the last four packs, `modulation`, `wear`, `pitch` and `deesser` (assay's milestone 4, its third
+  part). New measures: `notches`, `wow`, `flutter`, `noise_band`, `crackle`, `shift`, `formant` and `length`; and
+  `attack` and `release` are read on a new probe, `ess`, a tone switched under a steady voice. `[process]` may say
+  `length = 1.5`, for what stretches a sound, with its mark off. Added to; nothing for a tool to do unless it
+  matches on `Measure` or `Probe`, or writes a `Process` out in full.
+- `analyze-testkit`: `signal::sung`, harmonics under one resonance. Added to; nothing for a tool to do.
+- `analyze-probe`: five more packs, `limiter`, `expander`, `crush`, `echo` and `width` (assay's milestone 4, its
+  second part), each held to a process of plain arithmetic, since libs has no unit of their kinds yet. Their
+  measures are new: `product`, `bits`, `chatter`, `loudest`, `side`, `fold_down`, `null`, `repeat_time`,
+  `repeat_level`, `darkening` and `tail`, each with known answers in the self-test. A check may say `tone_hz` and
+  `repeat`. Added to; nothing for a tool to do unless it matches on `Measure` or writes a `Check` out in full.
+- `analyze-probe`: packs, what every unit of a kind should pass (assay's milestone 4, its first part): `eq`,
+  `compressor`, `distortion` and `synth`. A spec names one, `pack = "eq"`, and states the unit's own figures in
+  `[stated]`; its own checks may take the pack's places, a looser one only with a `why`. What wasn't checked is
+  in the report. `Pack`, `Packed` and `State` are new, `Plan` and `Report` have a `pack`, `Check` a `from_pack`,
+  `Report::not_passed` names what failed or couldn't be read, and `Plan::only` keeps one measure's checks. A spec
+  with no pack reads as it did. Nothing for a tool to do unless it writes a `Plan`, a `Check` or a `Report` out in full.
+- `analyze-testkit`: `rigs::Broken`, a unit with a `Fault` put in it on purpose, to prove a check finds it.
+  Added to; nothing for a tool to do.
+- `analyze-probe`: `view`, any WAV looked at as on a scope and given as numbers (assay's milestone 3): `trace`
+  (from a time, a level crossed, or the sync mark), `xy`, `spectrum`, `bands` and `diff`, each a `View`: JSON, a
+  few lines in words, and what a front draws it from. It depends on `analyze-bands` now. A run reads as it
+  did. Added to; nothing for a tool to do.
+- `analyze-testkit`: `measure::Spectrum`, a spectrum through a `Window` with its peaks read between the bins and
+  told from the window's own skirt; `measure::phasor`; and `measure::matched` and `lateness`, two signals laid
+  over each other, moved (to a part of a sample) and scaled to fit. Added to; nothing for a tool to do.
+- `analyze-probe`: by files as well as in-process (assay's milestone 2). `run_files` plays each probe
+  through whatever reads one WAV and writes another; `make_files` and `measure_files` do it in two halves.
+  A spec may have a `[process]`: `command`, `mark`, `latency_samples`, `channels`. `Plan::reading` reads with
+  nothing expected, and its verdict is the new `Verdict::Read`; `Expect` has `Read` and `Report` has `way`,
+  `process` and `also`. `Gates::list` gives a `Vec`, with `mark` and `length` in it by files. In-process, every
+  row of the self-test reads as it did, but a process more than 0.2 s late can no longer be lined up for a
+  loop or a burst. Nothing for a tool to do unless it matches on `Verdict` or `Expect`, or writes a `Plan` or a
+  `Report` out in full.
+- `file-wav`: `Writer::create_f64`, a WAV of 64-bit float, written exactly (for `analyze-probe`). It isn't a new
+  `Format`, which is what a project records in and what Dexter matches on. Added to; nothing for a tool to do.
+
 ## 2026-12-22
 
 - `synth-lpg`: a new crate, a low-pass gate, `Lpg`: a `Vactrol`, quick to light and slow to fade, closing a

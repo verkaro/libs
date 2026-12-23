@@ -119,6 +119,8 @@ yaml-rust2 = "0.10"
 
 # FLAC written and read, and rates converted, are arithmetic a sample at a time: unoptimised, the
 # tests crawl.
+[profile.dev.package.file-wav]
+opt-level = 3
 [profile.dev.package.file-flac]
 opt-level = 3
 [profile.dev.package.claxon]

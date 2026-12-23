@@ -169,6 +169,23 @@ pub fn telling(hz: f64, n: usize, rate: u32) -> f64 {
     k.unwrap_or(1) as f64 * rate as f64 / n as f64
 }
 
+/// Harmonics of `hz` to 8 kHz under one resonance at `at` Hz, `wide` Hz between its −3 dB points, `amp` at the
+/// most. Their phases go by the square of their number, so it isn't one spike a cycle.
+pub fn sung(hz: f64, at: f64, wide: f64, amp: f64, n: usize, rate: u32) -> Vec<f64> {
+    let top = (8000.0f64.min(0.45 * rate as f64) / hz) as usize;
+    let mut x = vec![0.0; n];
+    for h in 1..=top {
+        let f = h as f64 * hz;
+        let off = (f - at) / (0.5 * wide);
+        let (a, w) = (1.0 / (1.0 + off * off).sqrt(), std::f64::consts::TAU * f / rate as f64);
+        let turn = std::f64::consts::PI * (h * h) as f64 / top as f64;
+        x.iter_mut().enumerate().for_each(|(k, v)| *v += a * libm::sin(w * k as f64 + turn));
+    }
+    let peak = x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    x.iter_mut().for_each(|v| *v *= amp / peak);
+    x
+}
+
 /// A fixed-seed generator (SplitMix64): the same numbers on every machine.
 pub struct Rng(u64);
 

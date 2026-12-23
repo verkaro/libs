@@ -58,6 +58,7 @@ impl Known {
                 let axis = match c.measure.info().axis {
                     Some(Axis::Hz) => " Hz",
                     Some(Axis::Dbfs) => " dBFS",
+                    Some(Axis::Repeat) => ", counted from one",
                     _ => "",
                 };
                 what += &format!(" at {}{axis}", p.at);
@@ -238,16 +239,35 @@ pub(crate) fn hiss(rms: f64, seed: u64) -> Each<impl FnMut(f64, usize) -> f64 + 
     each(move |x, k| x + rms * 3f64.sqrt() * Rng::new((seed << 32) + k as u64).uniform())
 }
 
-/// A line read 5 ms back, moved 1 ms each way every two seconds: between its samples, by a cubic.
+/// A line read 5 ms back, moved 1 ms each way every two seconds.
 pub(crate) fn vibrato(rate: u32) -> Each<impl FnMut(f64, usize) -> f64 + Clone> {
+    wobble(rate, 0.001, 0.5)
+}
+
+/// A line read 5 ms back, moved `by` seconds each way `hz` times a second: between its samples, by a cubic.
+pub(crate) fn wobble(rate: u32, by: f64, hz: f64) -> Each<impl FnMut(f64, usize) -> f64 + Clone> {
     let r = rate as f64;
     let mut line = vec![0.0; 2048];
     each(move |x, k| {
         line[k % 2048] = x;
-        let back = r * (0.005 + 0.001 * sin(TAU * 0.5 * k as f64 / r));
+        let back = r * (0.005 + by * sin(TAU * hz * k as f64 / r));
         let (whole, t) = (back.floor() as usize, back.fract());
         let at = |d: usize| line[(k + 2048 - d) % 2048];
         let [a, b, c, d] = [at(whole - 1), at(whole), at(whole + 1), at(whole + 2)];
+        let (c1, c2) = (0.5 * (c - a), a - 2.5 * b + 2.0 * c - 0.5 * d);
+        b + t * (c1 + t * (c2 + t * (0.5 * (d - a) + 1.5 * (b - c))))
+    })
+}
+
+/// A tape at `speed`, under 1: all it's heard, read back that much slower, between its samples by a cubic.
+pub(crate) fn slowed(speed: f64) -> Each<impl FnMut(f64, usize) -> f64 + Clone> {
+    let mut heard = vec![];
+    each(move |x, k| {
+        heard.push(x);
+        let at = (k as f64 * speed - 2.0).max(0.0);
+        let (n, t) = (at.floor() as usize, at.fract());
+        let [a, b, c, d] =
+            [n.saturating_sub(1), n, n + 1, n + 2].map(|n| heard.get(n).copied().unwrap_or(0.0));
         let (c1, c2) = (0.5 * (c - a), a - 2.5 * b + 2.0 * c - 0.5 * d);
         b + t * (c1 + t * (c2 + t * (0.5 * (d - a) + 1.5 * (b - c))))
     })
@@ -298,7 +318,8 @@ impl Unit for ClicksWhenSet {
 /// A few seconds' work, on a thread for each part.
 pub fn self_test(rate: u32) -> Vec<Known> {
     assert!(SELF_TEST_RATES.contains(&rate), "the self-test isn't written for a rate of {rate}");
-    let parts: [fn(&mut Table); 7] = [levels, filters, curves, folded, dynamics, movement, faults];
+    let parts: [fn(&mut Table); 9] =
+        [levels, filters, curves, folded, dynamics, movement, kinds, moved, faults];
     std::thread::scope(|s| {
         let running = parts.map(|part| {
             s.spawn(move || {
@@ -354,6 +375,11 @@ fn levels(t: &mut Table) {
                 "clicks | | max = 0",
                 "crosstalk | | max = -150",
                 "balance | | value = 0, tol = 1e-9",
+                "side | | max = -160",
+                &format!("fold_down | | value = {g}, tol = 0.01"),
+                &format!("product | at_hz = 1000 | value = {g}, tol = 0.001"),
+                "product | at_hz = 7000 | max = -170",
+                "chatter | | max = 0",
                 "tremolo_depth | | max = 0.001",
                 "vibrato_depth | | max = 0.001",
                 "finite | | holds = true",
@@ -580,6 +606,213 @@ fn movement(t: &mut Table) {
         &[
             "vibrato_rate | | value = 0.5, tol_pct = 1",
             &format!("vibrato_depth | | value = {cents}, tol_pct = 2"),
+        ],
+    );
+}
+
+/// An echo: what's heard comes back `d` samples later through `taps`, a sample apart, and again.
+pub(crate) fn echo(d: usize, taps: [f64; 3]) -> Each<impl FnMut(f64, usize) -> f64 + Clone> {
+    let n = d + 3;
+    let mut line = vec![0.0; n];
+    each(move |x, k| {
+        let y = x + (0..3).map(|t| taps[t] * line[(k + n - d - t) % n]).sum::<f64>();
+        line[k % n] = y;
+        y
+    })
+}
+
+/// The left turned down a little and the right up: a tenth of the middle goes to the side.
+struct Lean;
+
+impl Unit for Lean {
+    fn process(&mut self, _: &mut [f64]) {}
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        l.iter_mut().for_each(|v| *v *= 0.9);
+        r.iter_mut().for_each(|v| *v *= 1.1);
+    }
+    fn gr_db(&self) -> f64 {
+        0.0
+    }
+}
+
+/// What the packs' own measures read: rounding, a hold's images, a ring, two channels and an echo.
+fn kinds(t: &mut Table) {
+    let r = t.rate as f64;
+    for (of, bits) in [("rounded to 8 bits", 8), ("rounded to 12 bits", 12)] {
+        let steps = (1u32 << (bits - 1)) as f64;
+        let check = format!("bits | | value = {bits}, tol = 0.05");
+        t.read(of, || each(move |x: f64, _| (x * steps).round() / steps), &[&check]);
+    }
+
+    // Six samples held of each six: at `f` the hold is sin(6w) / 6 sin(w), w = πf / rate, and it makes
+    // the tone again either side of every sixth of the rate.
+    let held = || {
+        let mut was = 0.0;
+        each(move |x, k| {
+            if k % 6 == 0 {
+                was = x;
+            }
+            was
+        })
+    };
+    let image = |f: f64| {
+        let w = TAU / 2.0 * f / r;
+        format!("[{f}, {}],", db((sin(6.0 * w) / (6.0 * sin(w))).abs()))
+    };
+    let at: String = [1000.0, r / 6.0 - 1000.0, r / 6.0 + 1000.0, r / 3.0 + 1000.0].map(image).concat();
+    t.read(
+        "held six samples at a time",
+        held,
+        &[
+            &format!("product | | curve = [{at}], tol = 0.001"),
+            "product | at_hz = 2000 | max = -170",
+            "time_invariant | | holds = false",
+        ],
+    );
+    t.read(
+        "times a cosine of 300 Hz",
+        || each(move |x, k| x * cos(TAU * 300.0 * k as f64 / r)),
+        &[
+            &format!("product | | curve = [[700, {0}], [1300, {0}]], tol = 0.001", db(0.5)),
+            "product | at_hz = 1000 | max = -170",
+            &format!("product | at_hz = 2300, tone_hz = 2000 | value = {}, tol = 0.001", db(0.5)),
+        ],
+    );
+    // Eight seconds from a half: sixteen whole swings, and it turns at the top and bottom of each.
+    let swing = |by: f64| move || each(move |x, k| x * level(by * sin(TAU * 2.0 * k as f64 / r)));
+    t.read("a gain that swings 6 dB each way at 2 Hz", swing(6.0), &["chatter | | value = 32, tol = 0"]);
+    t.read("one that swings 0.4 dB each way", swing(0.4), &["chatter | | value = 0, tol = 0"]);
+    t.read(
+        "a tone of its own, half of full scale",
+        || each(move |_, k| 0.5 * sin(TAU * 997.0 * k as f64 / r)),
+        &[&format!("loudest | | value = {}, tol = 0.05", db(0.5))],
+    );
+
+    t.read(
+        "the left down a tenth and the right up",
+        || Lean,
+        &[
+            "side | | value = -20, tol = 0.01",
+            "null | | value = -20, tol = 0.01",
+            &format!("balance | | value = {}, tol = 0.01", db(0.9 / 1.1)),
+        ],
+    );
+    t.read("37 samples late", || delay(37), &["null | | max = -190", "side | | max = -160"]);
+    let half = db(0.5);
+    t.read("a gain of a half", || each(|x, _| 0.5 * x), &[&format!("null | | value = {half}, tol = 0.01")]);
+
+    // A tenth of a second, half of it back each time: the ninth repeat is the last over a thousandth.
+    let d = (r / 10.0) as usize;
+    let list = |each: &dyn Fn(f64) -> f64| -> String {
+        [1.0, 2.0, 5.0].iter().map(|n| format!("[{n}, {}],", each(*n))).collect()
+    };
+    t.read(
+        "an echo, half as loud each time",
+        || echo(d, [0.5, 0.0, 0.0]),
+        &[
+            &format!("repeat_time | | curve = [{}], tol = 0", list(&|n| n * d as f64)),
+            &format!("repeat_level | | curve = [{}], tol = 0.001", list(&|n| n * half)),
+            &format!("darkening | | curve = [[100, {half}], [15000, {half}]], tol = 0.01"),
+            "tail | | value = 0.9, tol = 0.001",
+        ],
+    );
+    // Through a quarter, a half and a quarter, a sample apart: cos² of half a turn's share of the rate.
+    let dark = |f: f64| {
+        let c = cos(TAU / 2.0 * f / r);
+        format!("[{f}, {}],", db(0.5 * c * c))
+    };
+    let dark = [100.0, 5000.0, 15_000.0].map(dark).concat();
+    t.read(
+        "an echo that darkens",
+        || echo(d, [0.125, 0.25, 0.125]),
+        &[
+            &format!("repeat_time | | curve = [{}], tol = 0", list(&|n| n * (d + 1) as f64)),
+            &format!("repeat_level | | curve = [[1, {}]], tol = 0.001", db(0.5 * 0.375f64.sqrt())),
+            &format!("darkening | | curve = [{dark}], tol = 0.01"),
+            &format!("darkening | repeat = 3 | curve = [{dark}], tol = 0.01"),
+        ],
+    );
+}
+
+/// What moves a sound, wears it or changes its pitch, and an ess's times.
+fn moved(t: &mut Table) {
+    let (rate, r) = (t.rate, t.rate as f64);
+    // A sound and itself 48 samples later: nothing's left at each odd multiple of a 96th of the rate.
+    let comb = |by: f64| {
+        let mut past = [0.0; 48];
+        each(move |x, k| x + by * std::mem::replace(&mut past[k % 48], x))
+    };
+    let dips =
+        (0..48).map(|k| (2 * k + 1) as f64 * r / 96.0).filter(|f| (20.0..0.45 * r).contains(f)).count();
+    t.read("a sound and itself later", move || comb(1.0), &[&format!("notches | | value = {dips}, tol = 0")]);
+    // 1.5 over 0.5 is 9.5 dB.
+    t.read("the same at half", move || comb(0.5), &["notches | | value = 0, tol = 0"]);
+
+    // The speed goes 2πfA each way, and its RMS is that over √2.
+    for (of, by, hz) in [("a slow wander, 2 Hz", 2e-4, 2.0), ("a quick one, 40 Hz", 1e-5, 40.0)] {
+        let pct = 100.0 * TAU * hz * by / 2f64.sqrt();
+        let (this, other) = if hz < 6.0 { ("wow", "flutter") } else { ("flutter", "wow") };
+        t.read(
+            of,
+            || wobble(rate, by, hz),
+            &[&format!("{this} | | value = {pct}, tol_pct = 0.9"), &format!("{other} | | max = 0.001")],
+        );
+    }
+    t.read(
+        "a quiet tone of its own",
+        || each(move |x, k| x + 0.001 * sin(TAU * 1000.0 * k as f64 / r)),
+        &["noise_band | at_hz = 1000 | value = -60, tol = 0.001", "noise_band | at_hz = 4000 | max = -150"],
+    );
+    let quarter = rate as usize / 4;
+    t.read(
+        "a click every quarter second",
+        || each(move |x, k| if k % quarter == quarter / 2 { x + 0.02 } else { x }),
+        &["crackle | | value = 4, tol = 0"],
+    );
+
+    let down = 1200.0 * log2(0.75);
+    let list: String = [55.0, 110.0, 220.0, 440.0, 880.0, 1760.0].map(|f| format!("[{f}, {down}],")).concat();
+    t.read(
+        "a tape at three quarters",
+        || slowed(0.75),
+        &[
+            &format!("shift | | curve = [{list}], tol = 0.1"),
+            &format!("formant | | value = {down}, tol = 20"),
+            "length | | value = 1, tol = 0",
+        ],
+    );
+    t.read(
+        "a gain of a half, its pitch",
+        || each(|x, _| 0.5 * x),
+        &["shift | | curve = [[55, 0], [1760, 0]], tol = 0.1", "formant | | value = 0, tol = 0.001"],
+    );
+    // Sung higher, its resonance where it was.
+    let sung = analyze_testkit::signal::sung(82.5, 1000.0, 300.0, 0.1, 2 * rate as usize, rate);
+    t.read(
+        "sung a fifth higher",
+        || {
+            let sung = sung.clone();
+            each(move |_, k| sung.get(k).copied().unwrap_or(0.0))
+        },
+        &["formant | | value = 0, tol = 20"],
+    );
+
+    // It knows when the ess is on: a second, then half a second in each second and a half.
+    let on = move |k: usize| (k % (3 * rate as usize / 2)) >= rate as usize && k < 9 * rate as usize / 2;
+    let led = |up: f64, back: f64| {
+        let mut gr = 0.0;
+        each(move |x, k| {
+            let (want, tau) = if on(k) { (6.0, up) } else { (0.0, back) };
+            gr = want + exp(-1.0 / (tau * r)) * (gr - want);
+            x * level(-gr)
+        })
+    };
+    t.read(
+        "6 dB off an ess, led by 20 ms and let go in 50",
+        move || led(0.020, 0.050),
+        &[
+            "attack | probe = \"ess\" | value = 20, tol_pct = 1",
+            "release | probe = \"ess\" | value = 50, tol_pct = 1",
         ],
     );
 }
