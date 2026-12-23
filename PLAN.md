@@ -244,8 +244,9 @@ move, never copied from one tool to another.
   measures, and `analyze-probe`. **C done 2026-12-22:** the self-test against known answers, and the eq,
   fet, opto and deess run through it in their own tests. Milestone 1 is done, so Drive's D5 and Crush's
   C4 no longer wait on it. **Milestone 2's half in libs done 2026-12-23:** `file-wav` writes 64-bit
-  float, and `analyze-probe` plays its probes by files. The other half is assay's own, its CLI. Next
-  after it: milestone 3, the scope's views.
+  float, and `analyze-probe` plays its probes by files. The other half is assay's own, its CLI. **Milestone 3's
+  half done 2026-12-23:** `analyze-probe`'s `view`. Next: milestone 4, the packs, which waits on Warren
+  for which one the synth parts belong to.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waits on

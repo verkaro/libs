@@ -122,16 +122,12 @@ impl<'a> Files<'a> {
     /// The mark, looked for in what came back of `name`.
     fn look(&mut self, name: &str, y: &[f64]) {
         let played = (analyze_bench::signal::MARK_SECS * self.rate as f64).round() as usize;
-        // Only as far as it's looked for, and what a filter leaves of nothing taken as nothing: numbers
-        // that small are slow to multiply, and made the search nine tenths of a run.
-        let near: Vec<f64> =
-            y[..self.head.len()].iter().map(|v| if v.abs() < 1e-30 { 0.0 } else { *v }).collect();
-        let found = align::find(&near, &self.head[..played], self.rate).filter(|f| f.ratio >= MARK_RATIO);
+        let found = find_mark(&y[..self.head.len()], &self.head[..played], self.rate);
         match (found, &self.late) {
             (None, _) => drop(self.astray.get_or_insert(format!("not found on {name}"))),
-            (Some(f), None) => self.late = Some((f.latency, name.to_string())),
-            (Some(f), Some((first, on))) if f.latency != *first => {
-                let said = format!("{first} samples late on {on}, and {} on {name}", f.latency);
+            (Some(at), None) => self.late = Some((at, name.to_string())),
+            (Some(at), Some((first, on))) if at != *first => {
+                let said = format!("{first} samples late on {on}, and {at} on {name}");
                 self.astray.get_or_insert(said);
             }
             _ => {}
@@ -216,6 +212,14 @@ impl Way for Files<'_> {
         };
         Ok(Between { mark, ringing: self.ringing.clone(), length: Some(length) })
     }
+}
+
+/// Where `mark` starts in `x`, which is no more of a file than it's looked for in.
+pub(crate) fn find_mark(x: &[f64], mark: &[f64], rate: u32) -> Option<usize> {
+    // What a filter leaves of nothing taken as nothing: numbers that small are slow to multiply, and made
+    // the search nine tenths of a run.
+    let near: Vec<f64> = x.iter().map(|v| if v.abs() < 1e-30 { 0.0 } else { *v }).collect();
+    align::find(&near, mark, rate).filter(|f| f.ratio >= MARK_RATIO).map(|f| f.latency)
 }
 
 /// `channels` as a new WAV of 64-bit float. Not waited for on the disk: it can be made again.

@@ -6,6 +6,13 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-probe`: `view`, any WAV looked at as on a scope and given as numbers (assay's milestone 3): `trace`
+  (from a time, a level crossed, or the sync mark), `xy`, `spectrum`, `bands` and `diff`, each a `View`: JSON, a
+  few lines in words, and what a front draws it from. It depends on `analyze-bands` now. A run reads as it
+  did. Added to; nothing for a tool to do.
+- `analyze-testkit`: `measure::Spectrum`, a spectrum through a `Window` with its peaks read between the bins and
+  told from the window's own skirt; `measure::phasor`; and `measure::matched` and `lateness`, two signals laid
+  over each other, moved (to a part of a sample) and scaled to fit. Added to; nothing for a tool to do.
 - `analyze-probe`: by files as well as in-process (assay's milestone 2). `run_files` plays each probe
   through whatever reads one WAV and writes another; `make_files` and `measure_files` do it in two halves.
   A spec may have a `[process]`: `command`, `mark`, `latency_samples`, `channels`. `Plan::reading` reads with

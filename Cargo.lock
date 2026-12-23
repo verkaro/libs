@@ -96,6 +96,7 @@ version = "0.1.0"
 name = "analyze-probe"
 version = "0.1.0"
 dependencies = [
+ "analyze-bands",
  "analyze-bench",
  "analyze-defects",
  "analyze-loudness",

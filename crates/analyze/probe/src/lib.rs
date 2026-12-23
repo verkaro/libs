@@ -14,6 +14,8 @@
 //! - [`Report`]: every reading with its method, its floor and its verdict, as JSON.
 //! - [`self_test`]: whether any of that is to be trusted: the engine on processes whose answers are
 //!   known, a row for each, with how far off it was (session C, 2026-12-22).
+//! - [`view`]: any file looked at as on a scope, as numbers: a trace from a trigger, one file against
+//!   another, a spectrum, bands, and what's left of one when another is taken from it (milestone 3).
 //!
 //! **Three verdicts.** Pass, fail, and invalid: the number can't be trusted here, which isn't the same
 //! as wrong. A reading under its own floor passes a ceiling that's above the floor, fails an
@@ -53,6 +55,7 @@ mod read;
 mod report;
 mod self_test;
 mod spec;
+pub mod view;
 mod way;
 
 pub use files::{Ask, make_files, measure_files, run_files};
