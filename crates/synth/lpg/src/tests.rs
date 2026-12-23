@@ -264,6 +264,71 @@ fn assays_engine_says_a_trigger_gives_the_same_bits() {
     }
 }
 
+/// For assay's engine: its light held.
+struct Lit([Lpg; 2], f64, Mode);
+
+impl Rig for Lit {
+    fn process(&mut self, x: &mut [f64]) {
+        x.iter_mut().for_each(|v| *v = self.0[0].run(*v, self.1, self.2));
+    }
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        for (g, x) in self.0.iter_mut().zip([l, r]) {
+            x.iter_mut().for_each(|v| *v = g.run(*v, self.1, self.2));
+        }
+    }
+    fn gr_db(&self) -> f64 {
+        0.0
+    }
+}
+
+/// assay's `synth` pack on each mode with the light held at full, a quarter and a twentieth, against the design's
+/// arithmetic: a two-pole low-pass, flat to its cutoff, from 20 Hz to 20 kHz as the level goes, and a gain of
+/// the level to the power 1.5. Then broken on purpose: the light a tenth out, a gain that steps by the block
+/// and a tail that's no number. How long it takes to shut is the other tests'.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use analyze_testkit::rigs::{Broken, Fault};
+    let plan = |mode: Mode, level: f64| {
+        let bent = |hz: f64| libm::tan(std::f64::consts::PI * hz / R);
+        let curve: String = [50.0, 200.0, 1_000.0, 4_000.0, 15_000.0]
+            .iter()
+            .map(|&hz| {
+                let w = bent(hz) / bent(20.0 + 19_980.0 * level);
+                let low = 1.0 / libm::sqrt(1.0 + w.powi(4));
+                let gain = libm::pow(level, 1.5);
+                let out = match mode {
+                    Mode::LowPass => low,
+                    Mode::Vca => gain,
+                    Mode::Both => low * gain,
+                };
+                format!("[{hz}, {}],", db(out))
+            })
+            .collect();
+        let text = format!(
+            "schema = 1\nname = \"{mode:?}, lit {level}\"\nrate = {RATE}\npack = \"synth\"\n\
+             [stated]\ncurve = [{curve}]\n"
+        );
+        Plan::from_toml(&text).unwrap()
+    };
+    let lit = |mode: Mode, level: f64| Lit([Lpg::new(R); 2], level, mode);
+    for mode in MODES {
+        for level in [1.0, 0.25, 0.05] {
+            analyze_probe::run(&plan(mode, level), || lit(mode, level)).must_pass();
+        }
+    }
+    if std::env::var_os("FAMILY_SLOW").is_none() {
+        eprintln!("the broken ones skipped: slow, set FAMILY_SLOW=1 to run them");
+        return;
+    }
+    let both = plan(Mode::Both, 0.25);
+    let off = analyze_probe::run(&both, || lit(Mode::Both, 0.275));
+    assert_eq!(off.not_passed(), ["response"]);
+    for (fault, by) in [(Fault::Zipper, "blocks"), (Fault::Quiet, "finite")] {
+        let report = analyze_probe::run(&both.only(by), || Broken::new(lit(Mode::Both, 0.25), fault));
+        assert_eq!(report.not_passed(), [by], "{fault:?}");
+    }
+}
+
 /// What it costs, printed and never judged: `cargo test -p synth-lpg cost -- --nocapture`.
 #[test]
 fn cost_a_sample() {

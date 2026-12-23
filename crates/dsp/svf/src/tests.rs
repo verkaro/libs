@@ -104,6 +104,44 @@ fn each_way_has_its_own_curve() {
     assert!(left < 1e-6, "{left}");
 }
 
+/// assay's `synth` pack on each way out, held to the same textbook curve. Then broken on purpose: a cutoff a
+/// twentieth out, a gain that steps by the block and a tail that's no number, each failing by its own check.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use rigs::{Broken, Fault};
+    let (cutoff, q) = (1_000.0, 2.0);
+    let bent = |hz: f64| libm::tan(PI * hz / f64::from(RATE));
+    let plan = |i: usize| {
+        let curve: String = [50.0, 250.0, 700.0, 1_500.0, 4_000.0, 16_000.0]
+            .iter()
+            .map(|&hz| {
+                let w = bent(hz) / bent(cutoff);
+                let top = [1.0, w, w * w, (1.0 - w * w).abs()][i];
+                format!("[{hz}, {}],", 20.0 * libm::log10(top / libm::hypot(1.0 - w * w, w / q)))
+            })
+            .collect();
+        let text = format!(
+            "schema = 1\nname = \"{}\"\nrate = {RATE}\npack = \"synth\"\n[stated]\ncurve = [{curve}]\n",
+            WAYS[i].0
+        );
+        Plan::from_toml(&text).unwrap()
+    };
+    for (i, (_, pick)) in WAYS.into_iter().enumerate() {
+        analyze_probe::run(&plan(i), || Still::new(coef(cutoff, q), pick)).must_pass();
+    }
+    if std::env::var_os("FAMILY_SLOW").is_none() {
+        eprintln!("the broken ones skipped: slow, set FAMILY_SLOW=1 to run them");
+        return;
+    }
+    let low = |hz: f64| Still::new(coef(hz, q), WAYS[0].1);
+    let off = analyze_probe::run(&plan(0), || low(cutoff * 1.05));
+    assert_eq!(off.not_passed(), ["response"]);
+    for (fault, by) in [(Fault::Zipper, "blocks"), (Fault::Quiet, "finite")] {
+        let report = analyze_probe::run(&plan(0).only(by), || Broken::new(low(cutoff), fault));
+        assert_eq!(report.not_passed(), [by], "{fault:?}");
+    }
+}
+
 /// Cutoffs swung by a full-scale sine of `hz` over the ten octaves from 20 Hz to 20 kHz.
 fn swung(hz: f64) -> impl Fn(usize) -> f64 {
     move |n| {

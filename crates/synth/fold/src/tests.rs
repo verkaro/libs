@@ -213,6 +213,73 @@ fn assays_engine_reads_what_folds_back_the_same() {
     }
 }
 
+/// assay's `synth` pack on each curve, a full sine in and a gain of 3, held to arithmetic: the harmonics of the
+/// folded sine are its Fourier series, worked out here from the curve itself, and the averaging takes each down
+/// as a sample-long mean does, by `sinc(f / rate)`, before those over half the rate fold. That takes the sine
+/// for straight between samples, so half a dB is allowed. Then broken on purpose: with nothing averaged, with DC and with a gain that steps by the block.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use analyze_testkit::rigs::{Broken, Fault};
+    const GAIN: f64 = 3.0;
+    let (rate, hz) = (f64::from(RATE), 995.0);
+    let plan = |curve: Curve| {
+        // The `n`th harmonic, by a sum round the cycle, and what the averaging leaves of it.
+        let of = |n: usize| {
+            const N: usize = 1 << 16;
+            let at = |k: usize| 2.0 * PI * (k as f64 + 0.5) / N as f64;
+            let sum: f64 =
+                (0..N).map(|k| plain(curve, GAIN * libm::sin(at(k))) * libm::sin(n as f64 * at(k))).sum();
+            let x = PI * n as f64 * hz / rate;
+            (2.0 * sum / N as f64 * libm::sin(x) / x).abs()
+        };
+        let first = of(1);
+        // Those over half the rate that come down where they're heard: only odd ones, with no bias.
+        let heard = |n: &usize| {
+            let f = (*n as f64 * hz) % rate;
+            f.min(rate - f) < 20_000.0
+        };
+        let folds = (49..400).step_by(2).filter(heard).map(of).fold(0.0, f64::max) / first;
+        let own = libm::sqrt((3..49).step_by(2).map(|n| of(n).powi(2)).sum::<f64>()) / first;
+        println!("{curve:?}: {:.2} dB, {:.1} folded, {:.2} THD", db(first), db(folds), db(own));
+        let text = format!(
+            "schema = 1\nname = \"{curve:?}\"\nrate = {RATE}\npack = \"synth\"\n[stated]\nhz = {hz}\n\
+             level_dbfs = {}\naliasing_db = {}\nthd_db = {}\ndc_fs = 1e-6\n",
+            db(first),
+            db(folds).max(-200.0) + 0.5,
+            db(own) + 0.1
+        );
+        Plan::from_toml(&text).unwrap()
+    };
+    for curve in CURVES {
+        let report = analyze_probe::run(&plan(curve), || Still([Fold::new(curve); 2], GAIN));
+        report.outcomes.iter().for_each(|o| println!("{curve:?}: {}", o.line()));
+        report.must_pass();
+    }
+    if std::env::var_os("FAMILY_SLOW").is_none() {
+        eprintln!("the broken ones skipped: slow, set FAMILY_SLOW=1 to run them");
+        return;
+    }
+    struct Bare;
+    impl Rig for Bare {
+        fn process(&mut self, x: &mut [f64]) {
+            x.iter_mut().for_each(|v| *v = plain(Curve::Tri, GAIN * *v));
+        }
+        fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+            self.process(l);
+            self.process(r);
+        }
+        fn gr_db(&self) -> f64 {
+            0.0
+        }
+    }
+    let tri = plan(Curve::Tri);
+    assert_eq!(analyze_probe::run(&tri.only("aliasing"), || Bare).not_passed(), ["aliasing"]);
+    for (fault, by) in [(Fault::Dc, "dc"), (Fault::Zipper, "blocks")] {
+        let make = || Broken::new(Still([Fold::new(Curve::Tri); 2], GAIN), fault);
+        assert_eq!(analyze_probe::run(&tri.only(by), make).not_passed(), [by], "{fault:?}");
+    }
+}
+
 /// What folds back below 20 kHz, dB under the loudest harmonic there is: a fold can leave its own
 /// tone's fundamental as near nothing as it likes.
 fn folded(y: &[f64], hz: f64) -> f64 {
