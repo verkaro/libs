@@ -1,0 +1,33 @@
+[package]
+name = "synth-lpg"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A low-pass gate: a vactrol's light and slow fade, closing a low-pass and a gain together"
+
+[dependencies]
+dsp-control.workspace = true
+dsp-svf.workspace = true
+libm.workspace = true
+synth-env.workspace = true
+synth-ladder.workspace = true
+synth-osc.workspace = true
+
+[dev-dependencies]
+analyze-probe.workspace = true
+analyze-testkit.workspace = true
+core-keep.workspace = true
+core-rng.workspace = true
+dsp-biquad.workspace = true
+dsp-resample.workspace = true
+file-wav.workspace = true
+synth-clock.workspace = true
+synth-cv.workspace = true
+synth-fold.workspace = true
+synth-random.workspace = true
+
+# Its checks run with the crate's.
+[[example]]
+name = "sketches"
+test = true

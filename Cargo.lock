@@ -1336,6 +1336,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "synth-lpg"
+version = "0.1.0"
+dependencies = [
+ "analyze-probe",
+ "analyze-testkit",
+ "core-keep",
+ "core-rng",
+ "dsp-biquad",
+ "dsp-control",
+ "dsp-resample",
+ "dsp-svf",
+ "file-wav",
+ "libm",
+ "synth-clock",
+ "synth-cv",
+ "synth-env",
+ "synth-fold",
+ "synth-ladder",
+ "synth-osc",
+ "synth-random",
+]
+
+[[package]]
 name = "synth-osc"
 version = "0.1.0"
 dependencies = [

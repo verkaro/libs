@@ -377,6 +377,9 @@ Written for lunchbox, 2026-12-22 on, not moved (`BRIEF-lunchbox-libs.md`, in `de
   Filter Design*), in the arithmetic `dsp-dynamics`' de-esser had to itself, which stands on it now.
 - `crates/synth/fold` (`synth-fold`): a wavefolder, over `dsp-drive`'s `curve`: its triangle fold, the
   sine fold written for this, and the averaging Drive had to itself, which both call now.
+- `crates/synth/lpg` (`synth-lpg`): a low-pass gate, after what a Buchla 292 and its vactrols are commonly
+  said to do; the cell's fade is the textbook's for a photoconductor, over `dsp-svf` and `synth-ladder`'s
+  `coef`.
 
 `jack-play`'s MIDI input, 2026-12-14, for solana and mogi: written here, the callback after
 `jack-midi`'s.

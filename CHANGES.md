@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-lpg`: a new crate, a low-pass gate, `Lpg`: a `Vactrol`, quick to light and slow to fade, closing a
+  low-pass, a gain or both (`BRIEF-lunchbox-libs.md`, step S9; for lunchbox). `cargo run -p synth-lpg
+  --example sketches -- OUT` writes five sketches made of the synth parts. Nothing for a tool to do.
 - `synth-fold`: a new crate, a wavefolder, `Fold`, triangle or sine, its gain and bias free to move every
   sample, half a sample late (`BRIEF-lunchbox-libs.md`, step S8; for lunchbox). Nothing for a tool to do.
 - `dsp-drive`: `curve::sine_fold` and `sine_fold_anti`, for it, and `curve::average`, the averaging that
