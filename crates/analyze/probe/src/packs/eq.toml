@@ -1,0 +1,47 @@
+schema = 1
+name = "eq"
+about = "What passes sound through the same whatever its level and whenever it comes: an equalizer, a filter, a tilt."
+by_hand = [
+    "every control glides when it's moved, with no click and no step",
+    "out, it's the input to the bit",
+]
+
+[states.curve]
+about = "its response from its own design, [[Hz, dB], ...]"
+needed = true
+[states.phase]
+about = "its phase from the same design, [[Hz, degrees], ...]"
+[states.latency_samples]
+about = "how late it is: 0 for one that's all bells and shelves. One that takes the top or bottom away is late by nature, and linear phase says how late"
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "linear"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "response"
+expect = { curve = "$curve", tol = 0.01 }
+[[check]]
+measure = "phase"
+expect = { curve = "$phase", tol = 0.1 }
+[[check]]
+measure = "latency"
+expect = { value = "$latency_samples", tol = 0.01 }
+[[check]]
+measure = "dc"
+at_dbfs = -6
+expect = { value = 0, tol = 1e-6 }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

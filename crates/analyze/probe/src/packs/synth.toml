@@ -1,0 +1,64 @@
+schema = 1
+name = "synth"
+about = "A part of a synthesizer: an oscillator, a function generator, a clock, a random source, a filter, a wavefolder, a low-pass gate. Most make a signal and take none, so what's played is only how long they run; what each one promises is what it states."
+# Full scale, so what a source makes reads as its own level.
+ceiling_dbfs = 0
+by_hand = [
+    "its own promises: a clock's edges, a contour's times, a random source's spread, by tests in its crate",
+    "its controls are a list that passes dsp-control's check",
+]
+
+[states.hz]
+about = "a source's pitch. For what folds back, one where that misses its harmonics: 115, 445, 995 or 4195"
+[states.level_dbfs]
+about = "its fundamental's level at its pitch, hz: read there, so one that's out of tune fails"
+[states.aliasing_db]
+about = "the most of anything that isn't its harmonic at that pitch, against its fundamental, from the figures for its shape"
+[states.heard_to_hz]
+about = "nothing that folds back over this is counted"
+default = 20000
+[states.dc_fs]
+about = "the DC it may make at that pitch"
+[states.thd_db]
+about = "the most its harmonics may be, for a sine"
+[states.curve]
+about = "a filter's response from its own design, [[Hz, dB], ...]"
+[states.quiet_dbfs]
+about = "the level a filter's response is read at: under where it bends, if it does"
+default = -40
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "gain"
+at_hz = "$hz"
+at_dbfs = 0
+expect = { value = "$level_dbfs", tol = 0.1 }
+[[check]]
+measure = "aliasing"
+at_hz = "$hz"
+at_dbfs = 0
+below_hz = "$heard_to_hz"
+expect = { max = "$aliasing_db" }
+[[check]]
+measure = "thd"
+at_hz = "$hz"
+at_dbfs = 0
+expect = { max = "$thd_db" }
+[[check]]
+measure = "dc"
+at_hz = "$hz"
+at_dbfs = 0
+expect = { value = 0, tol = "$dc_fs" }
+[[check]]
+measure = "response"
+method = "stepped"
+at_dbfs = "$quiet_dbfs"
+expect = { curve = "$curve", tol = 0.1 }

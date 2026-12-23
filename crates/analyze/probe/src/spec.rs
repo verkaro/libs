@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::pack::{Pack, Packed, in_process_only};
+
 /// A spec file, `schema = 1`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
@@ -11,7 +13,9 @@ pub struct Plan {
     /// The loudest any probe is played, dBFS (the torture set apart): −1 unless the spec says.
     pub ceiling_dbfs: f64,
     pub process: Process,
+    /// The pack's checks, those of the spec's in their places, and then the rest of the spec's.
     pub checks: Vec<Check>,
+    pub pack: Option<Packed>,
 }
 
 /// `[process]`: what's measured, for a process that isn't a unit in a test. In-process only
@@ -81,10 +85,12 @@ struct Written {
     schema: u32,
     name: String,
     rate: u32,
-    #[serde(default = "minus_one")]
-    ceiling_dbfs: f64,
+    ceiling_dbfs: Option<f64>,
+    pack: Option<String>,
+    stated: Option<toml::Table>,
     #[serde(default)]
     process: Process,
+    #[serde(default)]
     check: Vec<toml::Spanned<Check>>,
 }
 
@@ -132,6 +138,9 @@ pub struct Check {
     /// Why the expectation is what it is: printed in the report.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// It's its spec's pack's, and not the spec's own.
+    #[serde(skip)]
+    pub from_pack: bool,
 }
 
 /// What a check expects, in the measure's own unit.
@@ -537,6 +546,12 @@ impl Measure {
 }
 
 impl Check {
+    /// What it measures and where, and nothing of what's expected.
+    pub(crate) fn place(&self) -> Check {
+        let expect = Expect::Holds(true);
+        Check { probe: Some(self.on()), expect, why: None, from_pack: false, ..self.clone() }
+    }
+
     /// The keys that were given.
     fn given(&self) -> Vec<&'static str> {
         [
@@ -680,11 +695,13 @@ impl Plan {
                     secs: None,
                     expect: Expect::Read(at.clone()),
                     why: None,
+                    from_pack: false,
                 });
             }
         }
         let name = "a reading, nothing expected".into();
-        Plan { name, rate, ceiling_dbfs: ceiling, process: Process::default(), checks }.sound(|_| None)
+        Plan { name, rate, ceiling_dbfs: ceiling, process: Process::default(), checks, pack: None }
+            .sound(|_| None)
     }
 
     /// Whether it could be measured. `line` is where a check was written.
@@ -706,6 +723,27 @@ impl Plan {
         Ok(self)
     }
 
+    /// The plan with only its checks of `measure`: what a fault is meant to be found out by, without the
+    /// time the rest take.
+    pub fn only(&self, measure: &str) -> Plan {
+        let mut plan = self.clone();
+        plan.checks.retain(|c| c.measure.name() == measure);
+        plan
+    }
+
+    /// The plan by files: without what of its pack's can only be seen in-process, said to be left out.
+    pub(crate) fn by_files(&self) -> Plan {
+        let mut plan = self.clone();
+        if let Some(pack) = &mut plan.pack {
+            let (out, checks) =
+                plan.checks.into_iter().partition(|c| c.from_pack && in_process_only(c.measure));
+            plan.checks = checks;
+            let why = "it can't be seen in a file: the unit's own tests show it";
+            pack.left_out.extend(Vec::<Check>::into_iter(out).map(|c| (word(c.measure), why.to_string())));
+        }
+        plan
+    }
+
     /// A spec read. Refused, with the line, for a word it doesn't know, a key its measure has no use
     /// for, or anything that couldn't be measured.
     pub fn from_toml(text: &str) -> Result<Plan, String> {
@@ -715,8 +753,24 @@ impl Plan {
         }
         let lines: Vec<usize> =
             w.check.iter().map(|c| 1 + text[..c.span().start].matches('\n').count()).collect();
-        let checks = w.check.into_iter().map(toml::Spanned::into_inner).collect();
-        let Written { name, rate, ceiling_dbfs, process, .. } = w;
-        Plan { name, rate, ceiling_dbfs, process, checks }.sound(|n| lines.get(n).copied())
+        let own: Vec<Check> = w.check.into_iter().map(toml::Spanned::into_inner).collect();
+        let Written { name, rate, ceiling_dbfs, pack, stated, process, .. } = w;
+        let plan = |checks, pack, ceiling: Option<f64>| {
+            let ceiling_dbfs = ceiling_dbfs.or(ceiling).unwrap_or(minus_one());
+            Plan { name: name.clone(), rate, ceiling_dbfs, process: process.clone(), checks, pack }
+        };
+        let Some(pack) = pack else {
+            if stated.is_some() {
+                return Err("[stated] is for a pack, and there's none: pack = \"...\"".into());
+            }
+            return plan(own, None, None).sound(|n| lines.get(n).copied());
+        };
+        let pack = Pack::named(&pack)?;
+        // The spec's own first, as they're written, so what's wrong with one has its line.
+        if !own.is_empty() {
+            plan(own.clone(), None, pack.ceiling_dbfs).sound(|n| lines.get(n).copied())?;
+        }
+        let (checks, packed) = pack.with(&stated.unwrap_or_default(), own)?;
+        plan(checks, Some(packed), pack.ceiling_dbfs).sound(|_| None)
     }
 }

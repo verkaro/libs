@@ -368,3 +368,69 @@ fn cost_a_sample() {
         });
     }
 }
+
+/// assay's `synth` pack on a sine, a saw and a square at twice 48 kHz, held to arithmetic: a saw's own tone
+/// is 2/π, a square's 4/π, and a jump rounded over two samples has its `n`th harmonic, `f` high, at
+/// `sinc²(f / rate) / n`. What folds under 20 kHz is loudest from just over the rate less that. Then broken
+/// on purpose: with nothing rounded, out of tune, and with DC, each fails by its own check.
+#[test]
+fn the_pack_passes_and_a_broken_one_is_named() {
+    use analyze_testkit::rigs::{Broken, Fault};
+    use std::f64::consts::PI;
+    let (rate, hz) = (96_000.0, 995.0);
+    let folds = |odd: bool| {
+        let of = |n: usize| {
+            let x = PI * n as f64 * hz / rate;
+            (libm::sin(x) / x).powi(2) / n as f64
+        };
+        // Those over half the rate, and where each comes down.
+        let heard = |n: &usize| {
+            let f = (*n as f64 * hz) % rate;
+            (n % 2 == 1 || !odd) && f.min(rate - f) < 20_000.0
+        };
+        let loudest = (49..2000).filter(heard).map(of).fold(0.0, f64::max);
+        db(loudest / of(1))
+    };
+    let plan = |level: f64, folded: f64| {
+        let text = format!(
+            "schema = 1\nname = \"a source\"\nrate = 96000\npack = \"synth\"\n[stated]\nhz = {hz}\n\
+             level_dbfs = {}\naliasing_db = {}\ndc_fs = 1e-6\n",
+            db(level),
+            folded + 0.1
+        );
+        analyze_probe::Plan::from_toml(&text).unwrap()
+    };
+    let made = |shape: Shape, hz: f64| {
+        let mut o = Osc::new(0.0);
+        Source(move || o.next(shape, hz / rate))
+    };
+    let shapes = [
+        (Shape::Sine, 1.0, -200.0),
+        (Shape::Saw, 2.0 / PI, folds(false)),
+        (Shape::Pulse(0.5), 4.0 / PI, folds(true)),
+    ];
+    for (shape, level, folded) in shapes {
+        println!("{shape:?}: {folded:.1} dB of folding allowed");
+        analyze_probe::run(&plan(level, folded), || made(shape, hz)).must_pass();
+    }
+    if std::env::var_os("FAMILY_SLOW").is_none() {
+        eprintln!("the broken ones skipped: slow, set FAMILY_SLOW=1 to run them");
+        return;
+    }
+    let saw = plan(2.0 / PI, folds(false));
+    let bare = || {
+        let mut p = 0.0;
+        Source(move || {
+            p = (p + hz / rate) % 1.0;
+            2.0 * p - 1.0
+        })
+    };
+    // What comes down on nothing at all is DC.
+    assert_eq!(analyze_probe::run(&saw, bare).not_passed(), ["aliasing", "dc"]);
+    let off = analyze_probe::run(&saw.only("gain"), || made(Shape::Saw, hz * 1.01));
+    assert_eq!(off.not_passed(), ["gain"]);
+    for (fault, by) in [(Fault::Dc, "dc"), (Fault::Zipper, "blocks")] {
+        let report = analyze_probe::run(&saw.only(by), || Broken::new(made(Shape::Saw, hz), fault));
+        assert_eq!(report.not_passed(), [by], "{fault:?}");
+    }
+}

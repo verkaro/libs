@@ -341,7 +341,7 @@ and gives the same bits on every machine.
   runs, its mics moved while it does), the measurements (tone, THD, products, nulls, a spectrum
   through a window with the peaks in it, two signals lined up and one taken from the other), and the
   checks every shaping unit passes (`rigs`: the same bits at any block size, finite, no click on
-  a held key).
+  a held key; and `Broken`, a unit with a fault put in, to prove a check finds it).
 - `analyze-probe`: a process measured against a written spec, for assay and for any unit's tests:
   a list of checks in TOML, each a measure, where to read it and what to expect; the probes played
   through the process; what it is found first (finite, linear, the same later, how late), so a
@@ -351,7 +351,8 @@ and gives the same bits on every machine.
   front, for any program that reads one file and writes another. Its `self_test` reads processes
   whose answers are known, and says how far off each was. Its `view` looks at any WAV as a scope
   does, and gives numbers: a trace from a trigger, one file against another, a spectrum, bands every
-  10 ms, and what's left of one file when another is taken from it.
+  10 ms, and what's left of one file when another is taken from it. A `Pack` is what every unit of a kind
+  should pass (`eq`, `compressor`, `distortion`, `synth`): a spec names one and states its own figures.
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,
   and the unit's captures and a model's reduced the same way to figures, pictures as data,

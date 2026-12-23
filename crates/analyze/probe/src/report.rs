@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value, json};
 
-use crate::Gates;
 use crate::spec::{Check, Expect, Mark, Point, Process, word};
+use crate::{Gates, Packed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -242,6 +242,7 @@ impl Outcome {
         }
         put("expect", expect);
         put("why", why);
+        put("from_pack", self.check.as_ref().is_some_and(|c| c.from_pack).then(|| json!(true)));
         put("verdict", Some(json!(self.verdict)));
         Value::Object(m)
     }
@@ -256,6 +257,8 @@ pub struct Report {
     pub way: &'static str,
     pub process: Process,
     pub gates: Gates,
+    /// The spec's pack, with what of it wasn't checked.
+    pub pack: Option<Packed>,
     pub outcomes: Vec<Outcome>,
     /// What whoever ran it has to say of the run, put in the report after `engine`: a tool's version, the
     /// spec's file.
@@ -291,6 +294,13 @@ impl Report {
             (0, _) => 2,
             _ => 1,
         }
+    }
+
+    /// The names of the checks that didn't pass, so a test can hold a broken unit to being found out by
+    /// the right one.
+    pub fn not_passed(&self) -> Vec<&str> {
+        let bad = |o: &&Outcome| matches!(o.verdict, Verdict::Fail | Verdict::Invalid);
+        self.outcomes.iter().filter(bad).map(|o| o.name.as_str()).collect()
     }
 
     /// For a test: panics with every check that didn't pass, and what the process was found to be.
@@ -350,6 +360,12 @@ impl Serialize for Report {
         all.insert("name".into(), json!(self.name));
         all.insert("rate".into(), json!(self.rate));
         all.insert("process".into(), process.into());
+        if let Some(p) = &self.pack {
+            let left: Vec<Value> =
+                p.left_out.iter().map(|(m, why)| json!({ "measure": m, "why": why })).collect();
+            let pack = json!({ "name": p.name, "stated": p.stated, "left_out": left, "by_hand": p.by_hand });
+            all.insert("pack".into(), pack);
+        }
         all.insert("checks".into(), checks.into());
         all.insert("summary".into(), summary.into());
         all.serialize(s)

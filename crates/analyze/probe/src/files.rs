@@ -264,6 +264,7 @@ pub fn run_files(
     keep: bool,
     mut process: impl FnMut(&Path, &Path) -> io::Result<()>,
 ) -> io::Result<Report> {
+    let plan = &plan.by_files();
     let (dir, rate, mut n) = (dir.as_ref(), plan.rate, 0);
     let each = move |_: &str, x: &[Vec<f64>]| {
         n += 1;
@@ -341,7 +342,7 @@ const NOTE: &str = "Put each probe through the process, into another folder unde
 /// on one that isn't, and what either was played is made.
 pub fn make_files(ask: &Ask, dir: impl AsRef<Path>) -> io::Result<PathBuf> {
     let refused = |said: String| io::Error::new(io::ErrorKind::InvalidInput, said);
-    let (dir, plan) = (dir.as_ref(), ask.plan().map_err(refused)?);
+    let (dir, plan) = (dir.as_ref(), ask.plan().map_err(refused)?.by_files());
     fs::create_dir(dir).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", dir.display())))?;
     let (mut made, mut names) = (vec![], BTreeMap::new());
     let bent = |v: f64| v + 0.2 * v * v - 0.2 * v * v * v;
@@ -388,7 +389,7 @@ pub fn measure_files(manifest: impl AsRef<Path>, out: impl AsRef<Path>) -> io::R
     if m.schema != 1 {
         return Err(refused(format!("schema {} isn't one this reads: 1 is", m.schema)));
     }
-    let plan = m.ask.plan().map_err(&refused)?;
+    let plan = m.ask.plan().map_err(&refused)?.by_files();
     let dir = path.parent().unwrap_or(Path::new("."));
     let each = |name: &str, x: &[Vec<f64>]| {
         let made = m.probes.iter().find(|p| p.probe == name);

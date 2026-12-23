@@ -96,6 +96,7 @@ pub(crate) fn run_way(plan: &Plan, way: &mut dyn Way) -> Result<Report, String> 
         way: "in-process",
         process: plan.process.clone(),
         gates: run.gates,
+        pack: plan.pack.clone(),
         outcomes,
         also: Default::default(),
     })

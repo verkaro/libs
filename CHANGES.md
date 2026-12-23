@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-probe`: packs, what every unit of a kind should pass (assay's milestone 4, its first part): `eq`,
+  `compressor`, `distortion` and `synth`. A spec names one, `pack = "eq"`, and states the unit's own figures in
+  `[stated]`; its own checks may take the pack's places, a looser one only with a `why`. What wasn't checked is
+  in the report. `Pack`, `Packed` and `State` are new, `Plan` and `Report` have a `pack`, `Check` a `from_pack`,
+  `Report::not_passed` names what failed or couldn't be read, and `Plan::only` keeps one measure's checks. A spec
+  with no pack reads as it did. Nothing for a tool to do unless it writes a `Plan`, a `Check` or a `Report` out in full.
+- `analyze-testkit`: `rigs::Broken`, a unit with a `Fault` put in it on purpose, to prove a check finds it.
+  Added to; nothing for a tool to do.
 - `analyze-probe`: `view`, any WAV looked at as on a scope and given as numbers (assay's milestone 3): `trace`
   (from a time, a level crossed, or the sync mark), `xy`, `spectrum`, `bands` and `diff`, each a `View`: JSON, a
   few lines in words, and what a front draws it from. It depends on `analyze-bands` now. A run reads as it

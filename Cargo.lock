@@ -426,6 +426,7 @@ dependencies = [
 name = "dsp-drive"
 version = "0.1.0"
 dependencies = [
+ "analyze-probe",
  "analyze-testkit",
  "core-units",
  "dsp-biquad",
@@ -1307,10 +1308,12 @@ name = "synth-ladder"
 version = "0.1.0"
 dependencies = [
  "analyze-pitch",
+ "analyze-probe",
  "analyze-testkit",
  "core-scratch",
  "dsp-resample",
  "file-wav",
+ "libm",
  "synth-osc",
 ]
 

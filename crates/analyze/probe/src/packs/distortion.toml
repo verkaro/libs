@@ -1,0 +1,66 @@
+schema = 1
+name = "distortion"
+about = "What bends a sound on purpose, more the louder it is: a drive, a clipper, a folder. Harmonics are the effect, and what folds back isn't."
+by_hand = [
+    "distortion rises with level all the way, unless it's a folder",
+    "every control glides when it's moved, with no click and no step",
+    "out, it's the input to the bit",
+]
+
+[states.quiet_dbfs]
+about = "a level so far under the knee that it's clean: a whole number of dBFS, -80 or over"
+default = -60
+[states.quiet_db]
+about = "the gain at quiet_dbfs"
+default = 0
+[states.symmetric_at_dbfs]
+about = "if its curve is the same both ways up, a level over the knee: it makes only odd harmonics there"
+[states.loud_dbfs]
+about = "a level over the knee, for its DC and for what folds back"
+default = -6
+[states.heard_to_hz]
+about = "nothing that folds back over this is counted: a half-band filter's own band is there (Drive's brief)"
+default = 20000
+[states.dc_fs]
+about = "the DC it may make at loud_dbfs: more than nothing only for a lopsided curve"
+default = 1e-6
+[states.memoryless_hz]
+about = "if it's a curve and nothing else, with no filter round it, a tone it draws no loop on"
+
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "deterministic"
+expect = { holds = true }
+[[check]]
+measure = "blocks"
+expect = { holds = true }
+[[check]]
+measure = "time_invariant"
+expect = { holds = true }
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = "$quiet_dbfs"
+expect = { value = "$quiet_db", tol = 0.05 }
+[[check]]
+measure = "aliasing"
+at_dbfs = "$loud_dbfs"
+below_hz = "$heard_to_hz"
+expect = { max = -90 }
+[[check]]
+measure = "even_odd"
+at_dbfs = "$symmetric_at_dbfs"
+expect = { max = -100 }
+[[check]]
+measure = "dc"
+at_dbfs = "$loud_dbfs"
+expect = { value = 0, tol = "$dc_fs" }
+[[check]]
+measure = "hysteresis"
+at_hz = "$memoryless_hz"
+expect = { max = 1e-6 }
+[[check]]
+measure = "clicks"
+expect = { value = 0, tol = 0 }

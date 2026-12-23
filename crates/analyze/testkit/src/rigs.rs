@@ -20,6 +20,65 @@ pub trait Unit {
     fn gr_db(&self) -> f64;
 }
 
+/// What can go wrong with a unit, done on purpose: a check that passes on [`Broken`] isn't checking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// A sample 40 dB down put in, eight times a second at 48 kHz.
+    Click,
+    /// A gain that's 0.1% more in every other block it's handed.
+    Zipper,
+    /// Not a number, for anything as quiet as a tail dying away.
+    Quiet,
+    /// A thousandth of full scale added.
+    Dc,
+    /// A little of the cube, with nothing done about what folds.
+    Folds,
+}
+
+/// A unit with a [`Fault`] after it.
+pub struct Broken<U> {
+    unit: U,
+    fault: Fault,
+    /// Samples so far, and blocks.
+    at: (usize, usize),
+}
+
+impl<U: Unit> Broken<U> {
+    pub fn new(unit: U, fault: Fault) -> Broken<U> {
+        Broken { unit, fault, at: (0, 0) }
+    }
+
+    fn harm(&self, x: &mut [f64]) {
+        for (k, v) in x.iter_mut().enumerate() {
+            match self.fault {
+                Fault::Click if (self.at.0 + k) % 6000 == 3000 => *v += 0.01,
+                Fault::Zipper if self.at.1 % 2 == 1 => *v *= 1.001,
+                Fault::Quiet if *v != 0.0 && v.abs() < 1e-14 => *v = f64::NAN,
+                Fault::Dc => *v += 1e-3,
+                Fault::Folds => *v += 0.02 * *v * *v * *v,
+                _ => {}
+            }
+        }
+    }
+}
+
+impl<U: Unit> Unit for Broken<U> {
+    fn process(&mut self, x: &mut [f64]) {
+        self.unit.process(x);
+        self.harm(x);
+        self.at = (self.at.0 + x.len(), self.at.1 + 1);
+    }
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        self.unit.process2(l, r);
+        self.harm(l);
+        self.harm(r);
+        self.at = (self.at.0 + l.len(), self.at.1 + 1);
+    }
+    fn gr_db(&self) -> f64 {
+        self.unit.gr_db()
+    }
+}
+
 /// One level of the stepped sine: its input in dBFS and where to read it.
 #[derive(Clone, Copy, Debug)]
 pub struct Step {

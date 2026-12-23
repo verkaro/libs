@@ -17,6 +17,9 @@
 //! - [`view`]: any file looked at as on a scope, as numbers: a trace from a trigger, one file against
 //!   another, a spectrum, bands, and what's left of one when another is taken from it (milestone 3).
 //!
+//! - [`Pack`]: what every unit of a kind should pass, which a spec names and states its own figures for
+//!   (milestone 4, begun 2026-12-23).
+//!
 //! **Three verdicts.** Pass, fail, and invalid: the number can't be trusted here, which isn't the same
 //! as wrong. A reading under its own floor passes a ceiling that's above the floor, fails an
 //! expectation that's above it, and is otherwise invalid.
@@ -51,6 +54,7 @@
 
 mod files;
 mod gates;
+mod pack;
 mod read;
 mod report;
 mod self_test;
@@ -60,6 +64,7 @@ mod way;
 
 pub use files::{Ask, make_files, measure_files, run_files};
 pub use gates::{Gate, Gates};
+pub use pack::{Pack, Packed, State};
 pub use read::run;
 pub use report::{Outcome, Report, Verdict};
 pub use self_test::{Known, SELF_TEST_RATES, self_test};
