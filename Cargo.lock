@@ -1312,6 +1312,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "synth-fold"
+version = "0.1.0"
+dependencies = [
+ "analyze-probe",
+ "analyze-testkit",
+ "core-rng",
+ "dsp-control",
+ "dsp-drive",
+ "libm",
+]
+
+[[package]]
 name = "synth-ladder"
 version = "0.1.0"
 dependencies = [

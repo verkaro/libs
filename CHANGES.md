@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-22
 
+- `synth-fold`: a new crate, a wavefolder, `Fold`, triangle or sine, its gain and bias free to move every
+  sample, half a sample late (`BRIEF-lunchbox-libs.md`, step S8; for lunchbox). Nothing for a tool to do.
+- `dsp-drive`: `curve::sine_fold` and `sine_fold_anti`, for it, and `curve::average`, the averaging that
+  keeps a bent sound from folding back, which was `Drive`'s own. `Drive` calls it and gives the bits it did.
+  Nothing for a tool to do.
 - `dsp-svf`: a new crate, a two-pole state-variable filter: low, band, high and notch at once, its cutoff
   and Q free to move every sample (`BRIEF-lunchbox-libs.md`, step S7; for lunchbox). `dsp-dynamics`'
   `deess` runs on it, in place of a private one, and gives the bits it did, so that crate depends on this

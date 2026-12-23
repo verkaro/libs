@@ -21,10 +21,6 @@ const OVER: usize = 8;
 /// The lopsided curve's DC blocker, Hz.
 const HIGHPASS: f64 = 2.0;
 
-/// Two samples nearer than this are bent at their middle, where the antiderivative's difference
-/// would be mostly rounding.
-const NEAR: f64 = 1e-6;
-
 /// A filter state below this is set to exactly 0.
 const FLUSH: f64 = 1e-200;
 
@@ -228,18 +224,10 @@ impl Bend {
         }
     }
 
-    /// The curve's average over the straight line from `last` to `u` (first-order ADAA). `at_last`
-    /// is the antiderivative at `last`, if it's known; what it is at `u` is handed back, if it was
-    /// needed.
+    /// [`curve::average`] of this curve at `k`.
     #[inline]
     fn average(&self, k: f64, last: f64, at_last: Option<f64>, u: f64) -> (f64, Option<f64>) {
-        let d = u - last;
-        if d.abs() < NEAR {
-            return (self.f(k, 0.5 * (u + last)), None);
-        }
-        let at = self.anti(k, u);
-        let before = at_last.unwrap_or_else(|| self.anti(k, last));
-        ((at - before) / d, Some(at))
+        curve::average(|x| self.f(k, x), |x| self.anti(k, x), last, at_last, u)
     }
 
     fn blocked(&self) -> bool {

@@ -31,6 +31,11 @@
 //!   is this curve with `b = β/k`, so the bias `β = k·b` means the same at any drive.
 //! - [`curve::hard`]: a clip at `±1/k`. Odd.
 //! - [`curve::fold`]: a triangle fold at `±1/k`, period `4/k`. Odd.
+//! - [`curve::sine_fold`]: `sin(k·x) / k`, a fold with no corners, turning at `±π/(2k)`. Odd. None of
+//!   Drive's voicings: it's `synth-fold`'s (2026-12-22, for lunchbox).
+//!
+//! [`curve::average`] is the averaging, for any curve with its antiderivative: Drive's and
+//! `synth-fold`'s both.
 //!
 //! The odd curves are odd to the bit, `f(−x) = −f(x)`, which is what keeps their even harmonics at
 //! the floor. `hard` and `fold` return `x` itself below the knee. `k` must be above 0.

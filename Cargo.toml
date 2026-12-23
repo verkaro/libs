@@ -71,6 +71,7 @@ room-sweep = { path = "crates/room/sweep" }
 synth-clock = { path = "crates/synth/clock" }
 synth-cv = { path = "crates/synth/cv" }
 synth-env = { path = "crates/synth/env" }
+synth-fold = { path = "crates/synth/fold" }
 synth-ladder = { path = "crates/synth/ladder" }
 synth-osc = { path = "crates/synth/osc" }
 synth-random = { path = "crates/synth/random" }
@@ -196,6 +197,8 @@ opt-level = 3
 [profile.dev.package.synth-ladder]
 opt-level = 3
 [profile.dev.package.synth-env]
+opt-level = 3
+[profile.dev.package.synth-fold]
 opt-level = 3
 [profile.dev.package.synth-random]
 opt-level = 3

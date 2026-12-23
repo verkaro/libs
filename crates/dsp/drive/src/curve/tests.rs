@@ -34,6 +34,7 @@ fn zero_at_zero_exactly() {
         assert_eq!(soft(k, 0.0), 0.0);
         assert_eq!(hard(k, 0.0), 0.0);
         assert_eq!(fold(k, 0.0), 0.0);
+        assert_eq!(sine_fold(k, 0.0), 0.0);
         for beta in [0.0, 0.03, 0.3, 0.5] {
             assert_eq!(offset_tanh(k, beta / k, 0.0), 0.0, "{db} dB, β {beta}");
         }
@@ -55,6 +56,7 @@ fn slope_at_zero_is_one() {
         within(slope(|x| soft(k, x), h), "soft");
         within(slope(|x| hard(k, x), h), "hard");
         within(slope(|x| fold(k, x), h), "fold");
+        within(slope(|x| sine_fold(k, x), h), "sine fold");
         for beta in [0.03, 0.12, 0.3, 0.5] {
             within(slope(|x| offset_tanh(k, beta / k, x), h), &format!("offset β {beta}"));
         }
@@ -118,6 +120,7 @@ fn antiderivatives_are_integrals() {
         let corners: Vec<f64> = (-n..=n).map(|i| i as f64 * c).collect();
         check_anti("hard", |x| hard(k, x), |x| hard_anti(k, x), &[breaks(&[]), corners.clone()].concat());
         check_anti("fold", |x| fold(k, x), |x| fold_anti(k, x), &[breaks(&[]), corners].concat());
+        check_anti("sine fold", |x| sine_fold(k, x), |x| sine_fold_anti(k, x), &breaks(&[]));
     }
 }
 
@@ -129,9 +132,11 @@ fn odd_curves_are_odd_to_the_bit() {
             assert_eq!(soft(k, -x), -soft(k, x));
             assert_eq!(hard(k, -x), -hard(k, x));
             assert_eq!(fold(k, -x), -fold(k, x));
+            assert_eq!(sine_fold(k, -x), -sine_fold(k, x));
             assert_eq!(soft_anti(k, -x), soft_anti(k, x));
             assert_eq!(hard_anti(k, -x), hard_anti(k, x));
             assert_eq!(fold_anti(k, -x), fold_anti(k, x));
+            assert_eq!(sine_fold_anti(k, -x), sine_fold_anti(k, x));
         }
     }
 }
@@ -229,6 +234,54 @@ fn the_fold_has_its_shape() {
 }
 
 #[test]
+fn the_sine_fold_has_its_shape() {
+    use std::f64::consts::PI;
+    for db in DRIVES {
+        let k = k_of(db);
+        let c = 1.0 / k;
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-14, "{a} vs {b}");
+        near(sine_fold(k, 0.5 * PI * c), c);
+        near(sine_fold(k, PI * c), 0.0);
+        near(sine_fold(k, 1.5 * PI * c), -c);
+        near(sine_fold(k, 2.0 * PI * c), 0.0);
+        near(sine_fold(k, 2.5 * PI * c), c);
+        for x in inputs() {
+            assert!(sine_fold(k, x).abs() <= c);
+            // The antiderivative's own slope is the curve.
+            let h = 1e-3 * c;
+            let s = slope(|d| sine_fold_anti(k, x + d), h);
+            assert!((s - sine_fold(k, x)).abs() < 1e-9, "{db} dB at {x}: {s}");
+        }
+    }
+}
+
+/// The average is the curve's own, summed the long way, and knowing the antiderivative already
+/// changes no bit of it.
+#[test]
+fn the_average_is_the_curves_over_the_line() {
+    let k = 3.0;
+    type At = fn(f64, f64) -> f64;
+    let curves: [(&str, At, At); 4] = [
+        ("soft", soft, soft_anti),
+        ("hard", hard, hard_anti),
+        ("fold", fold, fold_anti),
+        ("sine fold", sine_fold, sine_fold_anti),
+    ];
+    for (name, f, anti) in curves {
+        let (f, anti) = (|x| f(k, x), |x| anti(k, x));
+        for (last, u) in
+            [(0.0, 0.2), (-0.3, 0.9), (2.0, -2.0), (0.4, 0.4 + 2e-6), (0.4, 0.4 + 5e-7), (0.7, 0.7)]
+        {
+            let (got, at) = average(f, anti, last, None, u);
+            let long = if last == u { f(u) } else { gauss(&f, last, u, 20_000) / (u - last) };
+            assert!((got - long).abs() < 1e-8, "{name}, {last} to {u}: {got}, not {long}");
+            assert_eq!(at, ((u - last).abs() >= NEAR).then(|| anti(u)), "{name}, {last} to {u}");
+            assert_eq!(average(f, anti, last, Some(anti(last)), u), (got, at), "{name}, {last} to {u}");
+        }
+    }
+}
+
+#[test]
 fn the_symmetric_curves_are_never_louder() {
     for db in DRIVES {
         let k = k_of(db);
@@ -238,6 +291,7 @@ fn the_symmetric_curves_are_never_louder() {
             assert!(soft(k, x).abs() <= slack, "soft {db} dB at {x}");
             assert!(hard(k, x).abs() <= x.abs());
             assert!(fold(k, x).abs() <= x.abs());
+            assert!(sine_fold(k, x).abs() <= slack, "sine fold {db} dB at {x}");
         }
     }
 }

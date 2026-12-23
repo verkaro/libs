@@ -1,0 +1,17 @@
+[package]
+name = "synth-fold"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A wavefolder, triangle or sine, its gain and bias free to move every sample, anti-aliased by its antiderivative"
+
+[dependencies]
+dsp-control.workspace = true
+dsp-drive.workspace = true
+
+[dev-dependencies]
+analyze-probe.workspace = true
+analyze-testkit.workspace = true
+core-rng.workspace = true
+libm.workspace = true

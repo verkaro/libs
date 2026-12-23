@@ -192,7 +192,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `dsp-drive`: futz's Drive. `Drive`, a sound bent through a curve, soft, lopsided, hard or fold,
   its quiet parts left as they were: worked at eight times the rate and averaged between samples
   (ADAA), so little folds back; a drive, a bias, an output trim and a mix whose dry side stays in
-  phase; 7 samples late. And `curve`: the curves and their antiderivatives as pure functions.
+  phase; 7 samples late. And `curve`: the curves and their antiderivatives as pure functions, a sine
+  fold among them that's `synth-fold`'s, and the averaging (`average`) for any of them.
   `dsp-dynamics`' FET stage is its offset tanh.
 - `dsp-crush`: futz's Crush, its pieces so far, as pure functions. `quantize`: a sound rounded to
   1 to 16 bits, evenly or by a phone line's μ-law or A-law, with triangular dither drawn by the
@@ -237,6 +238,8 @@ and gives the same bits on every machine.
 - `synth-clock`: edges found between samples, triggers, dividers and a sequencer's stepper. It has
   no clock of its own: an oscillator, a cycling `slope`, MIDI's or JACK's is one.
 - `synth-random`: sample and hold, and random values stored, quantized or slewed, from a seed.
+- `synth-fold`: a wavefolder, triangle or sine, its gain and bias free to move every sample,
+  anti-aliased by its antiderivative.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,

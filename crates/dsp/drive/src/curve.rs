@@ -1,9 +1,14 @@
-//! The curves, as pure functions: see the crate's header.
+//! The curves, as pure functions, and [`average`], which bends a moving sound through one with little
+//! folding back: see the crate's header.
 
 #[cfg(test)]
 mod tests;
 
 use std::f64::consts::LN_2;
+
+/// Two samples nearer than this are bent at their middle, where the antiderivative's difference
+/// would be mostly rounding.
+const NEAR: f64 = 1e-6;
 
 /// `ln cosh u`, without overflow, and exact near 0 where `ln(1 + small)` would lose its digits.
 ///
@@ -106,4 +111,40 @@ pub fn fold_anti(k: f64, x: f64) -> f64 {
         0.5 * d * d
     };
     c * c * g
+}
+
+/// The sine fold: `sin(k·x) / k`. It turns back at `±π/(2k)` and at every `π/k` after, rounded where
+/// [`fold`] is a corner, and bends a little all the way there.
+#[inline]
+pub fn sine_fold(k: f64, x: f64) -> f64 {
+    libm::sin(k * x) / k
+}
+
+/// The sine fold's antiderivative: `−cos(k·x) / k²`, even, `−1/k²` at 0.
+#[inline]
+pub fn sine_fold_anti(k: f64, x: f64) -> f64 {
+    -libm::cos(k * x) / (k * k)
+}
+
+/// A curve's average over the straight line from `last` to `u`, two samples of a sound, from its
+/// antiderivative `anti` (first-order antiderivative anti-aliasing). Under 1e-6 apart, it's the curve
+/// at their middle. The sound comes out half a sample late.
+///
+/// `at_last` is the antiderivative at `last`, if it's known: only for speed. What it is at `u` is
+/// handed back, if it was needed, for the next sample's.
+#[inline]
+pub fn average(
+    f: impl Fn(f64) -> f64,
+    anti: impl Fn(f64) -> f64,
+    last: f64,
+    at_last: Option<f64>,
+    u: f64,
+) -> (f64, Option<f64>) {
+    let d = u - last;
+    if d.abs() < NEAR {
+        return (f(0.5 * (u + last)), None);
+    }
+    let at = anti(u);
+    let before = at_last.unwrap_or_else(|| anti(last));
+    ((at - before) / d, Some(at))
 }
