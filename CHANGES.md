@@ -6,6 +6,17 @@ the git log.
 
 ## 2026-12-23
 
+- `dsp-control`: `Stage`, what a chain runs, and `Facts`, what it has to know of a unit: channels, latency, tail,
+  memory, the sync mark, aliasing (the effects survey's step 1, for futz and lunchbox). `stage!` writes the trait
+  for a unit with the usual methods; `ring`, `TAIL_DB` and `MEMORY_DB` are for working the figures out. `dsp-eq`'s
+  `Eq`, `dsp-dynamics`' `DeEsser`, `Opto` and `Fet`, and `dsp-drive`'s `Drive` are `Stage`s, each with a `facts()`
+  that goes with its settings: switched out, a unit is `Facts::THROUGH`, and Drive isn't late. What each does to a
+  sound hasn't changed by a bit. Nothing for a tool to do; sonorack's and loot's own traits can go over it
+  (`../dexter-family/HANDOFFS.md`). A tool that brings `Stage` into scope and calls `Fet::settings` and the like
+  still gets the unit's own.
+- `analyze-probe`: `facts_hold`, a unit held to the `Facts` it declares, for its tests. Added to; nothing for a tool
+  to do. The crate depends on `dsp-control` now.
+- `dsp-biquad`: `Biquad::pole`, the size of a section's slowest pole. Added to; nothing for a tool to do.
 - `analyze-probe`: the last four packs, `modulation`, `wear`, `pitch` and `deesser` (assay's milestone 4, its third
   part). New measures: `notches`, `wow`, `flutter`, `noise_band`, `crackle`, `shift`, `formant` and `length`; and
   `attack` and `release` are read on a new probe, `ess`, a tone switched under a steady voice. `[process]` may say

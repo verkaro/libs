@@ -7,9 +7,10 @@ rust-version.workspace = true
 description = "A two-pole state-variable filter: low, band, high and notch at once, its cutoff free to move every sample"
 
 [dependencies]
+dsp-control.workspace = true
+libm.workspace = true
 
 [dev-dependencies]
 analyze-probe.workspace = true
 analyze-testkit.workspace = true
-libm.workspace = true
 synth-ladder.workspace = true

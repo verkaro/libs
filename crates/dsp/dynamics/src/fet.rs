@@ -10,7 +10,9 @@
 
 use crate::{FADE_S, Fade, Follower, Knee, RAMP_S, Ramp, gain, peak_db, samples};
 use dsp_biquad::First;
-use dsp_control::{Control, Kind, Law, Scale, Shows, Unit};
+use dsp_control::{
+    Aliasing, Control, Facts, Kind, Law, MEMORY_DB, Memory, Scale, Shows, TAIL_DB, Unit, ring,
+};
 
 #[cfg(test)]
 mod tests;
@@ -310,6 +312,12 @@ pub struct Readouts {
 /// A filter state below this is set to exactly 0.
 const FLUSH: f64 = 1e-200;
 
+/// How far a reduction left over from before has to fall to be nothing: 40 dB of it, to a hundred
+/// millionth of a dB.
+const FORGOTTEN_DB: f64 = -200.0;
+
+dsp_control::stage!(Fet, Settings);
+
 /// The FET, one or two channels.
 pub struct Fet {
     rate: f64,
@@ -396,6 +404,23 @@ impl Fet {
     /// Whether every ramp and crossfade has ended and nothing waits.
     pub fn settled(&self) -> bool {
         self.input.done() && self.output.done() && self.thr.done() && self.on.done()
+    }
+
+    /// What a chain has to know of it, as last set. Its tail is the 2 Hz high-pass letting go of the
+    /// stage's DC, and its memory that and the release.
+    pub fn facts(&self) -> Facts {
+        if !self.sent.on {
+            return Facts::THROUGH;
+        }
+        // Two runs of one sound draw together at every sample, by the release at the slowest: an attack is
+        // quicker, and a step up or down closes on the same target.
+        let release = 1.0 - crate::one_pole(self.sent.times().1, self.rate);
+        Facts {
+            tail: ring(self.hp.a1, TAIL_DB),
+            memory: Memory::Short(ring(release, FORGOTTEN_DB) + ring(self.hp.a1, MEMORY_DB)),
+            aliasing: Aliasing::Fault,
+            ..Facts::THROUGH
+        }
     }
 
     pub fn readouts(&self) -> Readouts {

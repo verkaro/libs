@@ -267,3 +267,26 @@ fn cost_a_sample() {
     let mut svf = Svf::new();
     time("its cutoff moving", &mut |i| all(svf.run(&coef(1_000.0 + f64::from(i % 1_000), 2.0), x(i))));
 }
+
+/// The slowest pole's size is how fast it falls once it's left alone, two together or two apart.
+#[test]
+fn it_rings_by_its_slowest_pole() {
+    for q in [0.1, 0.4, 0.707, 2.0, 20.0] {
+        for hz in [50.0, 1_000.0, 25_000.0] {
+            let c = coef(hz, q);
+            let mut svf = Svf::new();
+            svf.run(&c, 1.0);
+            // How much is held, whichever of the two it's in, over a stretch where only the slowest is left.
+            let mut held = |n: usize| {
+                (0..n).for_each(|_| {
+                    svf.run(&c, 0.0);
+                });
+                svf.s[0].hypot(svf.s[1])
+            };
+            let n = dsp_control::ring(c.pole(), -600.0);
+            let (a, b) = (held(n), held(n));
+            let fell = 20.0 * (b / a).log10();
+            assert!((-620.0..-580.0).contains(&fell), "Q {q} at {hz}: fell {fell} dB, not 600");
+        }
+    }
+}

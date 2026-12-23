@@ -21,7 +21,10 @@
 //! order: the same input and settings give the same bits at any block size, on any machine.
 
 use dsp_biquad::{Biquad, First};
-use dsp_control::{Control, FADE_S, Kind, RAMP_S, Ramp, Scale, Unit, samples};
+use dsp_control::{
+    Aliasing, Control, FADE_S, Facts, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB, Unit,
+    ring, samples,
+};
 use std::f64::consts::PI;
 
 /// The most bands a layout has (the 551E, later, has five and a high-pass).
@@ -385,6 +388,12 @@ fn run(p: &Path, m: &mut Mem, mut x: f64) -> f64 {
     x
 }
 
+/// How far the curve may go up and down between 2 and 8 kHz, dB, and a sync mark still be found where
+/// it is.
+const MARK_SLOPE_DB: f64 = 6.0;
+
+dsp_control::stage!(Eq, Settings);
+
 /// The EQ, one or two channels.
 pub struct Eq {
     rate: f64,
@@ -518,6 +527,30 @@ impl Eq {
     /// Whether every crossfade and ramp has ended and nothing waits.
     pub fn settled(&self) -> bool {
         self.fading.is_none() && self.waiting.is_none() && self.trim.done()
+    }
+
+    /// What a chain has to know of it, as last set.
+    pub fn facts(&self) -> Facts {
+        let p = design(&self.sent, self.rate);
+        // One section after another: no longer than each in turn. 20 dB more for each, since two poles
+        // in one place fall slower than one.
+        let rings = |db: f64| {
+            let sections = p.stage[..p.bands].iter().flat_map(|s| &s.sec[..s.n]);
+            sections.map(|s| ring(s.pole(), db - 20.0)).sum::<usize>()
+        };
+        if p.stage[..p.bands].iter().all(|s| s.n == 0) {
+            return Facts::THROUGH;
+        }
+        // The mark survives a slope across it, not a steep bell in the middle of it.
+        let across = (0..=12).map(|k| response(&self.sent, self.rate, 2000.0 * libm::exp2(k as f64 / 6.0)));
+        let (lo, hi) = across.fold((f64::MAX, f64::MIN), |(lo, hi), g| (lo.min(g), hi.max(g)));
+        Facts {
+            tail: rings(TAIL_DB),
+            memory: Memory::Short(rings(MEMORY_DB)),
+            mark: if hi - lo <= MARK_SLOPE_DB { Mark::Passes } else { Mark::Off },
+            aliasing: Aliasing::None,
+            ..Facts::THROUGH
+        }
     }
 
     /// What the last block read.

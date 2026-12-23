@@ -745,3 +745,61 @@ fn the_pack_passes_and_a_broken_one_is_named() {
     let off = Settings { trim: s.trim + 0.1, ..s };
     assert_eq!(analyze_probe::run(&plan, || made(&off)).not_passed(), ["response"]);
 }
+
+/// Every band at its ends, one at a time and all together, held to what it says of itself.
+#[test]
+fn its_facts_hold() {
+    let all = |g: f64, bell: f64| {
+        with(&[
+            ("hpf.in", 1.0),
+            ("lf.gain", g),
+            ("lf.bell", bell),
+            ("lmf.gain", g),
+            ("hmf.gain", g),
+            ("hf.gain", g),
+            ("hf.bell", bell),
+        ])
+    };
+    let mut sets = vec![all(15.0, 0.0), all(-15.0, 0.0), all(15.0, 1.0), all(-15.0, 1.0), all(2.0, 0.0)];
+    for d in Layout::CHANNEL.bands.iter().filter(|d| d.kind != HighPass) {
+        let id = |c: &str| format!("{}.{c}", d.id);
+        let find = |c: &str| dsp_control::find(controls(), &id(c)).copied();
+        let Some(Kind::Value { lo, hi, .. }) = find("freq").map(|c| c.kind) else { panic!("{}", d.id) };
+        for f in [lo, (lo * hi).sqrt(), hi] {
+            for g in [-15.0, -4.0, 4.0, 15.0] {
+                let mut s = with(&[(&id("freq"), f), (&id("gain"), g)]);
+                for q in find("q").map_or(vec![], |c| vec![c.clamp(0.0), c.clamp(100.0)]) {
+                    s.set_by_id(&id("q"), q);
+                    sets.push(s);
+                }
+                sets.push(s);
+            }
+        }
+    }
+    // Every set at one rate, and the first few, all the bands at once, at the others.
+    for rate in RATES {
+        let few = if rate == 48_000 { sets.len() } else { 5 };
+        for s in &sets[..few] {
+            let make = || {
+                let mut eq = Eq::new(rate as f64);
+                eq.set(s);
+                eq
+            };
+            analyze_probe::facts_hold(make, rate).unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+        }
+    }
+}
+
+#[test]
+fn out_or_flat_it_is_let_through() {
+    let facts = |s: &Settings| {
+        let mut eq = Eq::new(48_000.0);
+        eq.set(s);
+        eq.facts()
+    };
+    assert_eq!(facts(&ch()), Facts::THROUGH);
+    assert_eq!(facts(&with(&[("in", 0.0), ("lf.gain", 9.0)])), Facts::THROUGH);
+    // A gentle slope passes the mark, and a steep bell in the middle of it doesn't.
+    assert_eq!(facts(&with(&[("hf.gain", 4.0)])).mark, Mark::Passes);
+    assert_eq!(facts(&with(&[("hmf.gain", 15.0), ("hmf.freq", 4000.0), ("hmf.q", 3.0)])).mark, Mark::Off);
+}

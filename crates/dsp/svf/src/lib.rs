@@ -71,6 +71,19 @@ impl Coef {
     pub fn k(&self) -> f64 {
         self.k
     }
+
+    /// The size of its slowest pole, under 1: what it holds falls by about that at each sample, once
+    /// it's left to ring.
+    pub fn pole(&self) -> f64 {
+        let (g, k) = (self.a2 / self.a1, self.k);
+        if k < 2.0 {
+            return ((1.0 + g * (g - k)) / (1.0 + g * (g + k))).sqrt();
+        }
+        // Two apart, at `−(k ± √(k² − 4))/2` times the cutoff, each carried over by the trapezium.
+        let apart = (k * k - 4.0).sqrt();
+        let size = |s: f64| ((1.0 - g * s) / (1.0 + g * s)).abs();
+        size(0.5 * (k - apart)).max(size(0.5 * (k + apart)))
+    }
 }
 
 /// One sample out, each way at once.
