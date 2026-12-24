@@ -884,7 +884,7 @@ impl Plan {
         if !own.is_empty() {
             plan(own.clone(), None, pack.ceiling_dbfs).sound(|n| lines.get(n).copied())?;
         }
-        let (checks, packed) = pack.with(&stated.unwrap_or_default(), own)?;
+        let (checks, packed) = pack.with(&stated.unwrap_or_default(), own, crate::pack::WHY)?;
         plan(checks, Some(packed), pack.ceiling_dbfs).sound(|_| None)
     }
 }

@@ -8,7 +8,8 @@ use crate::said;
 pub struct Expect {
     /// assay's name for it: `true_peak`. Whether there's such a measure is assay's to say.
     pub measure: String,
-    /// The figure or two straight after the measure: `60 dB`; `5 kHz` and `20 kHz`. Often none.
+    /// The figure or two straight after the measure: `60 dB`; `5 kHz to 20 kHz`; `-60 dBFS for 0.5 s`. Often
+    /// none.
     pub needs: Vec<String>,
     pub wanted: Wanted,
     /// `from 1 s to 2 s`. No `to` is the end.
@@ -18,6 +19,8 @@ pub struct Expect {
     pub on: Option<String>,
     /// `down to -50 dBFS`.
     pub down_to: Option<String>,
+    /// `counting over -46 dBFS`: what's smaller is the sound's own, and isn't counted.
+    pub counting: Option<String>,
     /// The comment on the line, for assay's report.
     pub why: Option<String>,
     pub line: usize,
@@ -34,7 +37,7 @@ pub enum Wanted {
 }
 
 const WANTED: [&str; 6] = ["under", "over", "between", "is", "yes", "no"];
-const WHERE: [&str; 3] = ["from", "on", "down"];
+const WHERE: [&str; 4] = ["from", "on", "down", "counting"];
 
 /// Reads what follows `expect`.
 pub(crate) fn read(words: &str, why: Option<&str>, line: usize) -> Result<Expect, String> {
@@ -48,8 +51,9 @@ pub(crate) fn read(words: &str, why: Option<&str>, line: usize) -> Result<Expect
     }
     let needs = match words.0.first() {
         Some(w) if !WANTED.contains(w) => {
-            let first = words.figure(measure, &[&WANTED[..], &["to"]].concat())?;
-            let second = words.take("to").then(|| words.figure("to", &WANTED)).transpose()?;
+            let first = words.figure(measure, &[&WANTED[..], &["to", "for"]].concat())?;
+            let join = ["to", "for"].into_iter().find(|w| words.take(w));
+            let second = join.map(|w| words.figure(w, &WANTED)).transpose()?;
             [Some(first), second].into_iter().flatten().collect()
         }
         _ => Vec::new(),
@@ -86,6 +90,7 @@ pub(crate) fn read(words: &str, why: Option<&str>, line: usize) -> Result<Expect
         to: None,
         on: None,
         down_to: None,
+        counting: None,
         why: why.filter(|w| !w.is_empty()).map(str::to_owned),
         line,
     };
@@ -100,7 +105,13 @@ pub(crate) fn read(words: &str, why: Option<&str>, line: usize) -> Result<Expect
             }
             "on" => e.on.replace(words.next().ok_or("on what? An output's name comes next")?.to_owned()),
             "down" if words.take("to") => e.down_to.replace(words.figure("down to", &WHERE)?),
-            _ => return Err(format!("{} doesn't belong there: from, on or down to might", said(word))),
+            "counting" if words.take("over") => e.counting.replace(words.figure("counting over", &WHERE)?),
+            _ => {
+                return Err(format!(
+                    "{} doesn't belong there: from, on, down to or counting over might",
+                    said(word)
+                ));
+            }
         };
         if twice.is_some() {
             return Err(format!("{word} is there twice"));
@@ -132,7 +143,7 @@ impl<'w> Words<'w> {
         let words: Vec<&str> = self.0.drain(..n).collect();
         if let Some(w) = words
             .iter()
-            .find(|w| WANTED.contains(w) || WHERE.contains(w) || ["to", "and", "within"].contains(w))
+            .find(|w| WANTED.contains(w) || WHERE.contains(w) || ["to", "for", "and", "within"].contains(w))
         {
             return Err(format!("{w} doesn't belong after {}", said(after)));
         }

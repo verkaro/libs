@@ -6,6 +6,17 @@ the git log.
 
 ## 2026-12-24
 
+- `analyze-probe`: a print judged by the recipe it was made from (the prints brief's P5): `judge_recipe(recipe, print,
+  against)`, and `PrintPlan::from_recipe` for the plan alone. The recipe's `expect` lines are the checks; a lunchbox print
+  is held to the `print` pack too, a futz print isn't. The print is known by the tag in it (`patch=` or `chain=`, the last tag
+  there) and, if there's a sidecar, by its `tag` and `recipe.id`; when notes start is its `starts.at_secs`.
+  `PrintMeasure::in_a_recipe` is a line that asks for each. Nothing else judges any differently. **To do, for futz:** its prints
+  and sidecars have to say those. It depends on `file-recipe` and `file-provenance`, which a tool's `Cargo.lock` will show.
+- `file-recipe`: `expect ... counting over -46 dBFS`, for a sound whose own edges stand out (`Expect::counting`), and `for` as well
+  as `to` between the two figures after a measure, `silences -60 dBFS for 0.5 s`. **To do, for a tool that makes an `Expect` by
+  hand** (none does): it has a new field. A recipe that uses either is refused by a tool pinned to before this: lunchbox moves
+  its pin first.
+- `file-provenance`: `Tag::read`, a line as `line` writes it taken apart. Added to; nothing to do.
 - `core-keep`: `Part`, a file written hidden (`.stem.incomplete-PID-N.ext`) and renamed to the next `stem-NNN.ext`
   only once it's whole and flushed; dropped unfinished, it's removed and takes no number. `Part::new` gives it and the
   `File` to write, which `file-wav`'s `Writer::with_chunks` takes. Added to; nothing for a tool to do. lunchbox's print is

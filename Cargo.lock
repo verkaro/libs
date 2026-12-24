@@ -106,6 +106,8 @@ dependencies = [
  "core-scratch",
  "core-units",
  "dsp-control",
+ "file-provenance",
+ "file-recipe",
  "file-wav",
  "libm",
  "serde",

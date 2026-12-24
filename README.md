@@ -159,7 +159,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   `RFC-recipe.md`): its stages and their settings, its cables, and what assay should find, as text,
   since it knows no units. Every fault is said with its line. `id` is the same whatever the
   comments and spacing, `set` changes a value and no other byte, and `seed_of` is each stage's own chance.
-- `file-provenance`: what a processed file says about itself: a CodingHistory tag, a filename
+- `file-provenance`: what a processed file says about itself: a CodingHistory tag, written and read, a filename
   suffix, a sidecar log, and refusing a tool's own output.
 
 ### dsp: processing a signal: filters, EQ, dynamics, convolution, resampling, loops
@@ -376,6 +376,7 @@ and gives the same bits on every machine.
   `judge` and `judge_file` hold a sound that's already made, a print or a sketch, to a spec with a `[print]`: its peak,
   loudness, edges, fall, pitch, bands, gaps and ticks, or whether it's the same as another; `print` is the pack for any.
   `judge_against` has the sound that went in too: the print's level, bands and length against it.
+  `judge_recipe` holds a futz or lunchbox print to the `expect` lines of its own recipe, and refuses another's.
   And `facts_hold` holds a unit to the `Facts` it declares for a chain (`dsp-control`'s `Stage`).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,

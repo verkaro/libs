@@ -19,8 +19,10 @@ use self::notes::Laid;
 use crate::report::{Asked, Got, Judged, Outcome, Reading, Report};
 
 mod notes;
+mod recipe;
 mod spec;
 
+pub use recipe::judge_recipe;
 pub use spec::{Print, PrintCheck, PrintMeasure, PrintPlan, Starts};
 
 /// The share of a sound a tick may hide in, and it still be said there are none.
@@ -593,5 +595,7 @@ impl Judging<'_> {
     }
 }
 
+#[cfg(test)]
+mod recipe_tests;
 #[cfg(test)]
 mod tests;

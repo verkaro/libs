@@ -32,6 +32,9 @@ const TEXTS: [&str; 14] = [
     include_str!("packs/print.toml"),
 ];
 
+/// How a spec says why a check of its own is looser than its pack's.
+pub(crate) const WHY: &str = "with why = \"...\"";
+
 /// A check a pack can have: of a process, or of a print.
 pub(crate) trait Checked: Clone + PartialEq + DeserializeOwned {
     fn mark_from_pack(&mut self);
@@ -156,8 +159,13 @@ impl Pack {
     }
 
     /// Its checks with `stated` in them, those of `own` in the place of the ones they stand for, and the
-    /// rest of `own` after.
-    pub(crate) fn with<C: Checked>(&self, stated: &Table, own: Vec<C>) -> Result<(Vec<C>, Packed), String> {
+    /// rest of `own` after. `why` is how whoever wrote them would say why, for the one that has to and doesn't.
+    pub(crate) fn with<C: Checked>(
+        &self,
+        stated: &Table,
+        own: Vec<C>,
+        why: &str,
+    ) -> Result<(Vec<C>, Packed), String> {
         let states = self.states();
         if let Some(k) = stated.keys().find(|k| !states.iter().any(|s| s.name == **k)) {
             let names: Vec<&str> = states.iter().map(|s| s.name.as_str()).collect();
@@ -201,7 +209,7 @@ impl Pack {
                 if !o.has_why() && !o.within(&check) {
                     let was = check.held_to();
                     return Err(format!(
-                        "{measure}: it's looser than {}'s, {was}: say why, with why = \"...\"",
+                        "{measure}: it's looser than {}'s, {was}: say why, {why}",
                         self.name
                     ));
                 }

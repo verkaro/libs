@@ -23,6 +23,32 @@ pub fn line(tool: &str, version: &str, fields: &[(&str, &str)]) -> String {
     l
 }
 
+/// A line as [`line`] writes it, taken apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tag<'a> {
+    pub tool: &'a str,
+    pub version: &'a str,
+    fields: &'a str,
+}
+
+impl<'a> Tag<'a> {
+    /// `None` for a line no tool of the family's wrote.
+    pub fn read(line: &'a str) -> Option<Tag<'a>> {
+        let (made_by, fields) = line.trim_end().split_once(';').unwrap_or((line.trim_end(), ""));
+        let (tool, version) = made_by.strip_prefix("T=")?.split_once('/')?;
+        Some(Tag { tool, version, fields })
+    }
+
+    /// Each `key=value`, in its order. What isn't one is left out.
+    pub fn fields(&self) -> impl Iterator<Item = (&'a str, &'a str)> + use<'a> {
+        self.fields.split(';').filter_map(|f| f.split_once('='))
+    }
+
+    pub fn field(&self, key: &str) -> Option<&'a str> {
+        self.fields().find(|(k, _)| *k == key).map(|(_, v)| v)
+    }
+}
+
 /// The first CodingHistory line `tool` wrote, if any: the file is already its output.
 pub fn tagged<'a>(history: &'a [String], tool: &str) -> Option<&'a String> {
     let prefix = format!("T={tool}/");
@@ -83,6 +109,20 @@ mod tests {
         let s = output_stem(Path::new("ep04/stems/dx_take3.wav"), "tape", "warm15", "3f9a12c4");
         assert_eq!(s, "dx_take3__tape-warm15-3f9a12c4");
         assert_eq!(sidecar(Path::new("o/dx__tape-x-1-001.wav")), Path::new("o/dx__tape-x-1-001.json"));
+    }
+
+    #[test]
+    fn a_line_is_taken_apart_as_it_was_put_together() {
+        let l = line("lunchbox", "0.1.0", &[("patch", "3f9a12c4"), ("out", "bass")]);
+        let tag = Tag::read(&l).unwrap();
+        assert_eq!((tag.tool, tag.version), ("lunchbox", "0.1.0"));
+        assert_eq!(tag.fields().collect::<Vec<_>>(), [("patch", "3f9a12c4"), ("out", "bass")]);
+        assert_eq!((tag.field("out"), tag.field("chain")), (Some("bass"), None));
+        assert_eq!(
+            Tag::read("T=dexter-tape/0.1.0\r\n").map(|t| (t.version, t.fields().count())),
+            Some(("0.1.0", 0))
+        );
+        assert!(["A=PCM,F=48000", "T=tape", ""].iter().all(|l| Tag::read(l).is_none()));
     }
 
     #[test]

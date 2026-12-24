@@ -4,7 +4,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::pack::{Checked, Pack, Packed, within};
+use crate::pack::{Checked, Pack, Packed, WHY, within};
 use crate::spec::{Expect, apart, each_sound, first_schema, parsed, word};
 
 /// The nearest starts may be to each other as `every_secs`: nearer, and over a third of the sound would be
@@ -332,7 +332,7 @@ impl PrintCheck {
     }
 
     /// What's wrong with it, in words.
-    fn fault(&self, print: &Print) -> Result<(), String> {
+    pub(super) fn fault(&self, print: &Print) -> Result<(), String> {
         let (m, info, given) = (self.measure.name(), self.measure.info(), self.given());
         if let Some((k, _)) = given.iter().find(|(k, _)| !info.needs.contains(k) && !info.takes.contains(k)) {
             return Err(format!("{m} has no use for {k}"));
@@ -479,7 +479,7 @@ impl PrintPlan {
                 if !own.is_empty() {
                     sound(&own, &line)?;
                 }
-                let (checks, packed) = pack.with(&w.stated.unwrap_or_default(), own)?;
+                let (checks, packed) = pack.with(&w.stated.unwrap_or_default(), own, WHY)?;
                 sound(&checks, &|_| None)?;
                 (checks, Some(packed))
             }

@@ -541,10 +541,15 @@ fn an_expectation_is_taken_apart() {
         let e = read(line);
         assert_eq!((e.wanted, e.needs.len(), e.line), (wanted, 0, 6));
         assert_eq!((e.from, e.to, e.on, e.down_to, e.why), (None, None, None, None, None));
+        assert_eq!(e.counting, None);
     }
     let e = read("expect ticks is 0 from 1 s to 2 s on bass down to -50 dBFS # the brief's");
     assert_eq!((e.from, e.to, e.on), (Some(s("1 s")), Some(s("2 s")), Some(s("bass"))));
     assert_eq!((e.down_to, e.why), (Some(s("-50 dBFS")), Some(s("the brief's"))));
+    let e = read("expect ticks is 0 down to -46 dBFS counting over -46 dBFS # a saw's own edges");
+    assert_eq!((e.down_to, e.counting, e.to), (Some(s("-46 dBFS")), Some(s("-46 dBFS")), None));
+    let e = read("expect silences -60 dBFS for 0.5 s is 0 counting over 3 dB");
+    assert_eq!((e.needs, e.counting), (vec![s("-60 dBFS"), s("0.5 s")], Some(s("3 dB"))));
     let e = read("expect level under -80 dBFS on bass from 29.5 s");
     assert_eq!((e.from, e.to, e.on), (Some(s("29.5 s")), None, Some(s("bass"))));
     assert_eq!(read("expect falls_by 60 dB under 0.5 s").needs, ["60 dB"]);
@@ -565,10 +570,19 @@ fn an_expectation_is_taken_apart() {
         ("expect level under 3 dB to 5 dB", "to doesn't belong after under"),
         ("expect level under 3 dB under 5 dB", "under doesn't belong after under"),
         ("expect level between 3 dB", "between wants two figures, with and in the middle"),
-        ("expect level under 3 dB down", "down doesn't belong there: from, on or down to might"),
-        ("expect finite yes please", "please doesn't belong there: from, on or down to might"),
+        (
+            "expect level under 3 dB down",
+            "down doesn't belong there: from, on, down to or counting over might",
+        ),
+        ("expect finite yes please", "please doesn't belong there: from, on, down to or counting over might"),
         ("expect finite yes on", "on what? An output's name comes next"),
         ("expect level under 3 dB from 1 s from 2 s", "from is there twice"),
+        (
+            "expect ticks is 0 counting -46 dBFS",
+            "counting doesn't belong there: from, on, down to or counting over might",
+        ),
+        ("expect ticks is 0 counting over", "a figure is missing after counting over"),
+        ("expect level under 3 dB for 5 s", "for doesn't belong after under"),
     ] {
         let was = faults(&lunchbox(&format!("bass = output\n{line}")));
         assert_eq!(was, [(6, said.to_owned())], "{line}");
