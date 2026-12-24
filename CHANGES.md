@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-mod`: `flanger::Flanger` and `phaser::Phaser` (`BRIEF-futz-modulation.md`, step M5), as the others are: the crate has all
+  eight. Added to; nothing to do. **For futz at step M6:** with a lot of feedback both remember for seconds, and `Facts::memory`
+  says so: 1,392 samples for the phaser at its defaults at 48 kHz, 25 s at its longest; the flanger 2,403, and 8 s.
 - `dsp-mod`: `vibrato::Vibrato`, `tremolo::Tremolo` and `ring::Ring` (`BRIEF-futz-modulation.md`, step M4), as the chorus and
   ensemble are. Added to; nothing to do. **For futz at step M6:** the vibrato's `Facts::latency` goes with its rate, depth and
   shape, 26 samples at its defaults at 48 kHz and up to 1,429; a tremolo with a `lead` is `Channels::Two`, and with none `Either`.

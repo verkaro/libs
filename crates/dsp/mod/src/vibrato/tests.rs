@@ -1,7 +1,7 @@
 //! The vibrato's checks (`BRIEF-futz-modulation.md`, section 7), by hand until assay runs them (step M7).
 
 use super::*;
-use crate::testing::{RATES, measured, rules, through, unit};
+use crate::testing::{RATES, ends, measured, rules, through, unit};
 use analyze_testkit::db;
 use analyze_testkit::measure::{self, spectrum};
 use analyze_testkit::signal::sine;
@@ -21,7 +21,8 @@ rules!(
     },
     slow: ["rate", "depth"],
     wave: "rate",
-    between: |_| &[]
+    between: |_| &[],
+    apart: 0.0
 );
 
 #[test]
@@ -42,10 +43,6 @@ fn pitch(rate: u32, u: &mut Vibrato, secs: usize) -> (Vec<f64>, f64) {
     let mut y = sine(hz, 0.5, lead + secs * rate as usize, rate);
     u.process(&mut y);
     (measure::cents(&measure::track(&y[lead..], hz, rate, 48), hz, rate, 48), hz)
-}
-
-fn ends(x: &[f64]) -> (f64, f64) {
-    x.iter().fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)))
 }
 
 /// Up by the dial, and down by `1200·log2(1 − r)`: 30.53 at 30.

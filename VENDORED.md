@@ -409,7 +409,7 @@ moved from solana's engine, `chorus.rs`, `ensemble.rs` and `bbd.rs` (13dd17e), t
 order: a copy of solana on them passed its three goldens to the bit, and the rest of its tests. What changed: each
 part has a body handed its LFOs' places, the count is `dsp-control`'s `lfo::Counted`, and the overload is `dsp-drive`'s
 `offset_tanh`. solana keeps its own until step M3. The units over them are written here, and so are the vibrato, tremolo and ring
-modulator (step M4, the same day), from the textbook's formulas.
+modulator (step M4, the same day), the flanger and the phaser (step M5, the same day), from the textbook's formulas.
 
 Written for loot, 2026-12-16, not moved:
 

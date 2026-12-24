@@ -21,7 +21,8 @@ rules!(
     },
     slow: [""],
     wave: "rate",
-    between: |_| &[]
+    between: |_| &[],
+    apart: 0.0
 );
 
 #[test]

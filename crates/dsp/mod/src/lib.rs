@@ -1,6 +1,6 @@
-//! Modulation: a sound moved by a wave (2026-12-24, for futz; `BRIEF-futz-modulation.md`, steps M2 and M4).
-//! A chorus and an ensemble, the two that solana had, moved here from its engine; and a vibrato, a tremolo and
-//! a ring modulator. The flanger and the phaser are to come (step M5).
+//! Modulation: a sound moved by a wave (2026-12-24, for futz; `BRIEF-futz-modulation.md`, steps M2, M4
+//! and M5). A chorus and an ensemble, the two that solana had, moved here from its engine; and a vibrato, a
+//! tremolo, a ring modulator, a flanger and a phaser.
 //!
 //! The first two have two layers, on the same code:
 //!
@@ -15,6 +15,8 @@
 //! - [`vibrato`]: the pitch goes up and down, by a depth in cents.
 //! - [`tremolo`]: the level goes up and down, on both sides together or one after the other.
 //! - [`ring`]: the sound times a tone, so every frequency becomes two others.
+//! - [`flanger`]: the sound with itself a moment late, the moment moving: a comb of notches, evenly spaced.
+//! - [`phaser`]: the sound with itself turned round by all-passes: a few notches, spread by ear.
 //!
 //! What they share, beyond `specs/shared.md`:
 //!
@@ -29,7 +31,9 @@
 mod blend;
 pub mod chorus;
 pub mod ensemble;
+pub mod flanger;
 pub mod parts;
+pub mod phaser;
 pub mod ring;
 #[cfg(test)]
 mod testing;
@@ -48,10 +52,19 @@ const CHORUS_START: u64 = 14;
 const VIBRATO_START: u64 = 16;
 const TREMOLO_START: u64 = 17;
 const RING_START: u64 = 18;
+const FLANGER_START: u64 = 19;
+const PHASER_START: u64 = 20;
 
 /// Where in its cycle an LFO starts, 0 up to 1.
 fn start(seed: u64, which: u64) -> f64 {
     core_rng::draw(seed, which, 0, 0)
+}
+
+/// What goes round and round, dying away, would sink into denormals, which are slow to reckon with
+/// (`specs/shared.md`).
+#[inline]
+fn settle(v: f64) -> f64 {
+    if v.abs() < 1e-200 { 0.0 } else { v }
 }
 
 /// The part of a unit's `Settings` that's the same for every one, from its `CONTROLS`, and its own `get`

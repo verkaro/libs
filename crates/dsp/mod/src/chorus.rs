@@ -14,7 +14,7 @@ use dsp_control::{
     Unit, ring, samples,
 };
 
-use crate::blend::{Blend, Peaks, fade, retarget};
+use crate::blend::{Blend, Peaks, Share, fade, retarget};
 use crate::parts::chorus::{BASE_SECS, Copies, DARK_HZ, Dark, HZ, SWEEP_SECS};
 use crate::{CHORUS_START, DELAY_SECS, row, start};
 
@@ -189,7 +189,7 @@ impl Chorus {
             lfo: Lfo::new(s.rate, start(0, CHORUS_START), rate),
             base: Ramp::new(s.base, slow),
             sweep: Ramp::new(s.sweep, slow),
-            blend: Blend::new(s.mix, rate),
+            blend: Blend::new(Share::Power, s.mix, rate),
             on: Fade::new(s.on, samples(FADE_S, rate)),
             sent: s,
             place: 0.0,

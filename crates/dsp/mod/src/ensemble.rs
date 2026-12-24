@@ -15,7 +15,7 @@ use dsp_control::{
     samples,
 };
 
-use crate::blend::{Blend, Peaks, fade, retarget};
+use crate::blend::{Blend, Peaks, Share, fade, retarget};
 use crate::parts::bbd::{self, Bbd};
 use crate::parts::ensemble::{
     BASE_SECS, FAST_HZ, FAST_SECS, LINES, Lines, MAX_DEPTH, SLOW_HZ, SLOW_SECS, dark, sides,
@@ -167,7 +167,7 @@ impl Ensemble {
             slow: Lfo::new(SLOW_HZ, start(0, SLOW_START), rate),
             fast: Lfo::new(FAST_HZ, start(0, FAST_START), rate),
             line: Fade::new(s.line, over),
-            blend: Blend::new(s.mix, rate),
+            blend: Blend::new(Share::Power, s.mix, rate),
             on: Fade::new(s.on, over),
             sent: s,
             place: 0.0,

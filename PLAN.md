@@ -249,8 +249,9 @@ move, never copied from one tool to another.
   M7, one a session). M0 is done, in solana. **M1 done 2026-12-24:** `dsp-control`'s `lfo` and
   `First::allpass`, with no advisor asked. **M2 done 2026-12-24:** the crate, with solana's parts and the units for the
   chorus and the ensemble; what it found is in the brief, after section 10's table. **M4 done
-  2026-12-24:** the vibrato, tremolo and ring. Next: M5 (flanger and phaser); M3 is solana's own session, onto the
-  parts. Neither waits on anything now.
+  2026-12-24:** the vibrato, tremolo and ring. **M5 done 2026-12-24:** the flanger and phaser, so all eight are built.
+  Next: M7 (the checks as assay specs), here; and M3, solana's own session, onto the parts. Neither waits on
+  anything now. M6 (futz's stages) waits on futz.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
   `analyze-testkit`, and `analyze-bench`'s `jack` feature. **B done 2026-12-22:** the new probes and

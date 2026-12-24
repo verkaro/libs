@@ -1,6 +1,7 @@
 //! What both units' tests run them with.
 
 use analyze_testkit::corpus::speech;
+use analyze_testkit::measure::response;
 use analyze_testkit::rigs;
 use analyze_testkit::signal::sine;
 use dsp_control::{Facts, Stage};
@@ -77,12 +78,53 @@ pub fn measured<U: rigs::Unit>(rate: u32, name: &str, checks: &str, make: impl F
     report.must_pass();
 }
 
+/// Where a sweep has got to, by its lowest notch: `u` given a click every 10 ms, and each one's answer looked
+/// over from `lo` Hz up for the first frequency that's 20 dB down. Hz, a hundred readings a second. The
+/// answer has to be over in 5 ms or so, and the sweep slow beside that.
+pub fn lowest_notch(u: &mut impl Stage, rate: u32, secs: usize, lo: f64) -> Vec<f64> {
+    let hop = rate as usize / 100;
+    let mut x = vec![0.0; hop * 100 * secs];
+    x.iter_mut().step_by(hop).for_each(|v| *v = 1.0);
+    u.process(&mut x);
+    let gain = |h: &[f64], hz: f64| response(h, hz, rate).gain;
+    x.chunks(hop)
+        .map(|h| {
+            let end = h.iter().rposition(|v| v.abs() > 1e-6).map_or(0, |k| k + 1);
+            let h = &h[..end];
+            let step = 1.02;
+            let mut hz = lo;
+            let mut near = [gain(h, hz / step), gain(h, hz), gain(h, hz * step)];
+            while !(near[1] < 0.1 && near[1] <= near[0] && near[1] <= near[2]) {
+                hz *= step;
+                assert!(hz < 0.45 * f64::from(rate), "no notch");
+                near = [near[1], near[2], gain(h, hz * step)];
+            }
+            deepest(|hz| gain(h, hz), hz / step, hz * step)
+        })
+        .collect()
+}
+
+/// Where `gain` is least between `lo` and `hi`, with one dip there.
+pub fn deepest(gain: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64) -> f64 {
+    for _ in 0..60 {
+        let (a, b) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
+        if gain(a) < gain(b) { hi = b } else { lo = a }
+    }
+    0.5 * (lo + hi)
+}
+
+/// The least and the most of `x`.
+pub fn ends(x: &[f64]) -> (f64, f64) {
+    x.iter().fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)))
+}
+
 /// What every unit passes (`specs/shared.md`, "The test rigs every unit uses", and the brief's section 7), as
 /// tests of `$unit` in its own module: in each of `$ways`, its settings. `$slow` are the controls that take half a
 /// second, `$wave` the one that leaves its wave somewhere else, and `$between` where a held key on a control is
-/// bounded besides its ends.
+/// bounded besides its ends, and `$apart` how far from where it would have started a moved control may end: 0, but
+/// for what goes round, whose rounding has a past.
 macro_rules! rules {
-    ($unit:ident, $ways:expr, slow: $slow:expr, wave: $wave:expr, between: $between:expr) => {
+    ($unit:ident, $ways:expr, slow: $slow:expr, wave: $wave:expr, between: $between:expr, apart: $apart:expr) => {
         impl analyze_testkit::rigs::Unit for $unit {
             fn process(&mut self, x: &mut [f64]) {
                 $unit::process(self, x);
@@ -100,7 +142,7 @@ macro_rules! rules {
             use crate::testing::{RATES, Untold, run, through, unit, voice};
             use analyze_testkit::rigs::{self, same};
             use analyze_testkit::signal::noise;
-            use dsp_control::Kind;
+            use dsp_control::{Kind, Memory};
 
             fn ways() -> Vec<Settings> {
                 $ways
@@ -139,22 +181,32 @@ macro_rules! rules {
             #[test]
             fn nothing_in_is_nothing_out() {
                 for s in ways() {
-                    let mut x = vec![0.0; 48_000];
+                    // One that rings is 0 once it's under 1e-200, so many times its tail: the longest of them,
+                    // minutes, are left to their facts, below.
+                    let rest = 24_000.max(unit::<$unit>(48_000, &s).facts().tail * 75);
+                    if rest > 4_000_000 {
+                        continue;
+                    }
+                    let mut x = vec![0.0; 24_000 + rest];
                     assert!(through::<$unit>(48_000, &s, &x).iter().flatten().all(|v| *v == 0.0), "{s:?}");
                     x[..4_800].copy_from_slice(&noise(4_800, 1.0, 3));
                     let y = through::<$unit>(48_000, &s, &x);
-                    assert!(y.iter().all(|y| y[24_000..].iter().all(|v| *v == 0.0)), "after a sound, {s:?}");
+                    assert!(y.iter().all(|y| y[rest..].iter().all(|v| *v == 0.0)), "after a sound, {s:?}");
                 }
             }
 
             #[test]
             fn its_facts_hold() {
-                for rate in RATES {
-                    for s in ways() {
-                        analyze_probe::facts_hold(|| unit::<$unit>(rate, &s), rate)
-                            .unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+                std::thread::scope(|scope| {
+                    for rate in RATES {
+                        scope.spawn(move || {
+                            for s in ways() {
+                                analyze_probe::facts_hold(|| unit::<$unit>(rate, &s), rate)
+                                    .unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+                            }
+                        });
                     }
-                }
+                });
                 let untold = || Untold(unit::<$unit>(48_000, &Settings::default()));
                 let found = analyze_probe::facts_hold(untold, 48_000).unwrap_err();
                 assert!(found.starts_with("a part begun"), "{found}");
@@ -255,7 +307,6 @@ macro_rules! rules {
             #[test]
             fn a_moved_control_ends_where_it_would_have_started() {
                 let at = 12_000;
-                let x = noise(72_000, 0.5, 8);
                 for c in controls().iter().filter(|c| c.id != $wave) {
                     let mut s = Settings::default();
                     let most = match c.kind {
@@ -263,6 +314,12 @@ macro_rules! rules {
                         Kind::Value { hi, .. } => hi,
                     };
                     assert!(s.set_by_id(c.id, if most == c.default { 0.0 } else { most }));
+                    let past = match unit::<$unit>(48_000, &s).facts().memory {
+                        Memory::Short(n) => 2 * n,
+                        _ => 0,
+                    };
+                    let from = 26_000 + past;
+                    let x = noise(at + from + 34_000, 0.5, 8);
                     let want = through::<$unit>(48_000, &s, &x);
                     let mut u = $unit::new(48_000.0);
                     run(&mut u, &x[..at], &x[..at]);
@@ -271,7 +328,9 @@ macro_rules! rules {
                     let got = run(&mut u, &x[at..], &x[at..]);
                     assert!(u.settled(), "{}", c.id);
                     for (got, want) in got.iter().zip(&want) {
-                        assert!(same(&got[26_000..], &want[at + 26_000..]), "{}", c.id);
+                        let apart = got[from..].iter().zip(&want[at + from..]);
+                        let apart = apart.fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+                        assert!(apart <= $apart, "{}: {apart:e}", c.id);
                     }
                 }
             }

@@ -3,10 +3,20 @@
 use core_units::gain_to_db_floored;
 use dsp_control::{RAMP_S, Ramp, samples};
 
-/// The sound as it came in and what's made of it, each at a gain that ramps in amplitude. Their powers add
-/// up to 1, since the two don't line up.
+/// How a mix is shared.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Share {
+    /// The two powers add up to 1: for what doesn't line up with the sound. Half and half is `1/√2` each,
+    /// to the bit.
+    Power,
+    /// The two gains do: for what does, and cancels it.
+    Gain,
+}
+
+/// The sound as it came in and what's made of it, each at a gain that ramps in amplitude.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Blend {
+    share: Share,
     dry: Ramp,
     wet: Ramp,
 }
@@ -18,27 +28,31 @@ pub(crate) struct Gains {
     wet: f64,
 }
 
-/// Half and half is `1/√2` each, to the bit.
-fn shares(percent: f64) -> (f64, f64) {
-    let m = percent / 100.0;
-    (libm::sqrt(1.0 - m), libm::sqrt(m))
+impl Share {
+    fn gains(self, percent: f64) -> (f64, f64) {
+        let m = percent / 100.0;
+        match self {
+            Share::Power => (libm::sqrt(1.0 - m), libm::sqrt(m)),
+            Share::Gain => (1.0 - m, m),
+        }
+    }
 }
 
 impl Blend {
-    pub fn new(percent: f64, rate: f64) -> Blend {
-        let (dry, wet) = shares(percent);
+    pub fn new(share: Share, percent: f64, rate: f64) -> Blend {
+        let (dry, wet) = share.gains(percent);
         let over = samples(RAMP_S, rate);
-        Blend { dry: Ramp::new(dry, over), wet: Ramp::new(wet, over) }
+        Blend { share, dry: Ramp::new(dry, over), wet: Ramp::new(wet, over) }
     }
 
     pub fn jump(&mut self, percent: f64) {
-        let (dry, wet) = shares(percent);
+        let (dry, wet) = self.share.gains(percent);
         self.dry.jump(dry);
         self.wet.jump(wet);
     }
 
     pub fn set(&mut self, percent: f64) {
-        let (dry, wet) = shares(percent);
+        let (dry, wet) = self.share.gains(percent);
         retarget(&mut self.dry, dry);
         retarget(&mut self.wet, wet);
     }

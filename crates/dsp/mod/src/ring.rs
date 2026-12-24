@@ -9,7 +9,7 @@
 use dsp_control::lfo::{Lfo, Shape};
 use dsp_control::{Aliasing, Control, FADE_S, Facts, Fade, Mark, Memory, Scale, Unit, samples};
 
-use crate::blend::{Blend, Peaks, fade};
+use crate::blend::{Blend, Peaks, Share, fade};
 use crate::{RING_START, row, start};
 
 #[cfg(test)]
@@ -123,7 +123,7 @@ impl Ring {
         let s = Settings::default();
         Ring {
             carrier: Lfo::new(s.carrier, start(0, RING_START), rate),
-            blend: Blend::new(s.mix, rate),
+            blend: Blend::new(Share::Power, s.mix, rate),
             on: Fade::new(s.on, samples(FADE_S, rate)),
             sent: s,
             place: 0.0,

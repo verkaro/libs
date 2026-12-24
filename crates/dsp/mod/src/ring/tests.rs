@@ -23,7 +23,8 @@ rules!(
     slow: [""],
     wave: "carrier",
     // Half and half is louder than either where the two fall in step.
-    between: |id| if id == "mix" { &[50.0] } else { &[] }
+    between: |id| if id == "mix" { &[50.0] } else { &[] },
+    apart: 0.0
 );
 
 #[test]
