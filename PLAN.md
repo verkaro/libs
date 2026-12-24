@@ -248,7 +248,8 @@ move, never copied from one tool to another.
 - **Modulation,** futz's third, to be `dsp-mod` (`../dexter-family/BRIEF-futz-modulation.md`, steps M0 to
   M7, one a session). M0 is done, in solana. **M1 done 2026-12-24:** `dsp-control`'s `lfo` and
   `First::allpass`, with no advisor asked. Next: M2, the parts and units for the chorus and the ensemble,
-  once Warren has answered what M1 found (the brief, after section 10's table); M4 and M5 wait on nothing now.
+  each part taking its LFOs' places from its caller (Warren, 2026-12-24; the brief's section 7). It, M4 and M5 wait
+  on nothing now.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
   `analyze-testkit`, and `analyze-bench`'s `jack` feature. **B done 2026-12-22:** the new probes and
