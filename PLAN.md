@@ -154,7 +154,7 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   S1 to S5 are done and merged (2026-12-22): `synth-cv`, `synth-osc`'s sine, `next_tz` and `sync`,
   `synth-env`'s `slope`, and `synth-clock`. S6 to S10 are done on the branch
   (2026-12-23), S10 giving futz four stages: the filter, the ladder, the folder and the gate. The merge of S6 to S9
-  waits on Warren's sign-off, and S10's on his word. The ladder has a fault for him to rule on: `CHANGES.md`, 2026-12-23.
+  waits on Warren's sign-off, and S10's on his word. The ladder's fault that S10 found is mended (`CHANGES.md`, 2026-12-23).
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its

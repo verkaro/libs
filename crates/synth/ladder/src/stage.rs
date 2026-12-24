@@ -6,10 +6,6 @@
 //!
 //! - **It never sings by itself:** the feedback stops short of [`crate::SELF_OSCILLATES`], since a tone that
 //!   never ends has no tail for a chain to print. An instrument that wants one calls the part.
-//! - **Near the top the resonance is held down,** from all of it at 0.13 of the rate (6.2 kHz at 48) evenly to
-//!   nearly none at 0.3. The part's one Newton step a sample isn't enough for a loud sound up there, and
-//!   it can catch on a tone that never ends (found 2026-12-23: at 0.3 from a feedback of 0.5, at 0.2 from
-//!   2.75, at 0.14 from 3.9; two steps never did). Until the part is mended.
 //! - **It runs at the chain's own rate.** What folds back, and the highest cutoff, [`crate::TOP`] of the
 //!   rate (14.4 kHz at 48), are both better at twice it: the crate's header has the figures at 96 kHz.
 //! - It runs while it's switched out, so switching it in finds it where the sound is.
@@ -22,7 +18,7 @@ use dsp_control::{
     samples,
 };
 
-use crate::{Ladder, TOP, coef};
+use crate::{Ladder, coef};
 
 #[cfg(test)]
 mod tests;
@@ -59,7 +55,7 @@ const CONTROLS: &[Control] = &[
         id: "resonance",
         short: "RES",
         long: "How much the cutoff rings: 0 is plain; 2 is vocal; near the top it whistles at the cutoff, and \
-               the bass thins out as it rises. With the cutoff very high it's held down",
+               the bass thins out as it rises",
         kind: Kind::Value {
             lo: 0.0,
             hi: 3.9,
@@ -154,12 +150,6 @@ impl Settings {
     }
 }
 
-/// The most feedback that's sure to die away, with the cutoff at `part` of the rate: short of where noise at
-/// any level was found to catch, by 0.1 to 0.5 (measured 2026-12-23).
-fn most(part: f64) -> f64 {
-    3.9 - 22.0 * (part.min(TOP) - 0.13)
-}
-
 /// The size of the slowest pole with its curves taken out, for `g` and feedback `k`: the four are at
 /// `−1 + k^¼·e^(±jπ/4)` and `−1 − k^¼·e^(±jπ/4)` times the cutoff.
 fn pole(g: f64, k: f64) -> f64 {
@@ -175,8 +165,6 @@ pub struct Filter {
     rate: f64,
     ladder: [Ladder; 2],
     g: f64,
-    /// The most feedback at that cutoff.
-    most: f64,
     /// The cutoff in force, as `log2(Hz)`; the feedback; the drive, dB, and as a gain.
     lf: Ramp,
     k: Ramp,
@@ -197,7 +185,6 @@ impl Filter {
             rate,
             ladder: [Ladder::new(); 2],
             g: coef(s.cutoff, rate, 0.0),
-            most: most(s.cutoff / rate),
             lf: Ramp::new(libm::log2(s.cutoff), samples(GLIDE_S, rate)),
             k: Ramp::new(s.resonance, ramp),
             drive: Ramp::new(s.drive, ramp),
@@ -221,7 +208,6 @@ impl Filter {
             self.drive.jump(s.drive);
             self.push = db_to_gain(s.drive);
             self.g = coef(s.cutoff, self.rate, 0.0);
-            self.most = most(s.cutoff / self.rate);
             self.on.jump(s.on);
             return;
         }
@@ -254,7 +240,7 @@ impl Filter {
         if !s.on {
             return Facts::THROUGH;
         }
-        let (g, k) = (coef(s.cutoff, self.rate, 0.0), s.resonance.min(most(s.cutoff / self.rate)));
+        let (g, k) = (coef(s.cutoff, self.rate, 0.0), s.resonance);
         // Four poles in one place fall far slower than one: 113 dB of one's time for 60 of theirs. And a
         // sound pushed into the curves leaves a stage only so fast, however much there is of it (at most
         // this, measured 2026-12-23, 50 Hz to 14.4 kHz).
@@ -292,12 +278,11 @@ impl Filter {
             let hz = if self.lf.done() { self.sent.cutoff } else { libm::exp2(lf) };
             // Under `SELF_OSCILLATES`, where this stays, the feedback doesn't move the cutoff.
             self.g = coef(hz, self.rate, 0.0);
-            self.most = most(hz / self.rate);
         }
         if !self.drive.done() {
             self.push = db_to_gain(self.drive.advance());
         }
-        let k = self.k.advance().min(self.most);
+        let k = self.k.advance();
         let (from, to, t) = self.on.advance();
         let mut y = x;
         for c in 0..C {

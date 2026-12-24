@@ -117,6 +117,31 @@ fn it_holds_under_anything_thrown_at_it() {
     assert_eq!(f.run(0.0, coef(1000.0, RATE as f64, 0.0), 0.0), 0.0);
 }
 
+/// Kicked hard and left alone, it falls quiet with any feedback short of its own tone, however
+/// high the cutoff. With one Newton step a sample it didn't: from 0.14 of the rate up it could
+/// catch, and hold a tone of up to 5 or so for good (2026-12-23).
+#[test]
+fn it_never_catches_on_a_tone_below_self_oscillation() {
+    let mut r = Rng::new(9);
+    for part in [0.1, 0.14, 0.17, 0.2, 0.25, TOP] {
+        for k in [1.0, 2.0, 3.0, 3.5, 3.9] {
+            let g = coef(part, 1.0, k);
+            for amp in [0.4, 1.0, 3.0, 10.0, 30.0, 100.0] {
+                let mut f = Ladder::new();
+                for n in 0..1500 {
+                    let square = if n % 700 < 350 { amp } else { -amp };
+                    f.run(if n < 750 { square } else { 2.0 * amp * (r.uniform() - 0.5) }, g, k);
+                }
+                for _ in 0..10_000 {
+                    f.run(0.0, g, k);
+                }
+                let left = (0..200).fold(0.0f64, |a, _| a.max(f.run(0.0, g, k).abs()));
+                assert!(left < 1e-6, "cutoff {part}, feedback {k}, kick {amp}: {left}");
+            }
+        }
+    }
+}
+
 #[test]
 fn the_fast_curves_are_near_the_real_ones() {
     for k in -100_000..=100_000 {

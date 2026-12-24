@@ -83,7 +83,6 @@ fn it_gives_the_parts_own_bits() {
             [(80.0f64, 0.0f64, 0.0f64), (1_000.0, 2.5, 12.0), (20_000.0, 3.9, -24.0)]
         {
             let (g, push) = (coef(cutoff, f64::from(rate), 0.0), db_to_gain(drive));
-            let resonance = resonance.min(most(cutoff / f64::from(rate)));
             let mut ladder = Ladder::new();
             let want: Vec<f64> = x.iter().map(|v| ladder.run(v * push, g, resonance) / push).collect();
             let mut y = x.clone();
@@ -114,6 +113,8 @@ fn its_facts_hold() {
         (48_000, 20_000.0, 0.0, 12.0),
         (48_000, 20_000.0, 1.0, 24.0),
         (48_000, 20_000.0, 3.0, 0.0),
+        (48_000, 20_000.0, 3.9, 24.0),
+        (48_000, 9_600.0, 3.9, 0.0),
         (96_000, 20_000.0, 1.0, 0.0),
         (96_000, 8_000.0, 3.5, 24.0),
     ] {
@@ -155,28 +156,22 @@ fn nothing_outlasts_its_tail() {
     assert!(nearest > 0.7, "it says far more than it needs: {nearest}");
 }
 
-/// However it's left, by noise at any level, it dies away: every cutoff with all the resonance the stage
-/// lets it have. The part with no hold on it doesn't, which is why there is one; when that's mended this
-/// says so, and the hold can go.
+/// However it's left, by noise at any level, it dies away: every cutoff from a tenth of the rate up, with all
+/// the resonance. It caught up there while the part took one Newton step a sample (2026-12-23).
 #[test]
 fn it_never_sings_by_itself() {
-    let sings = |g: f64, k: f64, seed: u64| {
-        let drive = [0.06, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 15.8][seed as usize % 8];
-        let mut l = Ladder::new();
-        noise(800, 1.0, seed).iter().for_each(|v| {
-            l.run(v * drive, g, k);
-        });
-        // Long enough for the slowest here, at the lowest cutoff, to be 60 dB down.
-        (0..6_000).for_each(|_| {
-            l.run(0.0, g, k);
-        });
-        (0..64).any(|_| l.run(0.0, g, k).abs() > 1e-3 * drive.max(1.0))
-    };
+    let rate = 48_000;
     for part in (10..=30).map(|p| 0.01 * f64::from(p)) {
-        let (g, k) = (coef(part, 1.0, 0.0), most(part).min(3.9));
-        assert!(!(0..40).any(|seed| sings(g, k, seed)), "at {part} of the rate, by {k}");
+        for seed in 0..40 {
+            let drive = [-24.0, -12.0, -6.0, 0.0, 6.0, 12.0, 18.0, 24.0][seed as usize % 8];
+            // Long enough for the slowest here, at the lowest cutoff, to be 60 dB down.
+            let mut y = noise(800, 1.0, seed);
+            y.resize(6_864, 0.0);
+            unit(rate, &with(part * f64::from(rate), 3.9, drive)).process(&mut y);
+            let left = y[6_800..].iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            assert!(left < 1e-3, "at {part} of the rate, driven {drive} dB: {left}");
+        }
     }
-    assert!((0..8).any(|seed| sings(coef(0.3, 1.0, 0.0), 2.0, seed)), "the part holds: `most` can go");
 }
 
 #[test]

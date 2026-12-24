@@ -228,8 +228,8 @@ and gives the same bits on every machine.
   cycle, one sample late (`sync::Synced`); white and pink noise and a slow pitch drift from a seed;
   a fast `2^x`; and an organ's divide-down, one master and the octaves halved from it, as squares and
   as saws built from them.
-- `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, one Newton
-  step a sample; its own tone on the key; a linear mode for measuring; `stage`, it as an effect in a chain.
+- `synth-ladder`: a four-pole ladder, zero-delay feedback with a tanh in each stage, two Newton
+  steps a sample; its own tone on the key; a linear mode for measuring; `stage`, it as an effect in a chain.
 - `synth-env`: an attack, decay, sustain and release in RC curves; glide as the same lag; `slope`,
   a function generator: slew, AD, AR or cycling, linear, exponential or logarithmic, its times free
   to move every sample; a one-voice keyboard's note priority, single or multiple triggering and
