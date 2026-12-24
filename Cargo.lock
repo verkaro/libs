@@ -568,6 +568,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "file-recipe"
+version = "0.1.0"
+dependencies = [
+ "core-resolve",
+ "core-rng",
+ "core-scratch",
+ "sha2",
+]
+
+[[package]]
 name = "file-sfz"
 version = "0.1.0"
 dependencies = [

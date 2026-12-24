@@ -263,7 +263,9 @@ move, never copied from one tool to another.
   measures in `analyze-testkit`, and the self-test's rows for them. **P2 done 2026-12-23:** `[print]`
   in a spec, `judge` and `judge_file`, and the `print` pack, in `analyze-probe`; the command, `assay judge`, is assay's.
   **P3 done 2026-12-23:** the sketches' check is five specs. **P4 done
-  2026-12-23:** a print against what went in, `judge_against`. Next: P5, a recipe's own block, after `RFC-recipe.md`'s R1.
+  2026-12-23:** a print against what went in, `judge_against`. Next: P5, a recipe's own block, which waits on nothing now.
+- **Recipes,** the text file futz and lunchbox print from (`../dexter-family/RFC-recipe.md`). **R1 done 2026-12-24:** the
+  reader, `file-recipe`. Next: R2, the readings of its section 6 in `dsp-control`, with step 2 below.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waited on

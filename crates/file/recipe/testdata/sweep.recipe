@@ -1,0 +1,65 @@
+# Asked for: one low note opening twice, folded with corners and then folded round.
+# Sketch 4, `sweep`. Names marked * are made up.
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 1
+recipe.length = 30 s
+
+first = window               # * high from one time to another. Nothing in libs is one
+first.from = 0 s
+first.to = 14 s
+
+second = window
+second.from = 15 s
+second.to = 29 s
+
+tone = oscillator            # *
+tone.shape = sine
+tone.pitch = A2
+
+opening = slope
+opening.mode = sustained
+opening.rise = 13.5 s
+opening.fall = 125 ms
+
+corners = fold
+corners.curve = triangle
+corners.gain = 0.5
+
+round = fold
+round.curve = sine
+round.gain = 0.5
+
+# A level for each half: one level for both would cut the first off as it fades.
+first-level = slope
+first-level.mode = sustained
+first-level.rise = 62.5 ms
+first-level.fall = 125 ms
+
+second-level = slope
+second-level.mode = sustained
+second-level.rise = 62.5 ms
+second-level.fall = 125 ms
+
+first-amp = vca
+second-amp = vca
+steady = dc-block            # *
+out = output
+
+first -> opening.gate
+second -> opening.gate
+first -> first-level.gate
+second -> second-level.gate
+opening -> corners.gain by 9.5
+opening -> round.gain by 9.5
+first-level -> first-amp.gain
+second-level -> second-amp.gain
+
+tone -> corners -> first-amp -> steady
+tone -> round -> second-amp -> steady
+steady -> out by 0.6
+
+first -> recipe.starts
+second -> recipe.starts
+expect ticks is 0 down to -30 dBFS      # the triangle's own harmonics hide any quieter

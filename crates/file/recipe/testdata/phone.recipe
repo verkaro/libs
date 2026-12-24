@@ -1,0 +1,25 @@
+# Asked for: "a voice on a bad phone line".
+# A narrow band, some grit, then the top cut again, since the grit makes new top.
+
+recipe = futz
+recipe.format = 1
+recipe.seed = 1
+
+low-cut = filter
+low-cut.pass = high
+low-cut.cutoff = 300 Hz
+
+top-cut = filter
+top-cut.pass = low
+top-cut.cutoff = 3.4 kHz
+
+grit = drive
+grit.voicing = lopsided
+grit.drive = 14 dB
+grit.output = -6 dB
+
+speaker = filter
+speaker.pass = low
+speaker.cutoff = 3.4 kHz
+
+expect finite yes

@@ -1,0 +1,61 @@
+# Asked for: two low saws under a filter that opens and shuts by itself, sometimes quick, sometimes slow.
+# Sketch 5, `generator`. Names marked * are made up.
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 1
+recipe.length = 30 s
+
+playing = window             # * only so that it ends
+playing.from = 0 s
+playing.to = 28.5 s
+
+saw = oscillator             # *
+saw.shape = saw
+saw.pitch = A1
+
+beside = oscillator
+beside.shape = saw
+beside.pitch = 55.3 Hz
+beside.phase = 30 %          # of its cycle
+
+rise-drift = oscillator
+rise-drift.shape = sine
+rise-drift.pitch = 0.05 Hz
+
+fall-drift = oscillator
+fall-drift.shape = sine
+fall-drift.pitch = 0.031 Hz
+fall-drift.phase = 25 %
+
+sweep = slope
+sweep.mode = cycle
+sweep.rise = 125 ms
+sweep.fall = 250 ms
+sweep.fall.curve = exponential
+
+low = filter
+low.pass = low
+low.cutoff = 110 Hz
+low.q = 4
+
+steady = dc-block            # *
+
+level = slope
+level.mode = sustained
+level.rise = 125 ms
+level.fall = 500 ms
+
+amp = vca
+out = output
+
+rise-drift -> sweep.rise by 2 octaves
+fall-drift -> sweep.fall by 2 octaves
+sweep -> low.cutoff by 4.5 octaves
+playing -> level.gate
+level -> amp.gain
+saw -> low
+beside -> low
+low -> steady -> amp -> out by 0.14
+
+expect dc under 0.003 FS

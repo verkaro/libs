@@ -1,0 +1,60 @@
+# Asked for: "a plucked, slightly rubbery bass playing my line, harder when I hit harder".
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 1
+recipe.length = 18 s          # the file ends at 16.6 s
+
+line = midi
+line.file = "line.mid"
+line.channel = 1
+line.glide = 40 ms
+
+body = oscillator
+body.shape = triangle
+
+under = oscillator
+under.shape = pulse
+under.width = 35 %
+under.ratio = 0.5
+
+low = ladder
+low.cutoff = 300 Hz
+low.resonance = 1.5
+low.drive = 3 dB
+
+bright = contour
+bright.attack = 2 ms
+bright.decay = 220 ms
+bright.sustain = 10 %
+bright.release = 90 ms
+
+loud = contour
+loud.attack = 3 ms
+loud.decay = 600 ms
+loud.sustain = 45 %
+loud.release = 120 ms
+
+hard = vca                  # how hard the key was hit, times the brightness
+amp = vca
+touch = vca                 # and times the loudness
+steady = dc-block
+bass = output
+
+line -> body.pitch
+line -> under.pitch
+line.bend -> body.pitch
+line.bend -> under.pitch
+line.gate -> loud.gate
+line.gate -> bright.gate
+bright -> hard -> low.cutoff by 3 octaves
+line.velocity -> hard.gain
+line.velocity -> touch.gain
+loud -> amp.gain
+body -> low by 0.4
+under -> low by 0.3
+low -> steady -> amp -> touch -> bass by 1.5
+
+line.trigger -> recipe.starts
+expect ticks is 0 down to -50 dBFS
+expect level under -60 dBFS from 17.5 s

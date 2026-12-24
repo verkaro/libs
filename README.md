@@ -136,7 +136,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   real-time bytes anywhere), and for JACK's thread a message that allocates nothing, a period's
   events in room made beforehand, and ticks against frames in whole numbers.
 
-### file: file formats: WAV, FLAC, tar, SFZ, and what a processed file says about itself
+### file: file formats: WAV, FLAC, tar, SFZ, recipes, and what a processed file says about itself
 
 - `file-wav`: WAV written crash-safe (24-bit, 16-bit dithered, float; 64-bit float for measuring) and
   read, exactly into `f64` if asked, its other chunks kept and written back, BWF's `bext`.
@@ -155,6 +155,10 @@ command) is its words for a person, a `String`, or a type of its own that implem
   written.
 - `file-smf`: Standard MIDI Files, types 0 and 1, read and written with everything in them
   kept: a conforming file comes back byte for byte.
+- `file-recipe`: a recipe, the text file futz and lunchbox print a sound from (the family's
+  `RFC-recipe.md`): its stages and their settings, its cables, and what assay should find, as text,
+  since it knows no units. Every fault is said with its line. `id` is the same whatever the
+  comments and spacing, `set` changes a value and no other byte, and `seed_of` is each stage's own chance.
 - `file-provenance`: what a processed file says about itself: a CodingHistory tag, a filename
   suffix, a sidecar log, and refusing a tool's own output.
 

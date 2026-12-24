@@ -48,6 +48,7 @@ dsp-svf = { path = "crates/dsp/svf" }
 dsp-tilt = { path = "crates/dsp/tilt" }
 file-flac = { path = "crates/file/flac" }
 file-provenance = { path = "crates/file/provenance" }
+file-recipe = { path = "crates/file/recipe" }
 file-sfz = { path = "crates/file/sfz" }
 file-smf = { path = "crates/file/smf" }
 file-tar = { path = "crates/file/tar" }

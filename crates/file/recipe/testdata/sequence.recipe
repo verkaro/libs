@@ -1,0 +1,52 @@
+# Asked for: an East Coast bass line, its brightness jumping at random on each note.
+# Sketch 2, `sequence`. Names marked * are made up.
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 1
+recipe.length = 30 s
+
+beat = clock                 # *
+beat.rate = 8 Hz
+beat.width = 50 %
+beat.to = 28.5 s
+
+line = steps                 # *
+line.notes = A1, A1, A2, A1, C2, A1, G2, E2
+
+bass = oscillator            # *
+bass.shape = pulse
+bass.width = 30 %
+
+hiss = noise                 # *
+hiss.colour = white
+
+caught = hold
+caught.mode = sample
+
+steady = dc-block            # *
+
+low = ladder
+low.cutoff = 541.7 Hz
+low.resonance = 2.6
+
+pluck = contour              # *
+pluck.attack = 3 ms
+pluck.decay = 300 ms
+pluck.sustain = 0 %
+
+amp = vca
+amp.law = linear
+
+out = output
+
+beat -> line.clock
+beat -> pluck.trigger        # not its gate: the sketch never lets go, so the decay runs on
+beat -> caught.gate
+line -> bass.pitch
+hiss -> caught -> low.cutoff by 2.2 octaves
+pluck -> amp.gain
+bass -> steady -> low by 0.4 -> amp -> out by 2
+
+beat -> recipe.starts
+expect ticks is 0 down to -50 dBFS

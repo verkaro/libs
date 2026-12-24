@@ -4,6 +4,12 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-24
+
+- `file-recipe`, new: a recipe, the one text file futz and lunchbox print from, read and written back whole, every
+  fault said with its line, and its ID (the family's `RFC-recipe.md`, step R1). It knows no units: values are text until
+  R2 gives `dsp-control` the readings. Nothing for a tool to do; futz, lunchbox and assay will read recipes by it.
+
 ## 2026-12-23
 
 - `analyze-probe`: a print held against the sound that went in (the prints brief's P4): `gain_against`,

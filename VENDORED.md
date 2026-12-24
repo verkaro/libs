@@ -80,6 +80,8 @@ Written here, not moved:
 - `crates/core/resolve` (`core-resolve`, 2026-12-21): names found from the words typed, from
   `RFC-resolve.md`, for futz first. A slip is the textbook's optimal string alignment distance
   of 1. Its words are the command bar's (`ui-panel`) and `jack-bay`'s; no code is theirs.
+- `crates/file/recipe` (`file-recipe`, 2026-12-24): recipes read, from the family's `RFC-recipe.md`, for
+  futz, lunchbox and assay. The nine in its `testdata/` are copied from that RFC and `BRIEF-lunchbox.md`.
 - `crates/core/units` (`core-units`, 2026-12-13): decibels to gain and power and back, to
   replace the copies in opening, ir, sweep, focusrite, speech, testkit, wave, loudness, defects,
   bench, eq, dynamics, biquad and their tests.

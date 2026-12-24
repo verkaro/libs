@@ -1,0 +1,77 @@
+# Asked for: "a low drone for the cave scene, five minutes, that breathes and never quite repeats".
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 3
+recipe.length = 5 min
+
+there = window
+there.from = 0 s
+there.to = 260 s
+
+swell = slope
+swell.mode = sustained
+swell.rise = 1 min
+swell.fall = 35 s
+swell.rise.curve = logarithmic
+
+root = oscillator
+root.shape = saw
+root.pitch = D2
+beside = oscillator
+beside.shape = saw
+beside.pitch = 73.6 Hz
+beside.phase = 40 %
+fifth = oscillator
+fifth.shape = triangle
+fifth.pitch = A2
+
+folded = oscillator
+folded.shape = sine
+folded.pitch = D1
+bend = fold
+bend.curve = sine
+
+breath = lfo
+breath.rate = 3 min
+slow = clock
+slow.rate = 20 s
+wander = random-drift
+wander.time = 25 s
+drift = random-drift
+drift.time = 30 s
+
+air = noise
+air.colour = pink
+hiss = filter
+hiss.pass = band
+hiss.cutoff = 900 Hz
+hiss.q = 3
+
+low = ladder
+low.cutoff = 260 Hz
+low.resonance = 1
+
+steady = dc-block
+amp = vca
+amp.law = linear
+cave = output
+
+there -> swell.gate
+slow -> wander
+slow -> drift
+breath -> low.cutoff by 1 octave
+wander -> low.cutoff by 0.8 octaves
+drift -> beside.pitch by 12 cents
+wander -> bend.gain by 1.5
+drift -> hiss.cutoff by 1 octave
+folded -> bend
+root -> low by 0.25
+beside -> low by 0.25
+fifth -> low by 0.2
+bend -> low by 0.3
+low -> steady -> amp -> cave by 0.8
+air -> hiss -> steady by 0.03
+swell -> amp.gain
+
+expect level under -60 dBFS from 296 s

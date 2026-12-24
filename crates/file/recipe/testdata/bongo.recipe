@@ -1,0 +1,51 @@
+# Asked for: a struck bongo that plays itself, never the same phrase twice.
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 1
+recipe.length = 30 s
+
+beat = clock
+beat.rate = 7 Hz
+beat.to = 28.5 s          # so the last one dies away inside the file
+
+tune = random
+tune.spread = 0
+
+scale = quantize
+scale.steps = 0 cents, 300 cents, 500 cents, 700 cents, 1000 cents
+
+ping = pulse
+ping.length = 5 ms
+
+skin = oscillator
+skin.shape = sine
+skin.pitch = A3
+
+bend = fold
+bend.curve = sine
+bend.gain = 1.2
+bend.bias = 0.15
+
+steady = dc-block           # the bias would make each strike thump
+
+gate = lpg
+gate.mode = both
+
+out = output
+
+# What plays it.
+beat -> tune.clock
+beat -> ping.trigger
+tune -> scale by 0.9 octaves
+scale -> skin.pitch
+
+# What's heard. A struck skin is a little sharp, and brighter, until it settles.
+ping -> gate.light
+gate.level -> skin.pitch by 0.12 octaves
+gate.level -> bend.gain by 1.6
+skin -> bend -> steady -> gate -> out by 0.8
+
+beat -> recipe.starts
+expect ticks is 0 down to -50 dBFS
+expect level under -80 dBFS from 29.5 s     # the last strike is at 28.5 s

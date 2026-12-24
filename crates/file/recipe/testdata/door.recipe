@@ -1,0 +1,59 @@
+# Asked for: "that phone-line door print, struck like a drum at different heights, wandering across the room".
+
+recipe = lunchbox
+recipe.format = 1
+recipe.seed = 7
+recipe.length = 20 s
+
+beat = clock
+beat.rate = 1.5 Hz
+beat.to = 17 s
+
+some = chance
+some.odds = 70 %
+
+door = player
+door.file = "door__futz-phone-3f9a12c4-001.wav"
+
+ping = pulse
+ping.length = 40 ms
+
+left-gate = lpg
+left-gate.off.short = 900 ms
+right-gate = lpg
+right-gate.off.short = 900 ms
+
+grit = drive
+grit.voicing = lopsided
+grit.drive = 9 dB
+
+height = random
+scale = quantize
+scale.steps = 0 cents, 300 cents, 500 cents, 700 cents, 1000 cents
+
+middle = mixer
+middle.level = 0.5
+where = lfo
+where.rate = 9 s             # across and back
+room = pan
+out = output
+
+beat -> some
+some -> height -> scale by 0.8 octaves
+scale -> door.pitch
+some -> door.play
+some -> ping
+ping -> left-gate.light
+ping -> right-gate.light
+door -> left-gate -> out.left by 0.9
+door.right -> right-gate -> out.right by 0.9
+left-gate -> middle
+right-gate -> middle
+middle -> grit -> room
+where -> room.place by 0.8
+room.left -> out.left by 0.4
+room.right -> out.right by 0.4
+
+some -> recipe.starts
+expect ticks is 0 down to -50 dBFS
+expect level under -60 dBFS from 19.5 s
