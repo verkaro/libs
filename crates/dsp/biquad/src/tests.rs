@@ -51,6 +51,78 @@ fn a_highpass_is_minus_3_at_its_corner() {
     assert!(db(f.gain(1e-4, 48_000.0)) < -80.0);
 }
 
+/// A first-order section's response at `hz`, real and imaginary.
+fn response(f: &First, hz: f64, rate: f64) -> (f64, f64) {
+    let w = 2.0 * PI * hz / rate;
+    let (c, s) = (libm::cos(w), libm::sin(w));
+    let (n, d) = ((f.b0 + f.b1 * c, -f.b1 * s), (1.0 + f.a1 * c, -f.a1 * s));
+    let m = d.0 * d.0 + d.1 * d.1;
+    ((n.0 * d.0 + n.1 * d.1) / m, (n.1 * d.0 - n.0 * d.1) / m)
+}
+
+#[test]
+fn an_allpass_turns_and_changes_no_level() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        for corner in [20.0, 50.0, 200.0, 1000.0, 2000.0, 10_000.0, 20_000.0] {
+            let f = First::allpass(corner, rate);
+            let mut before = 0.0;
+            for k in 0..=400 {
+                let hz = rate / 2.0 * k as f64 / 400.0;
+                assert!((f.gain(hz, rate) - 1.0).abs() < 1e-12, "{corner} at {hz}: {}", f.gain(hz, rate));
+                // The analog's phase, warped: 0 at DC to −π at Nyquist, always falling.
+                if k < 400 {
+                    let (re, im) = response(&f, hz, rate);
+                    let phase = libm::atan2(im, re);
+                    let want = -2.0 * libm::atan(libm::tan(PI * hz / rate) / libm::tan(PI * corner / rate));
+                    assert!((phase - want).abs() < 1e-9, "{corner} at {hz}: {phase} for {want}");
+                    assert!(k == 0 || phase < before);
+                    before = phase;
+                }
+            }
+            let (re, im) = response(&f, corner, rate);
+            assert!((libm::atan2(im, re) + PI / 2.0).abs() < 1e-12, "a quarter of a cycle back at {corner}");
+        }
+    }
+}
+
+/// What it's for: a row of them beside the dry sound cancels where the row's phase is an odd half cycle.
+/// The places are the brief's (`../dexter-family/BRIEF-futz-modulation.md`, section 5), worked out there
+/// without this code.
+#[test]
+fn a_row_of_allpasses_beside_the_dry_makes_a_phasers_notches() {
+    let rate = 48_000.0;
+    let f = First::allpass(1000.0, rate);
+    for (stages, notches) in [(4, &[414.7, 2397.8][..]), (8, &[199.2, 668.7, 1494.0, 4863.3])] {
+        let level = |hz: f64| {
+            let (re, im) = response(&f, hz, rate);
+            let turned = stages as f64 * libm::atan2(im, re);
+            libm::cos(turned / 2.0).abs() // |1 + e^{jθ}| / 2
+        };
+        let hz = |k: usize| 0.1 * k as f64;
+        let found: Vec<f64> = (1..239_990)
+            .filter(|&k| level(hz(k)) < level(hz(k - 1)) && level(hz(k)) <= level(hz(k + 1)))
+            .map(hz)
+            .collect();
+        assert_eq!(found.len(), notches.len(), "{stages} stages: {found:?}");
+        for (f, n) in found.iter().zip(notches) {
+            assert!((f - n).abs() < 0.11, "{stages} stages: {f} for {n}");
+        }
+    }
+    // And run, not only worked out: a tone at the first of four stages' two goes, and one between stays.
+    let left = |hz: f64| {
+        let dry: Vec<f64> = (0..48_000).map(|n| libm::sin(2.0 * PI * hz * n as f64 / rate)).collect();
+        let mut wet = dry.clone();
+        for _ in 0..4 {
+            f.run(&mut wet);
+        }
+        let peak = wet.iter().zip(&dry).skip(24_000).fold(0.0f64, |m, (w, d)| m.max((0.5 * (w + d)).abs()));
+        db(peak)
+    };
+    let exact = rate / PI * libm::atan(libm::tan(PI * 1000.0 / rate) * libm::tan(PI / 8.0));
+    assert!(left(exact) < -200.0, "{}", left(exact));
+    assert!(left(1000.0).abs() < 0.01, "{}", left(1000.0));
+}
+
 #[test]
 fn a_peak_has_its_gain_at_its_frequency() {
     for rate in [44_100.0, 48_000.0, 192_000.0] {

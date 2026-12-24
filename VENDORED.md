@@ -399,6 +399,11 @@ the textbook's triangular one, over `core-rng`; the edge is Välimäki and other
 polyBLEP, the polynomial `synth-osc` has for its oscillators, written again as one edge's. The unit (step
 C2, 2026-12-24) is written here too, over `dsp-resample::twice`.
 
+`dsp-control`'s `lfo` and `dsp-biquad`'s `First::allpass`, 2026-12-24, for futz's Modulation
+(`BRIEF-futz-modulation.md`, step M1): written here, not moved, but for `lfo::Counted`, which is the count in
+solana's `chorus.rs` and `ensemble.rs` (13dd17e), the same operations in the same order. solana keeps
+its own until step M3. The all-pass is the textbook's, by the bilinear transform.
+
 Written for loot, 2026-12-16, not moved:
 
 - `crates/dsp/hit` (`dsp-hit`): a hit's voice, over `dsp-resample`'s `read`.

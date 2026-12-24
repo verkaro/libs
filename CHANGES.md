@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-control`: `lfo`, a slow wave (`BRIEF-futz-modulation.md`, step M1): `Lfo`, its place worked out from the sample's
+  number, with `start_at` for a part of a file and a rate that glides over 10 ms; `Shape`, a sine, a triangle or a square with 2 ms
+  edges; and `Counted`, the place counted up as solana's chorus and ensemble count theirs, to the bit. Added to; nothing to do.
+  Not at the crate's root: `dsp_control::lfo::Lfo`.
+- `dsp-biquad`: `First::allpass`, for futz's phaser. Added to; nothing to do.
 - `dsp-crush`: `Crush`, the unit (`BRIEF-futz-crush.md`, step C2), with its `Settings`, `controls`, `Readouts` and
   `LATENCY`, 6 samples. Beside `Stage`'s methods it has `seed`, for the dither, which the tool fills in from the recipe.
   `law`'s positions are `off`, `linear`, `mu-law` and `a-law`. Bits typed with a part are rounded to whole ones. Added to; nothing

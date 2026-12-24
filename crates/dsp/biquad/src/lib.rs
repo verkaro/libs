@@ -5,7 +5,8 @@
 //!
 //! - [`First`]: a first-order section. A high shelf whose zero sits at a frequency and whose
 //!   pole sits a gain above it ([`First::shelf`]); its exact inverse, from its own coefficients
-//!   ([`First::inverse`]), so the pair nulls to rounding; a high-pass ([`First::highpass`]).
+//!   ([`First::inverse`]), so the pair nulls to rounding; a high-pass ([`First::highpass`]); an all-pass
+//!   ([`First::allpass`], 2026-12-24, for futz's phaser), the one design here that isn't minimum-phase.
 //! - [`Biquad`]: a second-order section. The cookbook's peak ([`Biquad::peak`]); a low-pass
 //!   whose poles are the analog filter's exactly and whose magnitude matches the analog one at
 //!   DC and at a chosen frequency ([`Biquad::lowpass_matched`], after Vicanek's matched
@@ -68,6 +69,16 @@ impl First {
         let k = wc / libm::tan(wc / (2.0 * rate));
         let d = k + wc;
         First { b0: k / d, b1: -k / d, a1: (wc - k) / d }
+    }
+
+    /// An all-pass at `rate` Hz, `(a + z⁻¹) / (1 + a z⁻¹)`: every frequency at its own level, turned
+    /// from 0 at DC through a quarter of a cycle back at `hz` to half a cycle at Nyquist. The analog
+    /// `(1 − s/ω) / (1 + s/ω)` by the bilinear transform prewarped at `hz`, which lies between 0 and
+    /// Nyquist. Its zero is outside the unit circle, so it has no stable [`First::inverse`].
+    pub fn allpass(hz: f64, rate: f64) -> First {
+        let t = libm::tan(PI * hz / rate);
+        let a = (t - 1.0) / (t + 1.0);
+        First { b0: a, b1: 1.0, a1: a }
     }
 
     /// Filters `x` in place, from rest.

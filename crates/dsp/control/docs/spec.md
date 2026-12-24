@@ -122,6 +122,8 @@ is the one refusal: `parse` returns `None` and the panel says so.
   (`specs/shared.md`, "Ramps"), out of `dsp-eq`, where it was private, when `dsp-dynamics` became its
   second user. Not a control's description, but how every unit's controls move, so it lives with
   them.
+- **`lfo`,** added 2026-12-24 for futz's Modulation, for the same reason: what moves a value from sample to
+  sample lives here. Its spec is `../dexter-family/BRIEF-futz-modulation.md`, section 5, "The LFO".
 
 ## Read strictly (2026-12-24)
 

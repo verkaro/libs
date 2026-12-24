@@ -14,6 +14,9 @@
 //! file, [`Control::read`] guesses nothing and refuses the rest, and [`Control::full`] writes what it
 //! reads back to the bit (2026-12-24, for recipes).
 //!
+//! Beside them, what moves a value from sample to sample: [`Ramp`], [`Fade`], and [`lfo`], a slow wave
+//! (2026-12-24).
+//!
 //! And [`Stage`], what a chain runs, with the [`Facts`] it has to know of a unit (2026-12-23). They're
 //! here because every unit already depends on this crate. **It must never dev-depend on
 //! `analyze-testkit` or `analyze-probe`,** which depend on it: the trait would then be two traits in
@@ -22,6 +25,7 @@
 //! Written here, not moved.
 
 mod fade;
+pub mod lfo;
 mod names;
 mod ramp;
 mod read;
