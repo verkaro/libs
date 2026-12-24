@@ -153,7 +153,7 @@ impl Heard {
             both += w * w * v * self.get(k + shift);
             alone += w * w * v * v;
         }
-        (alone > 0.0).then(|| both / alone)
+        (alone > 0.0).then_some(both / alone)
     }
 }
 

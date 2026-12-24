@@ -131,5 +131,5 @@ pub fn drift(at: &[(f64, f64)]) -> Option<f64> {
     let (t, d) = at.iter().fold((0.0, 0.0), |(t, d), x| (t + x.0 / n, d + x.1 / n));
     let (up, along) =
         at.iter().fold((0.0, 0.0), |(u, a), x| (u + (x.0 - t) * (x.1 - d), a + (x.0 - t) * (x.0 - t)));
-    (along > 0.0).then(|| up / along)
+    (along > 0.0).then_some(up / along)
 }

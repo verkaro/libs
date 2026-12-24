@@ -313,7 +313,7 @@ impl Decay {
         let b = (a..self.from.len()).position(|k| self.level(k) <= lo)? + a;
         let pts: Vec<(f64, f64)> = (a..=b).map(|k| (k as f64, self.level(k))).collect();
         let (_, s) = line(&pts)?;
-        (s < 0.0).then(|| -60.0 / s / self.rate)
+        (s < 0.0).then_some(-60.0 / s / self.rate)
     }
 
     fn rt(&self) -> Option<Rt> {

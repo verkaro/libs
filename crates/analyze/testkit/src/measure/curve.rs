@@ -12,7 +12,7 @@ pub fn transfer(x: &[f64], y: &[f64], at: f64) -> Option<(f64, f64)> {
             (sum, n, lo, hi) = (sum + v, n + 1, lo.min(v), hi.max(v));
         }
     }
-    (n > 0).then(|| (sum / n as f64, hi - lo))
+    (n > 0).then_some((sum / n as f64, hi - lo))
 }
 
 /// The area of the loop `y` draws against `x` over a whole number of `x`'s cycles, for all of them

@@ -78,7 +78,7 @@ pub fn ratio(curve: &[Point], n: usize) -> Option<f64> {
     let top = &curve[curve.len().checked_sub(n.max(2))?..];
     let (a, b) = (top.first()?, top.last()?);
     let dout = b.out_db - a.out_db;
-    (dout.abs() > 1e-9).then(|| (b.in_db - a.in_db) / dout)
+    (dout.abs() > 1e-9).then_some((b.in_db - a.in_db) / dout)
 }
 
 /// The static curve, the unit's and the model's, with each one's ratio over its top 6 dB noted.

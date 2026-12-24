@@ -134,7 +134,7 @@ impl Osc {
         let (from, on) = (self.phase, self.phase + step);
         let p = if on < 0.0 { on + 1.0 } else { on };
         self.phase = if p < 1.0 { p } else { 0.0 };
-        self.wrapped = (on < 0.0 && p < 1.0).then(|| from / -step);
+        self.wrapped = (on < 0.0 && p < 1.0).then_some(from / -step);
         v
     }
 }

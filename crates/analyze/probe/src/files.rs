@@ -404,7 +404,7 @@ pub fn measure_files(manifest: impl AsRef<Path>, out: impl AsRef<Path>) -> io::R
     if m.schema != 1 {
         return Err(refused(format!("schema {} isn't one this reads: 1 is", m.schema)));
     }
-    let plan = m.ask.plan().map_err(&refused)?.by_files();
+    let plan = m.ask.plan().map_err(refused)?.by_files();
     let dir = path.parent().unwrap_or(Path::new("."));
     let each = |name: &str, x: &[Vec<f64>]| {
         let made = m.probes.iter().find(|p| p.probe == name);
