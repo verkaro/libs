@@ -33,6 +33,7 @@ fn unit(rate: u32, s: &Settings) -> Filter {
 #[test]
 fn the_controls() {
     dsp_control::check(controls()).unwrap();
+    assert_eq!(dsp_control::check_names("filter", controls()).unwrap(), [""; 0]);
     let mut s = Settings::default();
     assert_eq!(s, with(Way::Low, 1_000.0, std::f64::consts::FRAC_1_SQRT_2));
     for c in controls() {
@@ -165,4 +166,24 @@ fn a_held_key_glides() {
             id,
         );
     }
+}
+
+/// Past what `most` says, a cutoff does nothing more: the same bits. A little under it, it does.
+#[test]
+fn the_cutoff_stops_where_it_says() {
+    use dsp_control::Stage;
+    let x = noise(4_096, 0.3, 5);
+    // Slow enough that both filters stop short of their 20 kHz.
+    for rate in [22_050, 32_000] {
+        let most = <Filter as Stage>::most(f64::from(rate), "cutoff").unwrap();
+        let at = |cutoff: f64| {
+            let mut y = x.clone();
+            unit(rate, &Settings { cutoff, ..Settings::default() }).process(&mut y);
+            y
+        };
+        assert!(most < 20_000.0);
+        assert!(same(&at(most), &at(20_000.0)), "{rate}");
+        assert!(!same(&at(most), &at(0.99 * most)), "{rate}");
+    }
+    assert_eq!(<Filter as Stage>::most(48_000.0, "in"), None);
 }

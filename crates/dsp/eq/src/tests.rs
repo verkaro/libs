@@ -62,6 +62,7 @@ fn edge_db(s: &Settings, rate: u32, nyquist: bool) -> f64 {
 #[test]
 fn the_controls_pass_the_check() {
     dsp_control::check(controls()).unwrap();
+    assert_eq!(dsp_control::check_names("eq", controls()).unwrap(), [""; 0]);
     // Every control reads and sets by its id, and only those.
     let mut s = ch();
     for c in controls() {

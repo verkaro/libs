@@ -28,6 +28,7 @@ fn unit(rate: u32, s: &Settings) -> Folder {
 #[test]
 fn the_controls() {
     dsp_control::check(controls()).unwrap();
+    assert_eq!(dsp_control::check_names("fold", controls()).unwrap(), [""; 0]);
     let mut s = Settings::default();
     for c in controls() {
         assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);

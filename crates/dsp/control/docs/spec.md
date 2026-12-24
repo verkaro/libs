@@ -122,3 +122,29 @@ is the one refusal: `parse` returns `None` and the panel says so.
   (`specs/shared.md`, "Ramps"), out of `dsp-eq`, where it was private, when `dsp-dynamics` became its
   second user. Not a control's description, but how every unit's controls move, so it lives with
   them.
+
+## Read strictly (2026-12-24)
+
+For recipes (the family's `RFC-recipe.md`, section 6), where nobody is there to see a wrong guess. `parse` stays the
+forgiving one, for a hand at a panel.
+
+| Asked | `parse` | `read` |
+|---|---|---|
+| `3` for a time | the control's own number | refused: `3 ms`, `3 s` or `dial 3` |
+| `330 us` on the FET's dial | the nearest step, 2.4 | 330 µs, exactly |
+| `1.20 kHz` | the grid point shown so, 1,198.6 Hz | 1,200 Hz |
+| past an end | held there; `parse_held` says so | refused |
+| `lop` | lopsided | refused, with lopsided offered |
+| `1.2k`, `1k2`, `1 200 Hz` | read | refused |
+| `dial 3` | not read | 3 |
+| `3 (234 µs)` | 3 | 3, if the two agree |
+
+- **A figure's point is moved, not multiplied,** so `2.3 kHz` is 2,300 to the bit.
+- **An end reached by a law** may be a rounding away from what was typed. Within one part in 10⁹ it's the end.
+- **`full(v)`** is text `read` gives back to the same bits: the fewest figures that do. A dial with a face says whichever
+  is shorter, `dial 3.4` or `400 ms`. `check` holds every list to it at each step and both ends.
+- **What `format` shows isn't exact,** three figures being all it has: a file that keeps values writes `full`.
+- **Shown alone:** a `Shows` from `Pitch` on has no dial's face, so a list whose steps are too fine for three figures fails
+  `check`, two steps showing alike. A rate in hundredths of an octave does; in twelfths it doesn't.
+- **A step in pitch** in cents, semitones or octaves is read in any of the three.
+- **The words are ASCII,** and name the control as the file does.

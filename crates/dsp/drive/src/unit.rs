@@ -4,8 +4,8 @@ use crate::curve;
 use core_units::{db_to_gain, gain_to_db_floored};
 use dsp_biquad::First;
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB,
-    Unit, ring, samples,
+    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, Shows,
+    TAIL_DB, Unit, Wake, ring, samples,
 };
 use dsp_resample::twice::{Down, Up};
 
@@ -93,14 +93,14 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "mix",
         short: "MIX",
-        long: "Drive mix, per cent driven",
+        long: "Drive mix, how much of it is driven",
         kind: Kind::Value {
             lo: 0.0,
             hi: 100.0,
             scale: Scale::Linear,
             fine: 1.0,
             coarse: 10.0,
-            unit: Unit::Plain,
+            unit: Unit::itself(Shows::Percent),
         },
         default: 100.0,
         detent: 100.0,
@@ -352,7 +352,7 @@ struct Tally {
     of: usize,
 }
 
-dsp_control::stage!(Drive, Settings);
+dsp_control::stage!(Drive, Settings, idle);
 
 /// Drive, one or two channels, each on its own: there's no detector to link.
 pub struct Drive {
@@ -371,6 +371,12 @@ pub struct Drive {
 }
 
 impl Drive {
+    /// The bias is lopsided's alone ([`dsp_control::Stage::idle`]).
+    pub fn idle(s: &Settings, control: &str) -> Option<Wake> {
+        (control == "bias" && s.voicing != Voicing::Lopsided)
+            .then_some(Wake { control: "voicing", position: "lopsided" })
+    }
+
     /// A Drive at `rate` Hz, at its defaults (in, soft, 12 dB).
     pub fn new(rate: f64) -> Drive {
         let s = Settings::default();

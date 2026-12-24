@@ -103,6 +103,7 @@ fn band_drop(rate: u32, x: &[f64], y: &[f64]) -> f64 {
 #[test]
 fn the_controls_pass_the_check() {
     dsp_control::check(controls()).unwrap();
+    assert_eq!(dsp_control::check_names("deess", controls()).unwrap(), [""; 0]);
     let mut s = Settings::default();
     for c in controls() {
         assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);

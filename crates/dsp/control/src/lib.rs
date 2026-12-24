@@ -10,7 +10,9 @@
 //! Values are `f64` everywhere; a switch's value is its position's index. Stepping lands on a grid
 //! anchored at the detent and is always computed from a whole number of steps, never by adding a
 //! step to the last value, so up n and down n land exactly back. A value out of range is held to
-//! it, never refused; text that can't be read is the one refusal.
+//! it, never refused; text that can't be read is the one refusal. That's for a hand at a panel. For a
+//! file, [`Control::read`] guesses nothing and refuses the rest, and [`Control::full`] writes what it
+//! reads back to the bit (2026-12-24, for recipes).
 //!
 //! And [`Stage`], what a chain runs, with the [`Facts`] it has to know of a unit (2026-12-23). They're
 //! here because every unit already depends on this crate. **It must never dev-depend on
@@ -20,14 +22,17 @@
 //! Written here, not moved.
 
 mod fade;
+mod names;
 mod ramp;
+mod read;
 mod stage;
 #[cfg(test)]
 mod tests;
 
 pub use fade::{FADE_S, Fade, RAMP_S, samples};
+pub use names::{Place, check_names, with_names};
 pub use ramp::Ramp;
-pub use stage::{Aliasing, Channels, Facts, MEMORY_DB, Mark, Memory, Stage, TAIL_DB, ring};
+pub use stage::{Aliasing, Channels, Facts, MEMORY_DB, Mark, Memory, Stage, TAIL_DB, Wake, ring};
 
 /// One control of a unit.
 #[derive(Clone, Copy, Debug)]
@@ -74,8 +79,24 @@ pub enum Unit {
     Ratio,
     /// A plain number, as many decimals as the fine step needs.
     Plain,
-    /// A dial, shown with what it means: `3 (234 µs)`, `40 (−18.9 dBFS)`, `4 (320 Hz)`.
+    /// A dial, shown with what it means: `3 (234 µs)`, `40 (−18.9 dBFS)`, `4 (320 Hz)`. For some of what
+    /// it can mean, from [`Shows::Pitch`] on, the control's own number is nobody's to see, and only the
+    /// meaning is shown: `50 %`.
     Dial(Law),
+}
+
+impl Unit {
+    /// A control whose own number is what it shows: `Unit::itself(Shows::Percent)`, 0 to 100.
+    pub const fn itself(shows: Shows) -> Unit {
+        const fn same(v: f64) -> f64 {
+            v
+        }
+        Unit::Dial(Law { shows, value: same, dial: same })
+    }
+
+    /// A part of 1, shown and read as a percentage: 0.7 is `70 %`.
+    pub const PART: Unit =
+        Unit::Dial(Law { shows: Shows::Percent, value: |v| 100.0 * v, dial: |x| x / 100.0 });
 }
 
 /// A dial's law: what a position of the dial means, and back.
@@ -97,6 +118,22 @@ pub enum Shows {
     Dbfs,
     /// A frequency, in Hz: shown `80 Hz` or `1.20 kHz`; read from `80hz`, `1.2k`, `1.2 kHz`.
     Hz,
+    /// A pitch, in Hz: as a frequency, and read from a note too (`A3`, `C#3`, `Bb1`; `A4` is 440 Hz). It
+    /// and those below are shown alone (2026-12-24).
+    Pitch,
+    /// How often, in Hz: as a frequency, and read from a tempo (`120 bpm`) and from the time once round
+    /// takes (`3 min`) too.
+    Rate,
+    /// `50 %`.
+    Percent,
+    /// A step in pitch, in cents: shown `300 cents`. This and the next two read each other's units.
+    Cents,
+    /// `7 semitones`.
+    Semitones,
+    /// `0.5 octaves`.
+    Octaves,
+    /// `90 degrees`.
+    Degrees,
 }
 
 /// A step's size.
@@ -213,12 +250,10 @@ impl Control {
                 Unit::Ratio => format!("{}:1", trimmed(v, 2)),
                 Unit::Plain => trimmed(v, decimals(fine)),
                 Unit::Dial(law) => {
-                    let x = (law.value)(v);
-                    let means = match law.shows {
-                        Shows::Seconds => seconds(x),
-                        Shows::Dbfs => signed(x, "dBFS"),
-                        Shows::Hz => hz(x),
-                    };
+                    let means = law.shows.text((law.value)(v));
+                    if law.shows.alone() {
+                        return means;
+                    }
                     format!("{} ({means})", trimmed(v, decimals(fine)))
                 }
             },
@@ -230,12 +265,22 @@ impl Control {
     /// point, so what's shown reads back to the value it came from (`1.20 kHz` to the LMF's
     /// point near 1,199 Hz, `1200` to 1,200 Hz). `None` if the text can't be read.
     pub fn parse(&self, text: &str) -> Option<f64> {
+        self.parse_held(text).map(|(v, _)| v)
+    }
+
+    /// [`Control::parse`], and whether what was typed was past an end and held to it, so it can be said.
+    pub fn parse_held(&self, text: &str) -> Option<(f64, bool)> {
         let t = normal(text);
         if t.is_empty() {
             return None;
         }
+        // Past an end by more than working it out can lose, and not just what the end shows as.
+        let held = |typed: f64, v: f64| {
+            let past = (self.clamp(typed) - typed).abs() > 1e-9 * typed.abs();
+            past && normal(&self.format(v)) != t
+        };
         match self.kind {
-            Kind::Switch { positions, ratios } => read_position(positions, ratios, &t),
+            Kind::Switch { positions, ratios } => read_position(positions, ratios, &t).map(|v| (v, false)),
             Kind::Value { unit, .. } => {
                 // A dial's shown form carries its meaning after it, in brackets.
                 let bare = match unit {
@@ -245,15 +290,21 @@ impl Control {
                 if let Unit::Dial(law) = unit
                     && let Some(x) = read_meaning(law.shows, bare)
                 {
-                    // The quantity typed: the nearest fine step of the dial.
                     let d = (law.dial)(x);
                     if !d.is_finite() {
                         return None;
                     }
-                    return Some(self.clamp(self.grid(self.k_of(self.clamp(d)).round())));
+                    let v = if law.shows.alone() {
+                        self.snap(self.clamp(d), &t)
+                    } else {
+                        // The nearest fine step of the dial.
+                        self.clamp(self.grid(self.k_of(self.clamp(d)).round()))
+                    };
+                    return Some((v, held(d, v)));
                 }
-                let v = self.clamp(read_value(unit, bare)?);
-                Some(self.snap(v, &t))
+                let typed = read_value(unit, bare)?;
+                let v = self.snap(self.clamp(typed), &t);
+                Some((v, held(typed, v)))
             }
         }
     }
@@ -402,6 +453,8 @@ fn read_meaning(shows: Shows, t: &str) -> Option<f64> {
             }
             number(t.strip_suffix('s')?)
         }
+        Shows::Pitch if read::note(t).is_some() => read::note(t),
+        _ => read::Number::cut(t).and_then(|(n, unit)| shows.of(n, unit)),
     }
 }
 
@@ -432,7 +485,8 @@ fn read_value(unit: Unit, t: &str) -> Option<f64> {
 }
 
 /// Checks a unit's list of controls: each description is sound (ranges, steps, detents, ids), and
-/// every control steps and reads as `docs/spec.md` says. Each unit's tests run it over its own
+/// every control steps and reads as `docs/spec.md` says, strictly too: what [`Control::full`] writes
+/// is read back to the bit. Each unit's tests run it over its own
 /// list, so a new control can't break the rules unseen.
 pub fn check(list: &[Control]) -> Result<(), String> {
     for (i, c) in list.iter().enumerate() {
@@ -461,7 +515,7 @@ fn check_one(c: &Control) -> Result<(), String> {
             }
             for i in 0..n {
                 let v = i as f64;
-                if c.parse(&c.format(v)) != Some(v) {
+                if c.parse(&c.format(v)) != Some(v) || c.read(c.id, &c.full(v)) != Ok(v) {
                     return Err(format!("position {i} doesn't read back"));
                 }
                 if c.step(v, 1, Size::Fine) != (v + 1.0).min((n - 1) as f64)
@@ -524,6 +578,10 @@ fn check_one(c: &Control) -> Result<(), String> {
                 let shown = c.format(v);
                 if c.parse(&shown) != Some(v) {
                     return Err(format!("{v} shows as {shown:?}, which doesn't read back"));
+                }
+                let full = c.full(v);
+                if c.read(c.id, &full).map(f64::to_bits) != Ok(v.to_bits()) {
+                    return Err(format!("{v} in full is {full:?}, which doesn't read back"));
                 }
             }
         }

@@ -265,11 +265,12 @@ move, never copied from one tool to another.
   **P3 done 2026-12-23:** the sketches' check is five specs. **P4 done
   2026-12-23:** a print against what went in, `judge_against`. Next: P5, a recipe's own block, which waits on nothing now.
 - **Recipes,** the text file futz and lunchbox print from (`../dexter-family/RFC-recipe.md`). **R1 done 2026-12-24:** the
-  reader, `file-recipe`. Next: R2, the readings of its section 6 in `dsp-control`, with step 2 below.
+  reader, `file-recipe`. **R2 done the same day,** with step 2 below: `dsp-control`'s `read` and `full`. What's left of it is
+  futz's (R3), assay's P5 (R4) and lunchbox's L2.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
-  crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waited on
-  the effects survey's step 1 (the `Stage` trait, done 2026-12-23).
+  crate. **Step 2 done 2026-12-24:** `dsp-control`'s held value, strict reading, idle and names. Next: step 3, futz's
+  errors, inside its skeleton (the effects survey's step 3, after its step 2).
 - **`web-http` for a public site,** for egzz (`RFC-web-http-sites.md`, seven steps, one session):
   a head read within limits, the missing reasons, `Accept-Encoding` and `If-None-Match` read
   properly, and a file sent with the caller's headers. Agreed 2026-12-20 (Warren). Built the

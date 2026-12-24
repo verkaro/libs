@@ -51,6 +51,7 @@ fn rhos(rate: u32, s: &Settings, x: &[f64]) -> Vec<f64> {
 #[test]
 fn the_controls_and_the_dials() {
     dsp_control::check(controls()).unwrap();
+    assert_eq!(dsp_control::check_names("fet", controls()).unwrap(), ["in, input"]);
     let mut s = Settings::default();
     for c in controls() {
         assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);

@@ -190,9 +190,12 @@ command) is its words for a person, a `String`, or a type of its own that implem
   gate run once over a sound that's a file, with a look ahead, hold, release and depth (loot's noise floors).
 - `dsp-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
   anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
-  dial), and `check`, which a unit's tests run over its list; and `Ramp` and `Fade`, a setting's
+  dial), and `check`, which a unit's tests run over its list. For a file, `read` is strict: the unit
+  there, the figure exact, and out of range refused with the words for it; `full` writes what it reads
+  back to the bit. `with_names` makes `core-resolve`'s names from units' lists. And `Ramp` and `Fade`, a setting's
   linear ramp and a crossfade, over whole samples. And `Stage`, what a chain runs, with its `Facts`:
-  the channels it takes, how late it is, its tail, how much it remembers, whether a sync mark passes.
+  the channels it takes, how late it is, its tail, how much it remembers, whether a sync mark passes;
+  and which of its controls are idle, and how far one goes at a rate.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
 - `dsp-drive`: futz's Drive. `Drive`, a sound bent through a curve, soft, lopsided, hard or fold,
   its quiet parts left as they were: worked at eight times the rate and averaged between samples

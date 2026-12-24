@@ -82,6 +82,7 @@ fn trip(x: &[f64], k: f64, bend: Option<Bend>) -> Vec<f64> {
 #[test]
 fn the_controls() {
     dsp_control::check(controls()).unwrap();
+    assert_eq!(dsp_control::check_names("drive", controls()).unwrap(), [""; 0]);
     let mut s = Settings::default();
     assert_eq!((s.on, s.voicing, s.drive, s.bias), (true, Voicing::Soft, 12.0, 0.3));
     assert_eq!((s.output, s.mix), (0.0, 100.0));
@@ -686,4 +687,47 @@ fn its_facts_hold() {
     for (rate, s) in sets {
         analyze_probe::facts_hold(|| unit(rate, &s), rate).unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
     }
+}
+
+/// `idle` says what the sound says: where a control's idle, no setting of it moves a bit, and where it
+/// isn't, one does (`BRIEF-core-resolve.md`, step 2).
+#[test]
+fn the_bias_is_idle_but_in_lopsided() {
+    use dsp_control::Stage;
+    let x = speech(110.0, 1.0, 0.2, 0.2, 48_000, 5);
+    for v in Voicing::ALL {
+        let s = with(v, 18.0);
+        let idle = <Drive as Stage>::idle(&s, "bias");
+        let moves = !same(
+            &through(48_000, &Settings { bias: 0.0, ..s }, &x),
+            &through(48_000, &Settings { bias: 0.5, ..s }, &x),
+        );
+        assert_eq!(idle.is_none(), moves, "{v:?}");
+        if let Some(wake) = idle {
+            let c = dsp_control::find(controls(), wake.control).unwrap();
+            let mut awake = s;
+            assert!(awake.set_by_id(wake.control, c.read(wake.control, wake.position).unwrap()));
+            assert_eq!(<Drive as Stage>::idle(&awake, "bias"), None);
+        }
+        for c in controls().iter().filter(|c| c.id != "bias") {
+            assert_eq!(<Drive as Stage>::idle(&s, c.id), None, "{}", c.id);
+        }
+    }
+}
+
+#[test]
+fn the_mix_is_a_percentage() {
+    let mix = dsp_control::find(controls(), "mix").unwrap();
+    assert_eq!(
+        (mix.format(50.0).as_str(), mix.parse("50"), mix.read("mix", "50 %")),
+        ("50 %", Some(50.0), Ok(50.0))
+    );
+    let drive = dsp_control::find(controls(), "drive").unwrap();
+    assert_eq!(drive.parse_held("40"), Some((30.0, true)));
+    assert_eq!(
+        drive.read("grit.drive", "40 dB").unwrap_err(),
+        "grit.drive = 40 dB is over the most it goes, +30.0 dB"
+    );
+    let output = dsp_control::find(controls(), "output").unwrap();
+    assert_eq!(output.parse_held("+3"), Some((3.0, false)));
 }

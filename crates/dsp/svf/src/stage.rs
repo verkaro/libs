@@ -191,7 +191,7 @@ fn coef(hz: f64, k: f64, rate: f64) -> Coef {
     Coef::new(libm::tan(PI * hz.min(TOP * rate) / rate), k)
 }
 
-dsp_control::stage!(Filter, Settings);
+dsp_control::stage!(Filter, Settings, most);
 
 /// The filter in a chain, one or two channels, each on its own.
 #[derive(Clone, Debug)]
@@ -209,6 +209,11 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// The cutoff stops at a part of the rate ([`dsp_control::Stage::most`]).
+    pub fn most(rate: f64, control: &str) -> Option<f64> {
+        (control == "cutoff").then_some(TOP * rate)
+    }
+
     /// A filter at `rate` Hz, at its defaults (in, low, 1 kHz).
     pub fn new(rate: f64) -> Filter {
         let s = Settings::default();

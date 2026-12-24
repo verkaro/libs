@@ -157,7 +157,7 @@ fn pole(g: f64, k: f64) -> f64 {
     libm::hypot(1.0 - g + up, up) / libm::hypot(1.0 + g - up, up)
 }
 
-dsp_control::stage!(Filter, Settings);
+dsp_control::stage!(Filter, Settings, most);
 
 /// The ladder in a chain, one or two channels, each on its own.
 #[derive(Clone, Debug)]
@@ -177,6 +177,11 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// The cutoff stops at a part of the rate ([`dsp_control::Stage::most`]).
+    pub fn most(rate: f64, control: &str) -> Option<f64> {
+        (control == "cutoff").then_some(crate::TOP * rate)
+    }
+
     /// A ladder at `rate` Hz, at its defaults (in, 1 kHz, no resonance).
     pub fn new(rate: f64) -> Filter {
         let s = Settings::default();

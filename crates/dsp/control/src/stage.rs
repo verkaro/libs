@@ -23,6 +23,23 @@ pub trait Stage {
     /// What a chain has to know of it, as it's now set and once it has settled there. Declared, never
     /// measured here: a unit's tests hold it to them (`analyze_probe::facts_hold`).
     fn facts(&self) -> Facts;
+    /// Whether a control does nothing under these settings, whatever it's set to, and what would wake it.
+    /// Not asked of a unit that's out, where nothing does. A unit that doesn't say is never idle.
+    fn idle(_s: &Self::Settings, _control: &str) -> Option<Wake> {
+        None
+    }
+    /// The most a control does at `rate`, where that's less than its range: past it the sound is the same.
+    /// [`Control::within`](crate::Control::within) has the words. `None` where the range is all there.
+    fn most(_rate: f64, _control: &str) -> Option<f64> {
+        None
+    }
+}
+
+/// What makes an idle control do something: a switch, and the position of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wake {
+    pub control: &'static str,
+    pub position: &'static str,
 }
 
 /// What a chain, or a measurement, has to know of a unit. They go with its settings: a unit that's
@@ -141,10 +158,21 @@ pub fn ring(pole: f64, db: f64) -> usize {
 }
 
 /// Writes [`Stage`] for a unit that has `new(rate)`, `set`, `settings`, `process`, `process2` and
-/// `facts` of its own: `dsp_control::stage!(Eq, Settings);`.
+/// `facts` of its own: `dsp_control::stage!(Eq, Settings);`. One with an `idle` or a `most` says so:
+/// `stage!(Drive, Settings, idle);`.
 #[macro_export]
 macro_rules! stage {
-    ($unit:ty, $settings:ty) => {
+    (@ $unit:ty, $settings:ty, idle) => {
+        fn idle(s: &$settings, control: &str) -> Option<$crate::Wake> {
+            <$unit>::idle(s, control)
+        }
+    };
+    (@ $unit:ty, $settings:ty, most) => {
+        fn most(rate: f64, control: &str) -> Option<f64> {
+            <$unit>::most(rate, control)
+        }
+    };
+    ($unit:ty, $settings:ty $(, $more:ident)*) => {
         impl $crate::Stage for $unit {
             type Settings = $settings;
             fn make(rate: f64) -> $unit {
@@ -165,6 +193,7 @@ macro_rules! stage {
             fn facts(&self) -> $crate::Facts {
                 <$unit>::facts(self)
             }
+            $($crate::stage!(@ $unit, $settings, $more);)*
         }
     };
 }

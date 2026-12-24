@@ -7,4 +7,5 @@ rust-version.workspace = true
 description = "A unit's controls as data: ranges, detents, fine and coarse steps on a grid, and values shown and read as text, so keys, a typed value, a page and a surface all step alike"
 
 [dependencies]
+core-resolve.workspace = true
 libm.workspace = true

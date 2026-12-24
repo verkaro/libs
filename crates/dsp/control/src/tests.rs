@@ -395,3 +395,313 @@ fn a_mark_passes_what_hardly_moves_it() {
     );
     assert_eq!(Mark::of(48_000.0, |_| (0.0, 0.0)), Mark::Off, "nothing comes through");
 }
+
+// Read strictly, for recipes (`RFC-recipe.md`, section 6).
+
+const fn dial(id: &'static str, (lo, hi): (f64, f64), unit: Unit, default: f64) -> Control {
+    value(id, lo, hi, Scale::Linear, 0.01, 0.1, unit, default)
+}
+
+const MIX: Control = value("mix", 0.0, 100.0, Scale::Linear, 1.0, 10.0, Unit::itself(Shows::Percent), 100.0);
+// Its ends as the steps from a half come to them, to the bit.
+const WIDTH: Control = dial("width", (0.5 - 0.49, 0.5 + 0.49), Unit::PART, 0.5);
+/// A time as the synths' parts have it, in octaves of a second: 1 ms to 30 s.
+const FALL: Control = dial(
+    "fall",
+    (-9.965_784_284_662_087, 4.906_890_595_608_519),
+    Unit::Dial(Law { shows: Shows::Seconds, value: libm::exp2, dial: libm::log2 }),
+    0.0,
+);
+/// And their pitches, in octaves from A4, and their rates, in octaves of a Hz.
+fn from_a4(v: f64) -> f64 {
+    440.0 * libm::exp2(v)
+}
+fn to_a4(hz: f64) -> f64 {
+    libm::log2(hz / 440.0)
+}
+const PITCH: Control = value(
+    "pitch",
+    -6.0,
+    5.5,
+    Scale::Linear,
+    1.0 / 12.0,
+    1.0,
+    Unit::Dial(Law { shows: Shows::Pitch, value: from_a4, dial: to_a4 }),
+    0.0,
+);
+const RATE: Control = value(
+    "rate",
+    -9.25,
+    7.0,
+    Scale::Linear,
+    1.0 / 12.0,
+    1.0,
+    Unit::Dial(Law { shows: Shows::Rate, value: libm::exp2, dial: libm::log2 }),
+    0.0,
+);
+const CENTS: Control =
+    value("steps", 0.0, 1199.0, Scale::Linear, 1.0, 100.0, Unit::itself(Shows::Cents), 0.0);
+const TURN: Control =
+    value("turn", -180.0, 180.0, Scale::Linear, 1.0, 15.0, Unit::itself(Shows::Degrees), 0.0);
+const REACH: Control =
+    value("reach", -8.0, 8.0, Scale::Linear, 0.125, 1.0, Unit::itself(Shows::Octaves), 1.0);
+const DRIVE: Control = value("drive", 0.0, 30.0, Scale::Linear, 0.5, 3.0, Unit::Db, 12.0);
+const VOICING: Control = switch("voicing", &["soft", "lopsided", "hard", "fold"], false, 0.0);
+
+const NEW: &[Control] = &[MIX, WIDTH, FALL, PITCH, RATE, CENTS, TURN, REACH, DRIVE, VOICING];
+
+#[test]
+fn what_a_control_can_mean_passes_the_check() {
+    check(NEW).unwrap();
+    assert_eq!(MIX.format(50.0), "50 %");
+    assert_eq!(WIDTH.format(0.07), "7 %");
+    assert_eq!(PITCH.format(-1.0), "220 Hz");
+    assert_eq!(RATE.format(-7.0), "0.00781 Hz");
+    assert_eq!(CENTS.format(300.0), "300 cents");
+    assert_eq!(
+        [REACH.format(1.0), REACH.format(-1.0), REACH.format(0.5)],
+        ["1 octave", "\u{2212}1 octave", "0.5 octaves"]
+    );
+    assert_eq!(TURN.format(-90.0), "\u{2212}90 degrees");
+    // And at a panel, forgivingly: a bare number is the control's own.
+    assert_eq!(
+        [MIX.parse("50"), MIX.parse("50.5 %"), WIDTH.parse("70%")],
+        [Some(50.0), Some(50.5), Some(0.7)]
+    );
+    assert_eq!([PITCH.parse("a3"), PITCH.parse("220hz"), PITCH.parse("-1")], [Some(-1.0); 3]);
+    assert_eq!([RATE.parse("120 bpm"), RATE.parse("500ms"), RATE.parse("2 Hz")], [Some(1.0); 3]);
+    assert_eq!([MIX.parse("half"), MIX.parse("50 dB"), PITCH.parse("H3")], [None; 3]);
+}
+
+#[test]
+fn a_recipes_table_of_readings() {
+    // Section 6's rows.
+    assert_eq!(
+        value("cutoff", 20.0, 20_000.0, Scale::Log, 1.0 / 12.0, 1.0, Unit::Hz, 1000.0).read("", "3.4 kHz"),
+        Ok(3400.0)
+    );
+    assert_eq!(FALL.read("", "400 ms"), Ok(libm::log2(0.4)));
+    assert_eq!(ATTACK.read("", "330 us"), Ok(attack_dial(330e-6)));
+    assert_eq!(MIX.read("", "50 %"), Ok(50.0));
+    assert_eq!(PITCH.read("", "A3"), Ok(-1.0));
+    let said = |c: Control, text: &str| c.read(&format!("a.{}", c.id), text).unwrap_err();
+    assert_eq!(said(DRIVE, "40 dB"), "a.drive = 40 dB is over the most it goes, +30.0 dB");
+    assert_eq!(said(FALL, "-3"), "a.fall = -3 needs its unit: dial -3, which is 125 ms");
+    assert_eq!(said(MIX, "0.5"), "a.mix = 0.5 needs its unit: 0.5 % or 50 %");
+    assert_eq!(said(VOICING, "lop"), "no lop in a.voicing. Did you mean lopsided?");
+    assert_eq!(said(VOICING, "lopsidded"), "no lopsidded in a.voicing. Did you mean lopsided?");
+}
+
+#[test]
+fn a_figure_is_what_it_says() {
+    for (c, text, v) in [
+        (DRIVE, "14 dB", 14.0),
+        (DRIVE, "+14dB", 14.0),
+        (GAIN, "\u{2212}4.5 dB", -4.5),
+        (GAIN, "-0.3 db", -0.3),
+        (Q, "4", 4.0),
+        (Q, "Q 0.71", 0.71),
+        (Q, "q0.71", 0.71),
+        (RATIO, "4", 4.0),
+        (RATIO, "2.5:1", 2.5),
+        (OPTO_RATIO, "4:1", 2.0),
+        (OPTO_RATIO, "4", 2.0),
+        (OPTO_RATIO, "2a", 0.0),
+        (FREQ, "2.3 kHz", 2300.0),
+        // What's shown of a grid point is a figure like any other: 1,198.6 Hz is shown so.
+        (FREQ, "1.20 kHz", 1200.0),
+        (ATTACK, "dial 3", 3.0),
+        (ATTACK, "dial 3.21", 3.21),
+        (ATTACK, "3 (234 \u{b5}s)", 3.0),
+        (ATTACK, "3(234 us)", 3.0),
+        (REDUCE, "40 (\u{2212}18.9 dBFS)", 40.0),
+        (REDUCE, "0 (+10.0 dBFS)", 0.0),
+        (FALL, "1 s", 0.0),
+        (FALL, "0.25 min", libm::log2(15.0)),
+        (FALL, "1 ms", -9.965_784_284_662_087),
+        (FALL, "30 s", 4.906_890_595_608_519),
+        (WIDTH, "70 %", 0.7),
+        (WIDTH, "1 %", 0.01),
+        (PITCH, "440 Hz", 0.0),
+        (PITCH, "A4", 0.0),
+        (PITCH, "a2", -2.0),
+        (PITCH, "C#3", -20.0 / 12.0),
+        (PITCH, "Db3", -20.0 / 12.0),
+        (PITCH, "C4", -9.0 / 12.0),
+        (PITCH, "Bb1", -35.0 / 12.0),
+        (PITCH, "bb1", -35.0 / 12.0),
+        (PITCH, "B#3", -9.0 / 12.0),
+        (PITCH, "A-1", -5.0),
+        (RATE, "0.5 Hz", -1.0),
+        (RATE, "120 bpm", 1.0),
+        (RATE, "4 s", -2.0),
+        (RATE, "3 min", libm::log2(1.0 / 180.0)),
+        (RATE, "250 ms", 2.0),
+        (CENTS, "300 cents", 300.0),
+        (CENTS, "7 semitones", 700.0),
+        (CENTS, "0.5 octaves", 600.0),
+        (CENTS, "1 cent", 1.0),
+        (REACH, "1 octave", 1.0),
+        (REACH, "-3 semitones", -0.25),
+        (REACH, "120 cents", 0.1),
+        (TURN, "90 degrees", 90.0),
+        (TURN, "-90\u{b0}", -90.0),
+    ] {
+        let read = c.read(c.id, text).unwrap_or_else(|e| panic!("{e}"));
+        // To the bit, but for what goes through a power of two and back.
+        let near = if matches!(c.id, "pitch" | "rate" | "fall" | "width") { 1e-12 } else { 0.0 };
+        assert!((read - v).abs() <= near, "{} {text}: {read}, not {v}", c.id);
+    }
+}
+
+#[test]
+fn a_figure_that_isnt_one_is_refused_and_why() {
+    for (c, text, said) in [
+        (GAIN, "3", "a = 3 needs its unit: 3 dB"),
+        (GAIN, "99", "a = 99 needs its unit: as in 0.0 dB"),
+        (FREQ, "1200", "a = 1200 needs its unit: 1200 Hz"),
+        (FREQ, "2", "a = 2 needs its unit: 2 kHz"),
+        (FREQ, "1.2k", "a = 1.2k can't be read: it's a frequency, as in 400 Hz"),
+        (FREQ, "1 200 Hz", "a = 1 200 Hz can't be read: it's a frequency, as in 400 Hz"),
+        (FREQ, "A4", "a = A4 can't be read: it's a frequency, as in 400 Hz"),
+        (FREQ, "2 ms", "a = 2 ms can't be read: it's a frequency, as in 400 Hz"),
+        (FREQ, "30 kHz", "a = 30 kHz is over the most it goes, 2.50 kHz"),
+        (FREQ, "-300 Hz", "a = -300 Hz is under the least it goes, 200 Hz"),
+        (PITCH, "3 s", "a = 3 s can't be read: it's a pitch, a note or a frequency, as in 440 Hz"),
+        (PITCH, "H3", "a = H3 can't be read: it's a pitch, a note or a frequency, as in 440 Hz"),
+        (PITCH, "A", "a = A can't be read: it's a pitch, a note or a frequency, as in 440 Hz"),
+        (PITCH, "A10", "a = A10 can't be read: it's a pitch, a note or a frequency, as in 440 Hz"),
+        (PITCH, "C-2", "a = C-2 is under the least it goes, 6.88 Hz"),
+        (ATTACK, "3", "a = 3 needs its unit: dial 3, which is 234 us"),
+        (ATTACK, "1 s", "a = 1 s is over the most it goes, 800 us"),
+        (ATTACK, "1 us", "a = 1 us is under the least it goes, 20.0 us"),
+        (ATTACK, "0 ms", "a = 0 ms is under the least it goes, 20.0 us"),
+        (ATTACK, "dial 9", "a = dial 9 is over the most it goes, dial 7"),
+        (ATTACK, "3 (100 us)", "a = 3 (100 us) says two things: 3 (234 us)"),
+        (FALL, "20", "a = 20 needs its unit: 20 ms or 20 s"),
+        (FALL, "-3 s", "a = -3 s is under the least it goes, 1.00 ms"),
+        (FALL, "2 hours", "a = 2 hours can't be read: it's a time, as in 1.00 s"),
+        (REDUCE, "-18.9 dB", "a = -18.9 dB can't be read: it's a level, as in -18.9 dBFS"),
+        (RATE, "2", "a = 2 needs its unit: 2 Hz, 2 bpm or 2 s"),
+        (RATE, "0 s", "a = 0 s can't be read: it's a rate, a tempo or the time once round takes, as in 1 Hz"),
+        (MIX, "50 dB", "a = 50 dB can't be read: it's a percentage, as in 100 %"),
+        (MIX, "130 %", "a = 130 % is over the most it goes, 100 %"),
+        (Q, "4 Hz", "a = 4 Hz can't be read: it's a Q, as in Q 1.00"),
+        (Q, "1e3", "a = 1e3 can't be read: it's a Q, as in Q 1.00"),
+        (Q, "nan", "a = nan can't be read: it's a Q, as in Q 1.00"),
+        (Q, "inf", "a = inf can't be read: it's a Q, as in Q 1.00"),
+        (Q, "", "a =  can't be read: it's a Q, as in Q 1.00"),
+        (Q, "1.2.3", "a = 1.2.3 can't be read: it's a Q, as in Q 1.00"),
+        (CENTS, "3", "a = 3 needs its unit: 3 cents or 3 semitones"),
+        (FET_RATIO, "2", "no 2 in a. Did you mean 20:1?"),
+        (FET_RATIO, "9", "no 9 in a: it's 4:1, 8:1, 12:1, 20:1 or ALL"),
+        (IN, "on", "no on in a. Did you mean in?"),
+        (VOICING, "gr\u{ef}t", "no gr?t in a: it's soft, lopsided, hard or fold"),
+    ] {
+        let was = c.read("a", text).unwrap_err();
+        assert!(was.is_ascii());
+        assert_eq!(was, said, "{} {text}", c.id);
+    }
+}
+
+#[test]
+fn a_value_in_full_reads_back_to_the_bit() {
+    for (c, v, full) in [
+        (FREQ, 1200.0, "1.2 kHz"),
+        (FREQ, 440.0, "440 Hz"),
+        (GAIN, 3.0, "+3 dB"),
+        (GAIN, -4.5, "-4.5 dB"),
+        (Q, std::f64::consts::FRAC_1_SQRT_2, "Q 0.7071067811865476"),
+        (RATIO, 4.0, "4:1"),
+        (MIX, 50.0, "50 %"),
+        (WIDTH, 0.7, "70 %"),
+        (ATTACK, 3.0, "dial 3"),
+        (ATTACK, 3.4, "dial 3.4"),
+        (REDUCE, 40.0, "dial 40"),
+        (CENTS, 300.0, "300 cents"),
+        (VOICING, 1.0, "lopsided"),
+        (OPTO_RATIO, 2.0, "4:1"),
+    ] {
+        assert_eq!(c.full(v), full);
+    }
+    // What was typed is what's kept, though the control holds an octave of it.
+    for (c, texts) in [
+        (FALL, ["400 ms", "1.1 s", "2.5 ms", "17 s"]),
+        (ATTACK, ["330 us", "100 us", "47.5 us", "800 us"]),
+        (RATE, ["0.07 Hz", "7 Hz", "1.5 Hz", "0.031 Hz"]),
+        (PITCH, ["55.3 Hz", "110 Hz", "1.76 kHz", "73.6 Hz"]),
+    ] {
+        for t in texts {
+            assert_eq!(c.full(c.read("", t).unwrap()), t);
+        }
+    }
+    // Anywhere in a range, on a step or not, as the bits themselves fall.
+    for c in ALL.iter().chain(NEW) {
+        let Kind::Value { lo, hi, .. } = c.kind else { continue };
+        for k in 0..=5000 {
+            let v = lo + (hi - lo) * (f64::from(k) * 0.618_033_988_749_894_9).fract();
+            let full = c.full(v);
+            assert!(!full.contains("e-"), "{full}");
+            assert_eq!(c.read(c.id, &full).map(f64::to_bits), Ok(v.to_bits()), "{} {v}: {full}", c.id);
+        }
+    }
+}
+
+#[test]
+fn a_value_held_is_said_to_be() {
+    assert_eq!(DRIVE.parse_held("40"), Some((30.0, true)));
+    assert_eq!(DRIVE.parse_held("30"), Some((30.0, false)));
+    assert_eq!(GAIN.parse_held("+3"), Some((3.0, false)));
+    assert_eq!(GAIN.parse_held("loud"), None);
+    assert_eq!(ATTACK.parse_held("1s"), Some((1.0, true)));
+    assert_eq!(ATTACK.parse_held("330us"), Some((2.4, false)));
+    assert!(!FALL.parse_held("30 s").unwrap().1);
+    assert!(FALL.parse_held("31 s").unwrap().1);
+    assert_eq!(MIX.parse_held("130 %"), Some((100.0, true)));
+    assert_eq!(VOICING.parse_held("lop"), Some((1.0, false)));
+    // Never of what a control shows.
+    for c in ALL.iter().chain(NEW) {
+        let ends = match c.kind {
+            Kind::Value { lo, hi, .. } => [lo, hi],
+            Kind::Switch { positions, .. } => [0.0, positions.len() as f64 - 1.0],
+        };
+        for v in ends {
+            assert_eq!(c.parse_held(&c.format(v)), Some((v, false)), "{} {v}", c.id);
+        }
+    }
+}
+
+#[test]
+fn past_what_a_unit_does_at_a_rate() {
+    assert_eq!(HF.within("a", 14_400.0, 14_400.0, 48_000.0), Ok(()));
+    assert_eq!(
+        HF.within("top.cutoff", 15_000.0, 14_400.0, 48_000.0).unwrap_err(),
+        "top.cutoff = 15 kHz is over the most it goes at 48.0 kHz, 14.4 kHz"
+    );
+    assert_eq!(<Gain as crate::Stage>::most(48_000.0, "gain"), None);
+    assert_eq!(<Gain as crate::Stage>::idle(&1.0, "gain"), None);
+}
+
+#[test]
+fn a_chains_names() {
+    use core_resolve::{Answer, resolve};
+    let fet = [INPUT, IN, FET_RATIO, value("output", -24.0, 24.0, Scale::Linear, 0.5, 3.0, Unit::Db, 0.0)];
+    let drive = [DRIVE, VOICING];
+    with_names(&[(&["1", "fet"], &fet), (&["2", "drive"], &drive)], |names| {
+        core_resolve::check(names).unwrap();
+        let path = |here: &[&str], words: &str, strict| match resolve(names, here, words, strict) {
+            Answer::Is { name, rest, .. } => format!("{} | {rest}", name.path.join(" ")),
+            other => other.say_in_file().unwrap_or_default(),
+        };
+        assert_eq!(path(&["2"], "lop", false), "2 drive voicing lopsided | ");
+        assert_eq!(path(&["1", "fet"], "out 3", false), "1 fet output | 3");
+        assert_eq!(path(&["1", "fet"], "in out", false), "1 fet in out | ");
+        assert_eq!(path(&["1", "fet"], "ratio 4:1", false), "1 fet ratio 4 | ");
+        assert_eq!(path(&[], "2 drive voicing hard", true), "2 drive voicing hard | ");
+        assert_eq!(
+            path(&[], "2 drive voicing lopsidded", true),
+            "no lopsidded in drive.voicing. Did you mean lopsided?"
+        );
+    });
+    assert_eq!(check_names("fet", &fet).unwrap(), ["in, input"]);
+}

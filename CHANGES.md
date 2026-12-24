@@ -6,6 +6,18 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-control`: text read strictly, for recipes (the family's `RFC-recipe.md`, step R2, and `BRIEF-core-resolve.md`, step 2).
+  `Control::read` wants the unit, takes the figure exactly, and refuses what's out of range or a position's short name,
+  with the words for it; `full` writes a value so that `read` gives the same bits back; `parse_held` is `parse`, and
+  whether it was held. A dial's `Shows` can be a pitch (notes read), a rate (`120 bpm`, `3 min`), a percentage, cents,
+  semitones, octaves or degrees, each shown alone; `Unit::itself` and `Unit::PART` make one. `with_names` makes
+  `core-resolve`'s table from units' lists, and `check_names` looks one over in a unit's tests. `Stage` has `idle` and
+  `most`, with defaults: `stage!(Drive, Settings, idle)`. `parse`, `format` and `step` are as they were. **To do, for a tool
+  that matches on every `Shows`** (none does): it has seven more. `check` now holds a list to `full` and `read` too.
+  It depends on `core-resolve`, which a tool's `Cargo.lock` will show.
+- `dsp-drive`: `mix` is shown as a percentage, `50 %` where it was `50`; a bare number still reads. `Drive::idle`: the
+  bias, but in lopsided. `dsp-svf` and `synth-ladder`: `stage::Filter::most`, where the cutoff stops at a rate. Nothing
+  to do: no tool shows Drive yet.
 - `file-recipe`, new: a recipe, the one text file futz and lunchbox print from, read and written back whole, every
   fault said with its line, and its ID (the family's `RFC-recipe.md`, step R1). It knows no units: values are text until
   R2 gives `dsp-control` the readings. Nothing for a tool to do; futz, lunchbox and assay will read recipes by it.
