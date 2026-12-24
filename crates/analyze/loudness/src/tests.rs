@@ -196,3 +196,20 @@ fn a_meter_measures_the_blocks_as_they_were_measured_whole() {
         }
     }
 }
+
+#[test]
+fn a_stretchs_true_peak_is_where_it_is_and_the_cut_isnt_one() {
+    for r in [44_100u32, 48_000, 96_000, 192_000] {
+        // The top between two samples, and one a little louder further on: over a piece's end too.
+        let tone = |k: usize| (std::f64::consts::TAU * 0.125 * (k as f64 + 0.5)).cos();
+        let mut x: Vec<f64> = (0..150_000).map(|k| 0.5 * tone(k)).collect();
+        x[100_000..100_400].iter_mut().for_each(|v| *v *= 1.2);
+        let (whole, at) = true_peak_at(&x, 0..x.len(), r);
+        assert_eq!(whole, true_peak(&x, r));
+        assert!((99_990..100_410).contains(&at), "{r}: {at}");
+        // Cut in the middle of it, it's the tone's own: at the most, where the readings fall, and no more.
+        let (cut, at) = true_peak_at(&x, 1001..90_002, r);
+        assert!((0.46..0.5001).contains(&cut) && (1001..90_002).contains(&at), "{r}: {cut} at {at}");
+        assert_eq!(true_peak_at(&x, 7..7, r).0, 0.0);
+    }
+}

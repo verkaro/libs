@@ -347,7 +347,7 @@ mod tests {
         let (p, _home) = sh("read x; stty size; echo \"got $x\"", 80, 24);
         p.resize(100, 30).unwrap();
         p.write(b"abc\r").unwrap();
-        let out = read_until(&p, Some("got abc"));
+        let out = read_until(&p, Some("got abc\r\n"));
         assert!(out.ends_with("abc\r\n30 100\r\ngot abc\r\n"), "{out:?}");
     }
 

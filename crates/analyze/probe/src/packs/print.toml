@@ -1,0 +1,29 @@
+schema = 1
+name = "print"
+for_prints = true
+about = "A finished sound file, whatever made it: a print of futz's or lunchbox's, a sketch, a render. What any of them should pass unless its spec says why not."
+by_hand = [
+    "a tick at a start that's said: start_ticks, held to a level of the spec's own",
+    "how loud or long it is, its pitch, its bands, its gaps: checks of the spec's own",
+]
+
+# Starting figures (../dexter-family/BRIEF-assay-prints.md, section 7), not yet held against many prints.
+[[check]]
+measure = "finite"
+expect = { holds = true }
+[[check]]
+measure = "true_peak"
+expect = { max = -1 }
+[[check]]
+measure = "dc"
+expect = { range = [-0.003, 0.003] }
+[[check]]
+measure = "begins"
+expect = { max = -60 }
+[[check]]
+measure = "ends"
+expect = { max = -60 }
+[[check]]
+measure = "ticks"
+down_to_dbfs = -50
+expect = { value = 0, tol = 0 }

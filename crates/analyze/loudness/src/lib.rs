@@ -257,6 +257,29 @@ pub fn true_peak(x: &[f64], rate: u32) -> f64 {
     m.finish()
 }
 
+/// The true peak of a stretch of a channel, and the sample it's at or just after. What's either side of the
+/// stretch is read too, so where it's cut isn't taken for a step in the sound. Of the whole channel it's
+/// what [`true_peak`] finds, bit for bit (added 2026-12-23, for `analyze-probe`'s prints).
+pub fn true_peak_at(x: &[f64], stretch: std::ops::Range<usize>, rate: u32) -> (f64, usize) {
+    let louder =
+        |most: (f64, usize), (at, v): (usize, &f64)| if v.abs() > most.0 { (v.abs(), at) } else { most };
+    let PeakMeter { up, c, reach, .. } = PeakMeter::new(rate);
+    let from = stretch.start;
+    let mut most = x[stretch.clone()].iter().enumerate().fold((0.0, 0), louder);
+    most.1 += from;
+    let Some(c) = c else { return most };
+    for a in stretch.clone().step_by(PEAK_PIECE) {
+        let b = (a + PEAK_PIECE).min(stretch.end);
+        let lo = a.saturating_sub(reach);
+        let part = c.run(&x[lo..(b + reach).min(x.len())]);
+        let found = part[(a - lo) * up..(b - lo) * up].iter().enumerate().fold((0.0, 0), louder);
+        if found.0 > most.0 {
+            most = (found.0, a + found.1 / up);
+        }
+    }
+    most
+}
+
 /// A level as dB (1.0 is 0 dB), −∞ for 0.
 pub use core_units::gain_to_db as db;
 

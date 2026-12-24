@@ -348,7 +348,8 @@ and gives the same bits on every machine.
   (`strikes`), IRs whose echoes or decay are known (`rooms`), several mics in a room with every
   part of what they hear kept apart (`field`: an ideal room and a hard one, as files or as it
   runs, its mics moved while it does), the measurements (tone, THD, products, nulls, a spectrum
-  through a window with the peaks in it, two signals lined up and one taken from the other), and the
+  through a window with the peaks in it, two signals lined up and one taken from the other; and, in any
+  finished sound, ticks and how loud one would have to be to be found, its edges, its gaps), and the
   checks every shaping unit passes (`rigs`: the same bits at any block size, finite, no click on
   a held key; and `Broken`, a unit with a fault put in, to prove a check finds it).
 - `analyze-probe`: a process measured against a written spec, for assay and for any unit's tests:
@@ -358,11 +359,13 @@ and gives the same bits on every machine.
   JSON, each reading with its method, its floor and its verdict. In-process, or by files
   (`run_files`, `make_files`, `measure_files`): each probe a WAV of 64-bit float with a sync mark in
   front, for any program that reads one file and writes another. Its `self_test` reads processes
-  whose answers are known, and says how far off each was. Its `view` looks at any WAV as a scope
+  whose answers are known, and finished sounds too, and says how far off each was. Its `view` looks at any WAV as a scope
   does, and gives numbers: a trace from a trigger, one file against another, a spectrum, bands every
   10 ms, and what's left of one file when another is taken from it. A `Pack` is what every unit of a kind
   should pass (`eq`, `compressor`, `deesser`, `limiter`, `expander`,
   `distortion`, `crush`, `echo`, `modulation`, `wear`, `pitch`, `width`, `synth`): a spec names one and states its own figures.
+  `judge` and `judge_file` hold a sound that's already made, a print or a sketch, to a spec with a `[print]`: its peak,
+  loudness, edges, fall, pitch, bands, gaps and ticks, or whether it's the same as another; `print` is the pack for any.
   And `facts_hold` holds a unit to the `Facts` it declares for a chain (`dsp-control`'s `Stage`).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,

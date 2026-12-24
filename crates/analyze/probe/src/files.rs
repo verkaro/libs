@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::gates::Gate;
 use crate::read::run_way;
-use crate::report::Report;
+use crate::report::{Judged, Report};
 use crate::spec::{Mark, Measure, Plan};
 use crate::way::{Back, Between, Way};
 
@@ -258,8 +258,11 @@ fn read(path: &Path, rate: u32) -> io::Result<Heard> {
     Ok(Heard { channels: r.read_channels_f64()?, pcm, bits })
 }
 
-fn through(plan: &Plan, mut files: Files) -> io::Result<Report> {
-    let report = run_way(plan, &mut files);
+fn through(plan: &Plan, way: &'static str, mut files: Files) -> io::Result<Report> {
+    let mut report = run_way(plan, &mut files);
+    if let Ok(Report { of: Judged::Process(ran), .. }) = &mut report {
+        ran.way = way;
+    }
     match (files.broken.take(), report) {
         (Some(e), _) => Err(e),
         (None, Ok(r)) => Ok(r),
@@ -296,9 +299,7 @@ pub fn run_files(
         }
         Ok(heard)
     };
-    let mut report = through(plan, Files::new(plan, each))?;
-    report.way = "by-command";
-    Ok(report)
+    through(plan, "by-command", Files::new(plan, each))
 }
 
 /// What probes are made for.
@@ -374,7 +375,7 @@ pub fn make_files(ask: &Ask, dir: impl AsRef<Path>) -> io::Result<PathBuf> {
             let channels = x.iter().map(|x| x.iter().map(|v| process(*v)).collect()).collect();
             Ok(Heard { channels, pcm: None, bits: 64 })
         };
-        through(&plan, Files { making: true, ..Files::new(&plan, each) })?;
+        through(&plan, "by-files", Files { making: true, ..Files::new(&plan, each) })?;
     }
     let m = Manifest {
         schema: 1,
@@ -414,7 +415,5 @@ pub fn measure_files(manifest: impl AsRef<Path>, out: impl AsRef<Path>) -> io::R
         }
         read(&out.join(file), plan.rate)
     };
-    let mut report = through(&plan, Files::new(&plan, each))?;
-    report.way = "by-files";
-    Ok(report)
+    through(&plan, "by-files", Files::new(&plan, each))
 }

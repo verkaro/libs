@@ -100,6 +100,7 @@ dependencies = [
  "analyze-bench",
  "analyze-defects",
  "analyze-loudness",
+ "analyze-pitch",
  "analyze-testkit",
  "core-keep",
  "core-scratch",
@@ -109,6 +110,7 @@ dependencies = [
  "libm",
  "serde",
  "serde_json",
+ "sha2",
  "toml",
 ]
 

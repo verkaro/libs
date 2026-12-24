@@ -10,6 +10,7 @@ description = "An audio process measured against a written spec: known signals p
 analyze-bands.workspace = true
 analyze-defects.workspace = true
 analyze-loudness.workspace = true
+analyze-pitch.workspace = true
 analyze-testkit.workspace = true
 core-keep.workspace = true
 core-units.workspace = true
@@ -18,6 +19,7 @@ file-wav.workspace = true
 libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 toml.workspace = true
 
 # By its path, since a crate can't leave out a default feature of one named for the whole workspace:
