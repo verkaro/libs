@@ -262,7 +262,7 @@ impl Judging<'_> {
                 found = first;
                 Reading { notes, ..Reading::new(Got::Flag(is), "samples") }
             }
-            Ticks => self.apart(ch, at, given(c.down_to_dbfs))?,
+            Ticks => self.apart(ch, at, given(c.down_to_dbfs), c.over_dbfs)?,
             StartTicks => self.at_starts(ch, at, &c.expect)?,
             TruePeak => {
                 // Read with what's either side of it, so that has to be numbers too.
@@ -362,10 +362,12 @@ impl Judging<'_> {
         (places, loudest)
     }
 
-    /// The ticks that aren't at a start.
-    fn apart(&self, ch: usize, at: Range<usize>, down_to: f64) -> Result<Reading, String> {
+    /// The ticks that aren't at a start, and are as loud as a step of `over`, if it's said.
+    fn apart(&self, ch: usize, at: Range<usize>, down_to: f64, over: Option<f64>) -> Result<Reading, String> {
         let (t, starts) = self.ticks(ch, &at)?;
         let (apart, at_one) = t.by_start(&starts);
+        let least = over.map_or(0.0, |o| t.by_high(level(o)));
+        let (apart, smaller): (Vec<_>, Vec<_>) = apart.into_iter().partition(|t| t.level >= least);
         let (places, loudest) = self.list(&apart);
         let clear_to = db(t.clear_to(HIDDEN));
         let mut r = Reading { places, ..number(apart.len() as f64, "high-pass-14k") };
@@ -375,6 +377,10 @@ impl Judging<'_> {
         r.notes.push(("clear_to_dbfs", clear_to));
         if self.print.starts.is_some() {
             r.notes.push(("at_starts", at_one.len() as f64));
+        }
+        if over.is_some() {
+            r.notes.push(("smaller", smaller.len() as f64));
+            r.notes.extend(self.list(&smaller).1.map(|(_, dbfs)| ("loudest_smaller_dbfs", dbfs)));
         }
         let share = t.hides(level(down_to));
         r.unsure = (share > HIDDEN).then(|| {

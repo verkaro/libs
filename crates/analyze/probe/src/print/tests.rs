@@ -127,6 +127,9 @@ fn a_print_spec_is_read_strictly() {
         (format!("measure = \"silences\"\nunder_dbfs = -60\n{max}"), "silences needs over_secs"),
         (format!("measure = \"ticks\"\n{max}"), "ticks needs down_to_dbfs"),
         (format!("measure = \"ticks\"\ndown_to_dbfs = 50\n{max}"), "isn't between -300 and 40"),
+        (format!("measure = \"ticks\"\ndown_to_dbfs = -50\nover_dbfs = -40\n{max}"), "is over down_to_dbfs"),
+        (format!("measure = \"ticks\"\ndown_to_dbfs = 0\nover_dbfs = -301\n{max}"), "isn't between -300 and"),
+        (format!("measure = \"start_ticks\"\nover_dbfs = -40\n{max}"), "no use for over_dbfs"),
         (format!("measure = \"start_ticks\"\n{max}"), "starts, in [print]"),
         ("measure = \"same_as\"\nexpect = { holds = true }".into(), "same_as needs file"),
         (format!("measure = \"finite\"\n{max}"), "holds = true"),
@@ -184,6 +187,12 @@ fn a_specs_own_check_stands_for_the_packs() {
     let e = ticks(&format!("{clean}\ndown_to_dbfs = -30")).unwrap_err();
     assert!(e.contains("down to -50 dBFS: say why"), "{e}");
     let why = format!("{clean}\ndown_to_dbfs = -30\nwhy = \"a saw at 8 kHz, 2026-12-23\"");
+    assert_eq!(of(&ticks(&why).unwrap()), [false]);
+    // Passing over the small ones is looser, and it's still the pack's check that it stands for.
+    let e = ticks(&format!("{clean}\ndown_to_dbfs = -50\nover_dbfs = -50")).unwrap_err();
+    assert!(e.contains("say why"), "{e}");
+    let why =
+        format!("{clean}\ndown_to_dbfs = -50\nover_dbfs = -50\nwhy = \"a saw's own edges, 2026-12-23\"");
     assert_eq!(of(&ticks(&why).unwrap()), [false]);
     // Of one channel, it's another check.
     assert_eq!(of(&ticks(&format!("{clean}\ndown_to_dbfs = -30\nchannel = 1")).unwrap()), [true, false]);
@@ -260,6 +269,24 @@ fn what_cant_be_told_is_invalid_and_never_a_pass() {
     ] {
         assert!(judge(&packed(), &sound, R).unwrap_err().to_string().contains(why));
     }
+}
+
+#[test]
+fn a_tick_smaller_than_what_counts_is_said_and_not_counted() {
+    // Two steps in a low tone, of −40 and −60 dBFS.
+    let mut x = shaped(sine(110.0, 0.5, 48_000, R), R);
+    x[16_000..].iter_mut().for_each(|v| *v += level(-40.0));
+    x[32_000..].iter_mut().for_each(|v| *v -= level(-60.0));
+    let read = |over: &str| one(&x, "", &format!("ticks | down_to_dbfs = -30{over} | value = 0, tol = 0"));
+    let o = read("");
+    assert_eq!((o.value, o.note("smaller")), (Some(2.0), None));
+    let o = read(", over_dbfs = -50");
+    assert_eq!((o.verdict, o.value, o.note("smaller")), (Verdict::Fail, Some(1.0), Some(1.0)));
+    assert!((o.places[0].0 - 16_000.0 / 48_000.0).abs() < 0.001 && o.places.len() == 1, "{:?}", o.places);
+    let o = read(", over_dbfs = -35");
+    assert_eq!((o.verdict, o.value, o.note("smaller")), (Verdict::Pass, Some(0.0), Some(2.0)));
+    // By the high-pass, a step reads 15 dB less than it is.
+    assert!((o.note("loudest_smaller_dbfs").unwrap() + 55.0).abs() < 1.0, "{}", o.line());
 }
 
 #[test]
