@@ -13,6 +13,9 @@ the git log.
   a tool to do; `synth-ladder` and `synth-osc` depend on `dsp-control` now, which a tool's `Cargo.lock` will show.
 - `dsp-control`: `Facts::SOURCE`, for a part that makes a signal, and `Mark::of`, whether a sync mark gets through
   something linear. `dsp-svf`: `Coef::pole`. `synth-lpg`: `Vactrol::jump`. Added to; nothing for a tool to do.
+- `analyze-probe`: a print's `ticks` takes `over_dbfs`: only what's as loud as a step of that is counted, for a sound
+  whose own edges stand out, a saw's through a filter as it opens. How many were smaller, and the loudest, are said.
+  Under a pack it needs a `why` (the prints brief's P3). Added to; assay says the key in its `explain`.
 - `analyze-testkit`: `measure::begins` is the first sample's size and no longer the first 10 ms' peak (Warren), so a
   sound with a note at 0 isn't taken for one that begins with a step; it no longer takes a rate. `analyze-probe`'s
   `begins`, and the `print` pack's, are the same. `ends` is as it was. Nothing for a tool to do: none calls it.

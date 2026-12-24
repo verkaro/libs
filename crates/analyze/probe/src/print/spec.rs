@@ -141,6 +141,9 @@ pub struct PrintCheck {
     /// The size of tick there mustn't be room for: a part of what's expected, not of where.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub down_to_dbfs: Option<f64>,
+    /// The size a tick has to be to count, where smaller ones are the sound's own: expected too, not where.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_dbfs: Option<f64>,
     /// The other sound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
@@ -191,6 +194,7 @@ macro_rules! measures {
 
 const STRETCH: &[&str] = &["from_secs", "to_secs", "channel"];
 const WHOLE: &[&str] = &["channel"];
+const TICKS: &[&str] = &["over_dbfs", "from_secs", "to_secs", "channel"];
 const ALL: &[&str] = &[];
 
 measures! {
@@ -220,8 +224,8 @@ measures! {
         "The level between two frequencies, a sine's being its peak. It needs 53 ms, and a rate of 44.1, 48, 88.2 or 96 kHz; a tone within 50 Hz of either edge is partly on both sides of it.";
     Silences "gaps" ["under_dbfs" "over_secs"] STRETCH "the count exactly"
         "How many times nothing's over `under_dbfs` for longer than `over_secs`. The quiet before the first sound and after the last isn't a gap. A channel at a time, so what's only in the other is one.";
-    Ticks "ticks" ["down_to_dbfs"] STRETCH "the count exactly"
-        "Clicks and steps in the wave: each millisecond that's 6 dB louder above 14 kHz than what's within 50 ms of it, and over -80 dBFS there; but not at one of [print]'s starts, 2 ms before to 15 after. Invalid if a step of `down_to_dbfs` could hide in over 1% of the sound, which bright sound makes it: `clear_to_dbfs` is the least that couldn't. It needs a rate of 44.1 kHz or more.";
+    Ticks "ticks" ["down_to_dbfs"] TICKS "the count exactly"
+        "Clicks and steps in the wave: each millisecond that's 6 dB louder above 14 kHz than what's within 50 ms of it, and over -80 dBFS there; but not at one of [print]'s starts, 2 ms before to 15 after. Invalid if a step of `down_to_dbfs` could hide in over 1% of the sound, which bright sound makes it: `clear_to_dbfs` is the least that couldn't. With `over_dbfs`, for a sound whose own edges stand out, only what's as loud as a step of that is counted, and how many weren't is said. It needs a rate of 44.1 kHz or more.";
     StartTicks "dBFS" [] STRETCH "0.001 dB"
         "The loudest that stands out at one of [print]'s starts, as `ticks` finds it, by its level above 14 kHz: a step in the wave is about 15 dB bigger, a sample out of place 10. Its floor is what could be there unfound.";
     SameAs "" ["file"] STRETCH "right each time"
@@ -289,6 +293,7 @@ impl PrintCheck {
             ("under_dbfs", self.under_dbfs.map(Value::from)),
             ("over_secs", self.over_secs.map(Value::from)),
             ("down_to_dbfs", self.down_to_dbfs.map(Value::from)),
+            ("over_dbfs", self.over_dbfs.map(Value::from)),
             ("file", self.file.clone().map(Value::from)),
             ("from_secs", self.from_secs.map(Value::from)),
             ("to_secs", self.to_secs.map(Value::from)),
@@ -341,6 +346,14 @@ impl PrintCheck {
         within("under_dbfs", self.under_dbfs, -300.0, 0.0)?;
         // Over full scale too: under a hiss nothing smaller is sure to be found, and a spec can say so.
         within("down_to_dbfs", self.down_to_dbfs, -300.0, 40.0)?;
+        within("over_dbfs", self.over_dbfs, -300.0, 40.0)?;
+        if let (Some(over), Some(down)) = (self.over_dbfs, self.down_to_dbfs)
+            && over > down
+        {
+            return Err(format!(
+                "over_dbfs = {over} is over down_to_dbfs = {down}: it can't be sure of what it doesn't count"
+            ));
+        }
         within("low_hz", self.low_hz, 1.0, 192_000.0)?;
         within("high_hz", self.high_hz, 1.0, 192_000.0)?;
         for (low, high, what) in
@@ -363,7 +376,14 @@ impl Checked for PrintCheck {
 
     fn place(&self) -> PrintCheck {
         let expect = Expect::Holds(true);
-        PrintCheck { expect, down_to_dbfs: None, why: None, from_pack: false, ..self.clone() }
+        PrintCheck {
+            expect,
+            down_to_dbfs: None,
+            over_dbfs: None,
+            why: None,
+            from_pack: false,
+            ..self.clone()
+        }
     }
 
     fn has_why(&self) -> bool {
@@ -372,12 +392,14 @@ impl Checked for PrintCheck {
 
     fn within(&self, old: &PrintCheck) -> bool {
         let down = |c: &PrintCheck| c.down_to_dbfs.unwrap_or(0.0);
-        within(&self.expect, &old.expect) && down(self) <= down(old)
+        let over = |c: &PrintCheck| c.over_dbfs.unwrap_or(f64::NEG_INFINITY);
+        within(&self.expect, &old.expect) && down(self) <= down(old) && over(self) <= over(old)
     }
 
     fn held_to(&self) -> String {
         let down = self.down_to_dbfs.map(|d| format!(" down to {d} dBFS")).unwrap_or_default();
-        serde_json::to_string(&self.expect).expect("plain data") + &down
+        let over = self.over_dbfs.map(|d| format!(" of over {d} dBFS")).unwrap_or_default();
+        serde_json::to_string(&self.expect).expect("plain data") + &over + &down
     }
 }
 
