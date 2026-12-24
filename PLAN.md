@@ -153,8 +153,8 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   `BRIEF-lunchbox-libs.md`, on the branch `modular`, in a folder of its own, `../libs-modular`. Steps
   S1 to S5 are done and merged (2026-12-22): `synth-cv`, `synth-osc`'s sine, `next_tz` and `sync`,
   `synth-env`'s `slope`, and `synth-clock`. S6 to S10 are done on the branch
-  (2026-12-23), S10 giving futz four stages: the filter, the ladder, the folder and the gate. The merge of S6 to S9
-  waits on Warren's sign-off, and S10's on his word. The ladder's fault that S10 found is mended (`CHANGES.md`, 2026-12-23).
+  (2026-12-23), S10 giving futz four stages: the filter, the ladder, the folder and the gate. **Merged to `main`
+  2026-12-23,** once assay had passed the five sketches (Warren's word). The ladder's fault that S10 found is mended (`CHANGES.md`, 2026-12-23).
 - **vkro** (in the family from 2026-11-25) holds no copy of a suite crate since that day
   (`../Vkro.md`, steps 1 to 4).
 - **Dexter** holds no copy, on its branch `family` (2026-11-29, `Dexter.md`, "The run"; its
@@ -262,7 +262,7 @@ move, never copied from one tool to another.
   (`../dexter-family/BRIEF-assay-prints.md`, P1 to P5, one a session). **P1 done 2026-12-23:** `ticks` and the plain
   measures in `analyze-testkit`, and the self-test's rows for them. **P2 done 2026-12-23:** `[print]`
   in a spec, `judge` and `judge_file`, and the `print` pack, in `analyze-probe`; the command, `assay judge`, is assay's.
-  **P3 done 2026-12-23,** on `modular`: the sketches' check is five specs. Next: P4, a print against what went in.
+  **P3 done 2026-12-23:** the sketches' check is five specs. Next: P4, a print against what went in.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waited on
