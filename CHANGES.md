@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-24
 
+- `synth-env`: `slope::time`, a control that's a time, goes to 10 minutes, where it stopped at 30 s (for lunchbox, whose
+  drone swells for a minute). So do the lists made with it: `slope`'s rise and fall, `synth-random`'s
+  `fluctuating` time, and `synth-lpg`'s `off.short` and `off.long`. No part's sound has changed by a bit: they took any
+  time already. Nothing for a tool to do; a dial over one of these goes further round.
 - `dsp-control`: text read strictly, for recipes (the family's `RFC-recipe.md`, step R2, and `BRIEF-core-resolve.md`, step 2).
   `Control::read` wants the unit, takes the figure exactly, and refuses what's out of range or a position's short name,
   with the words for it; `full` writes a value so that `read` gives the same bits back; `parse_held` is `parse`, and

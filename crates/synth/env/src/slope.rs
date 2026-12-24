@@ -285,12 +285,12 @@ impl Slope {
     }
 }
 
-/// The controls' shortest and longest times, 1 ms and 30 s, in octaves of a second. Starting figures:
+/// The controls' shortest and longest times, 1 ms and 10 minutes, in octaves of a second. Starting figures:
 /// [`Slope::next`] takes any.
 const SHORTEST: f64 = -9.965_784_284_662_087;
-const LONGEST: f64 = 4.906_890_595_608_519;
+const LONGEST: f64 = 9.228_818_690_495_881;
 
-/// A control that's a time, 1 ms to 30 s, its value in octaves of a second: this crate's own, and for a part
+/// A control that's a time, 1 ms to 10 minutes, its value in octaves of a second: this crate's own, and for a part
 /// elsewhere that takes a time as [`Slope::next`] does.
 pub const fn time(id: &'static str, short: &'static str, long: &'static str, default: f64) -> Control {
     Control {

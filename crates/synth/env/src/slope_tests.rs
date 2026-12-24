@@ -302,10 +302,12 @@ fn a_fresh_run_and_a_reused_step_give_the_same_bits() {
 fn the_controls_are_sound_and_read_as_times() {
     dsp_control::check(controls()).unwrap();
     let c = |id| find(controls(), id).unwrap();
-    for (typed, want) in [("1 ms", 0.001), ("400 ms", 0.4), ("1.5 s", 1.5), ("30 s", 30.0)] {
+    for (typed, want) in [("1 ms", 0.001), ("400 ms", 0.4), ("1.5 s", 1.5), ("600 s", 600.0)] {
         let v = exp2(c("rise").parse(typed).unwrap());
         assert!((v / want - 1.0).abs() < 0.004, "{typed}: {v}");
     }
+    assert_eq!(c("rise").read("rise", "10 min"), Ok(libm::log2(600.0)));
+    assert!(c("rise").read("rise", "11 min").is_err());
     assert_eq!(c("fall").format(c("fall").default), "\u{2212}1.32 (401 ms)");
     // Their positions are in the enums' order.
     for (id, word, n) in [("mode", "slew", Mode::Slew as u8), ("mode", "cycle", Mode::Cycle as u8)] {
