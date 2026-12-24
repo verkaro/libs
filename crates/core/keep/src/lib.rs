@@ -7,6 +7,8 @@
 //!   2026-12-24, as Tape's batch and sonorack's render each do by hand).
 //! - [`Folder`]: a numbered folder built hidden and renamed into place only once it's whole
 //!   (`renameat2`'s `RENAME_NOREPLACE`), removed if it's dropped unfinished.
+//! - [`inputs_in`]: which of a tool's inputs are in the folder it's asked to write to, so it can refuse
+//!   (from Tape's batch, 2026-12-24), and [`canonical_to_be`], a path's true one before it's there.
 //! - [`save`]: a settings file replaced by writing a new one and renaming it over the old, so a
 //!   crash leaves the old or the new, never half of either.
 
@@ -193,6 +195,39 @@ fn place(work: &Path, dir: &Path, stem: &str, end: &str) -> io::Result<PathBuf> 
             Err(e) => return Err(e),
         }
     }
+}
+
+/// The canonical path `path` has, or will have once it's made: its nearest ancestor's that's there,
+/// with the rest added. So a folder not made yet can be held against one that is. A `..` past what's
+/// there is an error, since where it leads isn't known.
+pub fn canonical_to_be(path: impl AsRef<Path>) -> io::Result<PathBuf> {
+    let whole = std::env::current_dir()?.join(path);
+    let mut rest = vec![];
+    let mut at = whole.as_path();
+    loop {
+        let e = match fs::canonicalize(at) {
+            Ok(there) => return Ok(rest.iter().rev().fold(there, |p, part| p.join(part))),
+            Err(e) => e,
+        };
+        let (Some(parent), Some(name)) = (at.parent(), at.file_name()) else { return Err(e) };
+        rest.push(name);
+        at = parent;
+    }
+}
+
+/// Which of `inputs`, files that are there, are in the folder `out`, whether it's made yet or not, and
+/// however either is written (a relative path, a link). The family's rule is that a render never goes in
+/// an original's folder: a tool refuses if there are any. An error names the path it's about.
+pub fn inputs_in<P: AsRef<Path>>(out: impl AsRef<Path>, inputs: &[P]) -> io::Result<Vec<&Path>> {
+    let named = |p: &Path, e: io::Error| io::Error::new(e.kind(), format!("{}: {e}", p.display()));
+    let out = canonical_to_be(&out).map_err(|e| named(out.as_ref(), e))?;
+    let mut inside = vec![];
+    for i in inputs.iter().map(AsRef::as_ref) {
+        if fs::canonicalize(i).map_err(|e| named(i, e))?.parent() == Some(&out) {
+            inside.push(i);
+        }
+    }
+    Ok(inside)
 }
 
 /// `stem-NNN`.

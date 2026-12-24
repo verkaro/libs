@@ -114,7 +114,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 ### core: the basics every tool uses: safe writes, a seeded random draw, settings, local time
 
 - `core-keep`: nothing overwritten: exclusive numbered files, files (`Part`) and folders (`Folder`)
-  written hidden and numbered only once they're whole, write-and-rename.
+  written hidden and numbered only once they're whole, write-and-rename; and which of a tool's inputs
+  are in the folder it's asked to write to (`inputs_in`), so it can refuse.
 - `core-time`: local wall-clock time through the C library, in the formats Dexter's files
   use.
 - `core-units`: decibels to a gain or a power and back, through `libm` so a number is the same on
@@ -143,6 +144,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `file-flac`: FLAC written, 24-bit, with no dependencies; and read, or its header alone, through `claxon`.
   `tags`: its Vorbis comments read, and rewritten without risking the audio (a new file, checked
   against the old, journalled, renamed over).
+- `file-sound`: a sound file for a tool that makes one from another: WAV or FLAC opened in one call and
+  read into `f64` a block at a time, or from part way; its `bext` read apart, its other chunks kept but for padding
+  and what describes the old samples; the rates a tool takes its own to say; and a WAV written back a block at a time.
 - `file-tar`: a tar written and read as it streams (ustar, with PAX for long paths and big
   files), for packing a tool's work.
 - `file-sfz`: an SFZ instrument written as text, its headers, opcodes and values checked; and read

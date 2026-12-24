@@ -232,7 +232,10 @@ move, never copied from one tool to another.
   (`../dexter-family/SURVEY-effects-2026-12-17.md`, section 7, whose steps are one a session).
   **Step 1 done 2026-12-23:** the trait, and the facts of the EQ, the de-esser, the optical, the FET
   and Drive, each held to them in its tests. sonorack's and loot's own traits go over it in their
-  sessions. Next: step 2, the file rules, which starts in Tape with a golden render.
+  sessions. **Step 2 done 2026-12-24:** the file rules, out of Tape's batch: `core-keep`'s `Part` and
+  `inputs_in`, and `file-sound`. Tape renders through them, its golden render (made first, at Tape's old pin)
+  the same to the byte. sonorack's `--render` can take them now (`HANDOFFS.md`, "For sonorack"). Next: step 3, futz's
+  skeleton, in futz.
 - **Drive,** futz's first new effect, as `dsp-drive` (`../dexter-family/BRIEF-futz-drive.md`,
   steps D1 to D6, one a session). **D1 done 2026-12-19:** the four curves
   and their antiderivatives, and `fet::stage` on `offset_tanh`. **D2 done 2026-12-19:** the `Drive`

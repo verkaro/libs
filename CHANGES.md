@@ -6,6 +6,15 @@ the git log.
 
 ## 2026-12-24
 
+- `file-sound`, new: a sound file for a tool that makes one from another, out of Tape's `tape-stem` (the family's effects
+  survey, step 2). `Reads { who, rates }` opens a WAV or a FLAC in one call: `Head`, what it is and what's kept of it, and
+  `Source`, its samples as `f64` a block at a time, or from part way with `open_at`. `Out` writes a WAV back, `bext` first.
+  Tape is on it. **To do, for futz and for sonorack's `--render`:** open by it, and write by it into a `Part`; the `bext`
+  is to be told it's a copy (`processed`) and given a line (`push_history`) before it's written.
+- `core-keep`: `inputs_in(out, inputs)`, which of a tool's inputs are in the folder it's asked to write to, made yet or not
+  and however it's said; the tool refuses if any are, in its own words. And `canonical_to_be`, which it stands on. Out of
+  Tape's batch. Added to; nothing to do, but for futz and sonorack, as above.
+- `file-flac`: `is_flac`, by the first four bytes. `analyze-wave` had its own, and takes this. Added to; nothing to do.
 - `analyze-probe`: **`clicks` sees through a tone that moves.** It took a steady tone out and looked at what was left, so a
   unit that moves the tone hid a click 20 dB under it, and passed. On tones it now looks above 14 kHz as well (`ticks`), and
   is **invalid** where a click as loud as what came out could be missed. Found by `dsp-mod`'s specs. Every spec in libs reads as

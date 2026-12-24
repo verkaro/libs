@@ -28,6 +28,13 @@ pub struct Info {
     pub frames: u64,
 }
 
+/// Whether the file at `path` is a FLAC, by its first four bytes and not its name.
+pub fn is_flac(path: impl AsRef<Path>) -> io::Result<bool> {
+    let mut magic = vec![];
+    File::open(path)?.take(4).read_to_end(&mut magic)?;
+    Ok(magic == b"fLaC")
+}
+
 /// Reads only the STREAMINFO of the FLAC at `path`.
 pub fn info(path: impl AsRef<Path>) -> Result<Info, claxon::Error> {
     let s = claxon::FlacReader::open(path)?.streaminfo();

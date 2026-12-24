@@ -464,3 +464,10 @@ Moved within libs, 2026-12-22, for assay:
 
 - `crates/analyze/testkit/src/rigs.rs`: the shaping units' checks, out of `crates/dsp/dynamics/src/rigs.rs`,
   written here 2026-11-12.
+
+From `dexter-family/tape` at `7ca7055` (2026-12-24), for futz (the effects survey's step 2):
+
+- `crates/file/sound` (`file-sound`): `tape-stem`'s reader and writer (`open`, `Head`, `Source`, `Out`). The rates it
+  takes and the name in its refusals were Tape's, and are the caller's; its errors were text, and are `io::Error`s with
+  the same words. Its tests are written here. The samples' hash, the measuring pass and the defects stay in Tape.
+- `core-keep`'s `canonical_to_be` and `inputs_in`: the check in `tape-batch` that `--out` is no input's folder.

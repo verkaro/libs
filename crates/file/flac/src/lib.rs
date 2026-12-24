@@ -13,7 +13,7 @@
 
 pub mod read;
 pub mod tags;
-pub use read::{Flac, Flac64, Frames, Info, Mark, info, read, read_f64};
+pub use read::{Flac, Flac64, Frames, Info, Mark, info, is_flac, read, read_f64};
 
 /// Samples a frame.
 const BLOCK: usize = 4096;

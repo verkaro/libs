@@ -52,6 +52,7 @@ file-provenance = { path = "crates/file/provenance" }
 file-recipe = { path = "crates/file/recipe" }
 file-sfz = { path = "crates/file/sfz" }
 file-smf = { path = "crates/file/smf" }
+file-sound = { path = "crates/file/sound" }
 file-tar = { path = "crates/file/tar" }
 file-wav = { path = "crates/file/wav" }
 hw-focusrite = { path = "crates/hw/focusrite" }

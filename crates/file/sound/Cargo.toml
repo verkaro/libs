@@ -1,0 +1,15 @@
+[package]
+name = "file-sound"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A sound file for a tool that makes one from another: WAV or FLAC opened in one call and read into f64 a block at a time, with what's to be kept of it; and a WAV written back"
+
+[dependencies]
+claxon.workspace = true
+file-flac.workspace = true
+file-wav.workspace = true
+
+[dev-dependencies]
+core-scratch.workspace = true

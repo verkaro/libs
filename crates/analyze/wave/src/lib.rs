@@ -21,8 +21,7 @@
 //!   may send `whole` only when the client hasn't the one that goes with this sound; the client
 //!   keeps the last it had.
 
-use std::fs::File;
-use std::io::{self, Read};
+use std::io;
 use std::path::Path;
 
 mod cache;
@@ -166,12 +165,6 @@ pub struct FilePicture {
     pub hi: Vec<f32>,
 }
 
-fn is_flac(path: &Path) -> io::Result<bool> {
-    let mut magic = [0u8; 4];
-    let n = File::open(path)?.read(&mut magic)?;
-    Ok(n == 4 && &magic == b"fLaC")
-}
-
 /// The picture of the WAV at `path` from frame `from` to `to`, in `columns` columns: what
 /// [`picture`] gives for the same sound in memory, its samples as `f32`. Only the span's frames
 /// are read, a block at a time. A FLAC is refused ([`io::ErrorKind::Unsupported`]): a span of
@@ -179,7 +172,7 @@ fn is_flac(path: &Path) -> io::Result<bool> {
 /// file up to it. [`overview`] reads either.
 pub fn file_picture(path: impl AsRef<Path>, from: f64, to: f64, columns: usize) -> io::Result<FilePicture> {
     let path = path.as_ref();
-    if is_flac(path)? {
+    if file_flac::is_flac(path)? {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
             format!("{}: a span of a FLAC can't be read yet (file-flac has no seek)", path.display()),
@@ -193,7 +186,7 @@ pub fn file_picture(path: impl AsRef<Path>, from: f64, to: f64, columns: usize) 
 /// it ([`cached_overview`]). A FLAC that doesn't say its length is refused.
 pub fn overview(path: impl AsRef<Path>, columns: usize) -> io::Result<FilePicture> {
     let path = path.as_ref();
-    if is_flac(path)? {
+    if file_flac::is_flac(path)? {
         flac_overview(path, columns, BLOCK)
     } else {
         wav_picture(path, None, columns, BLOCK).map(|p| p.0)

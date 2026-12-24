@@ -617,6 +617,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "file-sound"
+version = "0.1.0"
+dependencies = [
+ "claxon",
+ "core-scratch",
+ "file-flac",
+ "file-wav",
+]
+
+[[package]]
 name = "file-tar"
 version = "0.1.0"
 

@@ -156,3 +156,47 @@ fn a_failed_save_leaves_the_old() {
     assert_eq!(fs::read(&p).unwrap(), b"seed: 1\n");
     assert_eq!(names(&d), ["blocked", "scene.yaml"]);
 }
+
+#[test]
+fn a_path_not_there_yet_has_the_one_it_will_have() {
+    let d = Scratch::new("keep-to-be");
+    let real = fs::canonicalize(&d).unwrap();
+    fs::create_dir(d.join("stems")).unwrap();
+    std::os::unix::fs::symlink(d.join("stems"), d.join("link")).unwrap();
+    assert_eq!(canonical_to_be(d.join("stems")).unwrap(), real.join("stems"));
+    assert_eq!(canonical_to_be(d.join("link/new/../new/./x")).unwrap_err().kind(), io::ErrorKind::NotFound);
+    assert_eq!(canonical_to_be(d.join("link/./new/x/")).unwrap(), real.join("stems/new/x"));
+    assert_eq!(canonical_to_be(d.join("stems/../out")).unwrap(), real.join("out"));
+    let here = fs::canonicalize(".").unwrap();
+    assert_eq!(canonical_to_be("nowhere/yet").unwrap(), here.join("nowhere/yet"));
+    assert_eq!(canonical_to_be("").unwrap(), here);
+    // Made, it's where it was said to be.
+    fs::create_dir_all(d.join("link/./new/x/")).unwrap();
+    assert_eq!(fs::canonicalize(d.join("link/new/x")).unwrap(), real.join("stems/new/x"));
+}
+
+#[test]
+fn an_input_in_the_folder_written_to_is_found_however_its_said() {
+    let d = Scratch::new("keep-inputs");
+    for sub in ["stems/taped", "other"] {
+        fs::create_dir_all(d.join(sub)).unwrap();
+    }
+    let (a, b) = (d.join("stems/a.wav"), d.join("other/b.wav"));
+    fs::write(&a, b"a").unwrap();
+    fs::write(&b, b"b").unwrap();
+    // A link to an original is the original, and its own folder isn't one.
+    let link = d.join("other/link.wav");
+    std::os::unix::fs::symlink(&a, &link).unwrap();
+    std::os::unix::fs::symlink(d.join("stems"), d.join("same")).unwrap();
+    let inputs = [a.clone(), b, link.clone()];
+    for out in ["stems", "stems/", "stems/taped/..", "same", "other/../stems"] {
+        assert_eq!(inputs_in(d.join(out), &inputs).unwrap(), [&a, &link], "{out}");
+    }
+    // A folder inside it is another folder, there or not.
+    for out in ["stems/taped", "stems/new", "new"] {
+        assert!(inputs_in(d.join(out), &inputs).unwrap().is_empty(), "{out}");
+    }
+    let e = inputs_in(d.join("out"), &[d.join("gone.wav")]).unwrap_err();
+    assert_eq!(e.kind(), io::ErrorKind::NotFound);
+    assert!(e.to_string().contains("gone.wav"), "{e}");
+}
