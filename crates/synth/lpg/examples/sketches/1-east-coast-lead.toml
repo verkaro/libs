@@ -1,0 +1,29 @@
+# A saw synced to a master, its pitch torn downward each note, through the ladder and a VCA.
+# Made by `cargo run -p synth-lpg --example sketches`, and judged there and by `assay judge`. What it's
+# held to is worked out from the patch, 2026-12-23 (the family's BRIEF-assay-prints.md, step P3), not read off the print,
+# but for how small a tick could be seen in it: that goes by how bright it is, which only the print says.
+schema = 1
+name = "sketch 1, the East Coast lead"
+pack = "print"
+
+[print]
+
+# Its level to listen at, that it's all there, and that it has died away: the sketches' test's own figures, 2026-12-22.
+[[check]]
+measure = "peak"
+expect = { range = [-8, -0.9] }
+
+[[check]]
+measure = "peak"
+from_secs = 29.9
+expect = { max = -80 }
+
+[[check]]
+measure = "length"
+expect = { value = 30, tol = 0 }
+
+[[check]]
+measure = "ticks"
+down_to_dbfs = -35
+expect = { value = 0, tol = 0 }
+why = "each note opens the ladder on a synced saw, whose own edges are as loud over 14 kHz as a step of -35 would be; so a smaller tick could be there unseen"

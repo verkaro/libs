@@ -262,7 +262,7 @@ move, never copied from one tool to another.
   (`../dexter-family/BRIEF-assay-prints.md`, P1 to P5, one a session). **P1 done 2026-12-23:** `ticks` and the plain
   measures in `analyze-testkit`, and the self-test's rows for them. **P2 done 2026-12-23:** `[print]`
   in a spec, `judge` and `judge_file`, and the `print` pack, in `analyze-probe`; the command, `assay judge`, is assay's.
-  Next: P3, the sketches' check as five specs, on `modular`.
+  **P3 done 2026-12-23,** on `modular`: the sketches' check is five specs. Next: P4, a print against what went in.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waited on

@@ -5,7 +5,9 @@
 //! cargo run -p synth-lpg --example sketches -- OUT
 //! ```
 //!
-//! writes them, 48 kHz and 24-bit, to a new numbered folder in `OUT`, and never over anything.
+//! writes them, 48 kHz and 24-bit, to a new numbered folder in `OUT`, and never over anything. What each is
+//! held to is a spec in `sketches/`, beside this: the test here judges by it, and so does
+//! `assay judge sketches/3-west-coast-bongo.toml OUT/lunchbox-sketches-001/3-west-coast-bongo.wav`.
 
 use std::io;
 use std::path::Path;
@@ -245,47 +247,44 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use analyze_testkit::db;
-    use analyze_testkit::measure::{dc, peak};
-    use dsp_biquad::Biquad;
+    use analyze_probe::{Asked, PrintMeasure, PrintPlan, Verdict, judge};
+    use analyze_testkit::level;
 
-    /// The most each peaks at above 14 kHz, dB, 6 over what it does (2026-12-22): a click is louder than that.
-    /// The sweep's is its triangle's own harmonics.
-    const HIGH: [f64; 5] = [-50.0, -57.0, -69.0, -34.0, -61.0];
+    /// What each is held to, in the order of [`SKETCHES`].
+    const SPECS: [&str; 5] = [
+        include_str!("sketches/1-east-coast-lead.toml"),
+        include_str!("sketches/2-east-coast-sequence.toml"),
+        include_str!("sketches/3-west-coast-bongo.toml"),
+        include_str!("sketches/4-timbre-sweep.toml"),
+        include_str!("sketches/5-function-generator.toml"),
+    ];
 
-    fn high(y: &[f64]) -> f64 {
-        let (mut y, f) =
-            (y.to_vec(), Biquad::highpass(14_000.0, std::f64::consts::FRAC_1_SQRT_2, HEARD.into()));
-        (0..4).for_each(|_| f.run(&mut y));
-        db(peak(&y))
-    }
-
-    /// Each is whole, at a level to listen at, begins and ends in silence, holds no DC, and is the same twice.
+    /// Each passes its spec, and is the same twice. And a step a little over what each of its `ticks` says it
+    /// can be sure of, half way through that check's stretch, fails that check.
     #[test]
-    fn each_is_fit_to_be_heard() {
+    fn each_passes_its_spec_and_wouldnt_with_a_tick_in_it() {
         std::thread::scope(|s| {
-            for ((name, make), most) in SKETCHES.into_iter().zip(HIGH) {
+            for ((name, make), spec) in SKETCHES.into_iter().zip(SPECS) {
                 s.spawn(move || {
+                    let plan = PrintPlan::from_toml(spec).unwrap_or_else(|e| panic!("{name}: {e}"));
                     let y = render(make, SECS);
-                    let end = peak(&y[y.len() - 4_800..]);
-                    let top = high(&y);
-                    println!(
-                        "{name}: peak {:.1} dB, DC {:.1}, first {:.4}, the end {:.1}, high {top:.1}",
-                        db(peak(&y)),
-                        db(dc(&y).abs()),
-                        y[0],
-                        db(end)
-                    );
-                    assert!(y.iter().all(|v| v.is_finite()), "{name}");
-                    assert!((0.4..0.9).contains(&peak(&y)), "{name}: {}", peak(&y));
-                    assert!(dc(&y).abs() < 3e-3, "{name}: {}", dc(&y));
-                    assert!(y[0].abs() < 1e-3 && end < 1e-4, "{name}: {} {end}", y[0]);
-                    assert!(top < most, "{name}: {top} dB above 14 kHz");
-                    // And a click would be seen: the wave stepping by a fifth, half way.
-                    let half = y.len() / 2;
-                    let clicked: Vec<f64> =
-                        y.iter().enumerate().map(|(k, v)| if k < half { *v } else { v + 0.2 }).collect();
-                    assert!(high(&clicked) > most, "{name}: {}", high(&clicked));
+                    let report = judge(&plan, &[&y], HEARD).unwrap();
+                    report.must_pass();
+                    for (k, o) in report.outcomes.iter().enumerate() {
+                        let Some(Asked::Print(c)) = &o.check else { continue };
+                        if c.measure != PrintMeasure::Ticks {
+                            continue;
+                        }
+                        let secs = (c.from_secs.unwrap_or(0.0) + c.to_secs.unwrap_or(SECS.into())) / 2.0;
+                        // Not at a beat, where it would be taken for the note's.
+                        let at = ((secs + 0.05) * f64::from(HEARD)) as usize;
+                        let by = level(c.down_to_dbfs.unwrap() + 1.0);
+                        let mut stepped = y.clone();
+                        stepped[at..].iter_mut().for_each(|v| *v += by);
+                        let o = &judge(&plan, &[&stepped], HEARD).unwrap().outcomes[k];
+                        assert_eq!(o.verdict, Verdict::Fail, "{name}: {}", o.line());
+                        assert!((o.places[0].0 - secs - 0.05).abs() < 0.002, "{name}: {:?}", o.places);
+                    }
                     let again = render(make, 3);
                     assert!(again.iter().zip(&y).all(|(a, b)| a.to_bits() == b.to_bits()), "{name}");
                 });

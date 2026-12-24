@@ -242,7 +242,8 @@ and gives the same bits on every machine.
 - `synth-fold`: a wavefolder, triangle or sine, its gain and bias free to move every sample,
   anti-aliased by its antiderivative; `stage`, it as an effect in a chain.
 - `synth-lpg`: the low-pass gate: a vactrol's light and slow fade, closing a low-pass and a gain
-  together; `stage`, it as an effect in a chain, its light held. Its example `sketches` renders lunchbox's five sign-off sounds from these parts.
+  together; `stage`, it as an effect in a chain, its light held. Its example `sketches` renders lunchbox's five sign-off sounds from these parts,
+  and holds each to a spec beside it, which `assay judge` takes too.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,

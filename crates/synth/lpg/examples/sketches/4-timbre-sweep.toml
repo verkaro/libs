@@ -1,0 +1,54 @@
+# One sine at 110 Hz, the fold opening on it twice: the triangle from 0 to 14 s, the sine from 15 to 29.
+# Made by `cargo run -p synth-lpg --example sketches`, and judged there and by `assay judge`. What it's
+# held to is worked out from the patch, 2026-12-23 (the family's BRIEF-assay-prints.md, step P3), not read off the print,
+# but for how small a tick could be seen in it: that goes by how bright it is, which only the print says.
+schema = 1
+name = "sketch 4, the timbre sweep"
+pack = "print"
+
+[print]
+
+# Its level to listen at, that it's all there, and that it has died away: the sketches' test's own figures, 2026-12-22.
+[[check]]
+measure = "peak"
+expect = { range = [-8, -0.9] }
+
+[[check]]
+measure = "peak"
+from_secs = 29.9
+expect = { max = -80 }
+
+[[check]]
+measure = "length"
+expect = { value = 30, tol = 0 }
+
+# Both folds are the same upside down, so the note stays the note, read here where the fold has barely opened.
+[[check]]
+measure = "pitch"
+from_secs = 1
+to_secs = 2
+expect = { value = 110, tol = 0.3 }
+
+[[check]]
+measure = "pitch"
+from_secs = 16
+to_secs = 17
+expect = { value = 110, tol = 0.3 }
+
+[[check]]
+measure = "ticks"
+down_to_dbfs = -15
+expect = { value = 0, tol = 0 }
+why = "the triangle's corners are bright all the way up, and by 13 s are as loud over 14 kHz as a step of -17 would be; the two below hold the parts that aren't"
+
+[[check]]
+measure = "ticks"
+to_secs = 5
+down_to_dbfs = -25
+expect = { value = 0, tol = 0 }
+
+[[check]]
+measure = "ticks"
+from_secs = 15
+down_to_dbfs = -50
+expect = { value = 0, tol = 0 }

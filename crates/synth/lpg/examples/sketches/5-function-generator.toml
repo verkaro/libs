@@ -1,0 +1,30 @@
+# Two saws, 55 and 55.3 Hz, through a filter that a cycling slope sweeps, its times moving.
+# Made by `cargo run -p synth-lpg --example sketches`, and judged there and by `assay judge`. What it's
+# held to is worked out from the patch, 2026-12-23 (the family's BRIEF-assay-prints.md, step P3), not read off the print.
+schema = 1
+name = "sketch 5, the function generator"
+pack = "print"
+
+[print]
+
+# Its level to listen at, that it's all there, and that it has died away: the sketches' test's own figures, 2026-12-22.
+[[check]]
+measure = "peak"
+expect = { range = [-8, -0.9] }
+
+[[check]]
+measure = "peak"
+from_secs = 29.9
+expect = { max = -80 }
+
+[[check]]
+measure = "length"
+expect = { value = 30, tol = 0 }
+
+# One saw's edge through the filter at its widest, 2,489 Hz, reads as a step of -52.5 would, and two at once -46.5.
+[[check]]
+measure = "ticks"
+down_to_dbfs = -46
+over_dbfs = -46
+expect = { value = 0, tol = 0 }
+why = "the saws' own edges stand out as the filter opens: two at once, with it at its widest, are as a step of -46.5. All 89 that stand out in the first print are 0.2 ms after one saw or the other jumps; and with sines for saws, the slope turning as it did, none do"

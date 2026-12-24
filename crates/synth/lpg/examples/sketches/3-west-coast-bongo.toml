@@ -1,0 +1,30 @@
+# A sine, folded, through the low-pass gate, pinged by a clock that skips some beats.
+# Made by `cargo run -p synth-lpg --example sketches`, and judged there and by `assay judge`. What it's
+# held to is worked out from the patch, 2026-12-23 (the family's BRIEF-assay-prints.md, step P3), not read off the print.
+schema = 1
+name = "sketch 3, the West Coast bongo"
+pack = "print"
+
+[print]
+starts = { every_secs = 0.14285714285714285 }   # the clock's 7 Hz
+seed = 1
+
+# Its level to listen at, that it's all there, and that it has died away: the sketches' test's own figures, 2026-12-22.
+[[check]]
+measure = "peak"
+expect = { range = [-8, -0.9] }
+
+[[check]]
+measure = "peak"
+from_secs = 29.9
+expect = { max = -80 }
+
+[[check]]
+measure = "length"
+expect = { value = 30, tol = 0 }
+
+# The gate opened by the hardest ping, on something steady at full scale, turns its corner at -76.3 there. 6 dB over it,
+# since what it opens on is moving, by its own size at the most.
+[[check]]
+measure = "start_ticks"
+expect = { max = -70 }
