@@ -404,6 +404,12 @@ C2, 2026-12-24) is written here too, over `dsp-resample::twice`.
 solana's `chorus.rs` and `ensemble.rs` (13dd17e), the same operations in the same order. solana keeps
 its own until step M3. The all-pass is the textbook's, by the bilinear transform.
 
+`crates/dsp/mod` (`dsp-mod`), 2026-12-24, for futz's Modulation (`BRIEF-futz-modulation.md`, step M2). Its `parts` are
+moved from solana's engine, `chorus.rs`, `ensemble.rs` and `bbd.rs` (13dd17e), the same operations in the same
+order: a copy of solana on them passed its three goldens to the bit, and the rest of its tests. What changed: each
+part has a body handed its LFOs' places, the count is `dsp-control`'s `lfo::Counted`, and the overload is `dsp-drive`'s
+`offset_tanh`. solana keeps its own until step M3. The units over them are written here.
+
 Written for loot, 2026-12-16, not moved:
 
 - `crates/dsp/hit` (`dsp-hit`): a hit's voice, over `dsp-resample`'s `read`.

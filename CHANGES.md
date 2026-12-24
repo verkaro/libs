@@ -6,6 +6,12 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-mod`: new, futz's Modulation (`BRIEF-futz-modulation.md`, step M2). `chorus::Chorus` and `ensemble::Ensemble`, units
+  with `Settings`, `controls`, `Readouts`, and, as Crush has, `seed` and `start_at`; and `parts`, solana's `chorus`, `ensemble` and
+  `bbd` as it calls them. **To do, for solana at step M3:** its three files go, for
+  `pub use dsp_mod::parts::{bbd, chorus, ensemble};`, which was tried on a copy with its goldens unchanged to the bit. **For
+  futz at step M6:** the ensemble is `Channels::OneToTwo` and the chorus `Two`, the first units here that aren't
+  `Either`; and with `line` at `bucket` the ensemble's memory is `FromStart`.
 - `dsp-control`: `lfo`, a slow wave (`BRIEF-futz-modulation.md`, step M1): `Lfo`, its place worked out from the sample's
   number, with `start_at` for a part of a file and a rate that glides over 10 ms; `Shape`, a sine, a triangle or a square with 2 ms
   edges; and `Counted`, the place counted up as solana's chorus and ensemble count theirs, to the bit. Added to; nothing to do.

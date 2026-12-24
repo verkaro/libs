@@ -482,6 +482,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-mod"
+version = "0.1.0"
+dependencies = [
+ "analyze-probe",
+ "analyze-testkit",
+ "core-rng",
+ "core-units",
+ "dsp-biquad",
+ "dsp-control",
+ "dsp-delay",
+ "dsp-drive",
+ "libm",
+]
+
+[[package]]
 name = "dsp-resample"
 version = "0.1.0"
 dependencies = [

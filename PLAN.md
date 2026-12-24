@@ -245,11 +245,11 @@ move, never copied from one tool to another.
   2026-12-24:** the `Crush` unit at 4×, with no advisor asked (Warren's rule of 2026-12-22); what it
   measured is in the brief, after section 10's table. Next: C4 (the checks as assay specs), which waits
   on nothing now; C3 (futz's stage) waits on the survey's step 3.
-- **Modulation,** futz's third, to be `dsp-mod` (`../dexter-family/BRIEF-futz-modulation.md`, steps M0 to
+- **Modulation,** futz's third, as `dsp-mod` (`../dexter-family/BRIEF-futz-modulation.md`, steps M0 to
   M7, one a session). M0 is done, in solana. **M1 done 2026-12-24:** `dsp-control`'s `lfo` and
-  `First::allpass`, with no advisor asked. Next: M2, the parts and units for the chorus and the ensemble,
-  each part taking its LFOs' places from its caller (Warren, 2026-12-24; the brief's section 7). It, M4 and M5 wait
-  on nothing now.
+  `First::allpass`, with no advisor asked. **M2 done 2026-12-24:** the crate, with solana's parts and the units for the
+  chorus and the ensemble; what it found is in the brief, after section 10's table. Next: M4 (vibrato, tremolo
+  and ring), then M5 (flanger and phaser); M3 is solana's own session, onto the parts. None waits on anything now.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
   `analyze-testkit`, and `analyze-bench`'s `jack` feature. **B done 2026-12-22:** the new probes and

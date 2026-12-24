@@ -1,0 +1,20 @@
+[package]
+name = "dsp-mod"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Modulation: a delay swept by a slow wave. A chorus, and an ensemble of three lines, clean or as bucket brigades; and solana's parts they're built on"
+
+[dependencies]
+core-rng.workspace = true
+core-units.workspace = true
+dsp-biquad.workspace = true
+dsp-control.workspace = true
+dsp-delay.workspace = true
+dsp-drive.workspace = true
+libm.workspace = true
+
+[dev-dependencies]
+analyze-probe.workspace = true
+analyze-testkit.workspace = true

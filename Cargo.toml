@@ -41,6 +41,7 @@ dsp-drive = { path = "crates/dsp/drive" }
 dsp-dynamics = { path = "crates/dsp/dynamics" }
 dsp-eq = { path = "crates/dsp/eq" }
 dsp-hit = { path = "crates/dsp/hit" }
+dsp-mod = { path = "crates/dsp/mod" }
 dsp-resample = { path = "crates/dsp/resample" }
 dsp-seam = { path = "crates/dsp/seam" }
 dsp-stft = { path = "crates/dsp/stft" }
@@ -159,6 +160,8 @@ opt-level = 3
 [profile.dev.package.dsp-crush]
 opt-level = 3
 [profile.dev.package.dsp-drive]
+opt-level = 3
+[profile.dev.package.dsp-mod]
 opt-level = 3
 [profile.dev.package.dsp-control]
 opt-level = 3
