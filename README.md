@@ -113,8 +113,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 
 ### core: the basics every tool uses: safe writes, a seeded random draw, settings, local time
 
-- `core-keep`: nothing overwritten: exclusive numbered files, folders made whole before they
-  appear, write-and-rename.
+- `core-keep`: nothing overwritten: exclusive numbered files, files (`Part`) and folders (`Folder`)
+  written hidden and numbered only once they're whole, write-and-rename.
 - `core-time`: local wall-clock time through the C library, in the formats Dexter's files
   use.
 - `core-units`: decibels to a gain or a power and back, through `libm` so a number is the same on
@@ -176,7 +176,8 @@ command) is its words for a person, a `String`, or a type of its own that implem
 - `dsp-eq`: a four-band channel EQ in a console's manner: a Butterworth high-pass, shelves that
   switch to bells, two overlapping mids with proportional Q, a trim; every bell and shelf matched,
   each change crossfaded from a set run over the last 100 ms, the curve drawn from the same
-  coefficients. Its ranges are the E-series channel EQ's as commonly published, not checked
+  coefficients. `controls_in_words` is its list with what each does to the sound, for a recipe's
+  writer. Its ranges are the E-series channel EQ's as commonly published, not checked
   against a manual (LF 30 to 450 Hz, LMF 0.2 to 2.5 kHz, HMF 0.6 to 7 kHz, HF 1.5 to 16 kHz).
 - `dsp-dynamics`: gain reduction for the shaping units: soft-knee gain computers fed forward and
   back, the static curve a panel draws, a feedback loop whose attack is corrected for the loop's

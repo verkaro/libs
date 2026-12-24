@@ -24,6 +24,16 @@ fn band(id: &str) -> usize {
     Layout::CHANNEL.bands.iter().position(|d| d.id == id).unwrap()
 }
 
+#[test]
+fn the_words_are_each_controls_own_and_nothing_else_differs() {
+    assert_eq!(controls_in_words().len(), controls().len());
+    for ((c, w), (id, words)) in controls().iter().zip(controls_in_words()).zip(CHANNEL_WORDS) {
+        assert_eq!((w.id, w.long), (id, words));
+        assert_eq!(format!("{:?}", Control { long: c.long, ..*w }), format!("{c:?}"));
+        assert!(words.is_ascii() && words.len() > c.long.len(), "{id}");
+    }
+}
+
 /// `x` through a fresh unit set to `s`, in blocks of `block`.
 fn through(s: &Settings, rate: u32, x: &[f64], block: usize) -> Vec<f64> {
     let mut eq = Eq::new(rate as f64);
@@ -62,6 +72,7 @@ fn edge_db(s: &Settings, rate: u32, nyquist: bool) -> f64 {
 #[test]
 fn the_controls_pass_the_check() {
     dsp_control::check(controls()).unwrap();
+    dsp_control::check(controls_in_words()).unwrap();
     assert_eq!(dsp_control::check_names("eq", controls()).unwrap(), [""; 0]);
     // Every control reads and sets by its id, and only those.
     let mut s = ch();

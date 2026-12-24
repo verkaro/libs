@@ -6,6 +6,21 @@ the git log.
 
 ## 2026-12-24
 
+- `core-keep`: `Part`, a file written hidden (`.stem.incomplete-PID-N.ext`) and renamed to the next `stem-NNN.ext`
+  only once it's whole and flushed; dropped unfinished, it's removed and takes no number. `Part::new` gives it and the
+  `File` to write, which `file-wav`'s `Writer::with_chunks` takes. Added to; nothing for a tool to do. lunchbox's print is
+  to use it, and Tape's batch, sonorack's render and vkro's bounce can put it in place of their own.
+- `dsp-resample`: `read`'s kernel and its `speed` are worked out through `libm`, not `std`, so they're the same on every
+  machine, and a test pins their bits. Here the kernel is the same to the bit, and 3 speeds in 4,801 (cents, two octaves either way)
+  moved, by rounding. Nothing to do, but for a tool whose reference file is a sound read at one of those.
+- `dsp-control`: `read` offers `dial 30` for a bare number only where the control has a dial's face. A time kept in seconds, or in
+  octaves of one, is offered `30 ms or 30 s` alone. What's read is as it was. **To do, for lunchbox:** its test in
+  `crates/cli/tests/read.rs` pins the old words for `recipe.length = 30`.
+- `dsp-drive`: each control's `long` says what it does to the sound, where it was a label. Nothing to do: only
+  lunchbox shows them.
+- `dsp-eq`: `controls_in_words`, the list of `controls` with each `long` saying what it does to the sound. `controls` keeps
+  its names, since sonorack's panel says them in its prompts and its protocol sends them. **To do, for lunchbox** (and futz, when
+  it has the EQ): take `controls_in_words()` where it takes `controls()`.
 - `synth-env`: `slope::time`, a control that's a time, goes to 10 minutes, where it stopped at 30 s (for lunchbox, whose
   drone swells for a minute). So do the lists made with it: `slope`'s rise and fall, `synth-random`'s
   `fluctuating` time, and `synth-lpg`'s `off.short` and `off.long`. No part's sound has changed by a bit: they took any

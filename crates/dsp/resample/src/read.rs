@@ -15,6 +15,8 @@
 //! - **The same frames every time:** what's read at a place depends only on the place, the
 //!   speed and the stream, never on what was read before, so a block of any size reads the
 //!   same.
+//! - **The same on every machine:** the kernel and [`speed`] are worked out through `libm`, as the
+//!   converter's taps are, never `std`'s `sin` and `exp2` (2026-12-24, for lunchbox's kept recipes).
 //!
 //! Nothing allocates once the kernel's made ([`warm`], off any realtime thread).
 //!
@@ -56,7 +58,7 @@ static KERNEL: LazyLock<Box<[f32]>> = LazyLock::new(|| {
                 return 0.0;
             }
             let x = std::f64::consts::PI * u;
-            let sinc = if i == 0 { 1.0 } else { x.sin() / x };
+            let sinc = if i == 0 { 1.0 } else { libm::sin(x) / x };
             let w = u / ZC as f64;
             (sinc * bessel_i0(BETA * (1.0 - w * w).sqrt()) / edge) as f32
         })
@@ -70,7 +72,7 @@ pub fn warm() {
 
 /// Semitones as a speed: 12 is twice as fast.
 pub fn speed(semitones: f64) -> f64 {
-    (semitones / 12.0).exp2()
+    libm::exp2(semitones / 12.0)
 }
 
 /// The weights for reading a stream at one place: frame [`Weights::first`] weighed by the first
@@ -258,6 +260,19 @@ mod tests {
         assert_eq!(a.read(&x, 0).to_bits(), b.read(&x, 0).to_bits());
         // Part of the stream given, from where it starts: the same, for the frames it has.
         assert_eq!(a.read(&x, 0).to_bits(), a.read(&x[1000..2000], 1000).to_bits());
+    }
+
+    /// The kernel's and the speeds' bits, which come out of `libm` and IEEE arithmetic, so they hold on
+    /// x86_64 and aarch64 alike.
+    #[test]
+    fn the_kernel_and_the_speeds_are_the_same_on_every_machine() {
+        let fnv = |bits: &mut dyn Iterator<Item = u64>| {
+            bits.flat_map(u64::to_le_bytes)
+                .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
+        };
+        let kernel = fnv(&mut KERNEL.iter().map(|v| v.to_bits() as u64));
+        let speeds = fnv(&mut (-2400..=2400).map(|c| speed(c as f64 / 100.0).to_bits()));
+        assert_eq!((kernel, speeds), (0xfcf4_4ad4_6359_3f9a, 0xaeee_b5be_75c6_bfe4));
     }
 
     #[test]

@@ -3,6 +3,8 @@
 //!
 //! - [`create_new`]: a file created exclusively (`O_EXCL`), never over one.
 //! - [`numbered`]: the next of `bed-001.wav`, `bed-002.wav`…, never reusing a number.
+//! - [`Part`]: a file written hidden, and given its number only once it's whole (for lunchbox's prints,
+//!   2026-12-24, as Tape's batch and sonorack's render each do by hand).
 //! - [`Folder`]: a numbered folder built hidden and renamed into place only once it's whole
 //!   (`renameat2`'s `RENAME_NOREPLACE`), removed if it's dropped unfinished.
 //! - [`save`]: a settings file replaced by writing a new one and renaming it over the old, so a
@@ -13,6 +15,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(test)]
 mod tests;
@@ -36,6 +39,64 @@ pub fn numbered(dir: impl AsRef<Path>, stem: &str, ext: &str) -> io::Result<(Pat
             // Another process took it between the look and the create: the next.
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => n += 1,
             Err(e) => return Err(e),
+        }
+    }
+}
+
+/// A numbered file being written: hidden in its folder as `.stem.incomplete-PID-N.ext` until
+/// [`Part::finish`] renames it to the next `stem-NNN.ext`. Dropped unfinished, it's removed, so a
+/// write that fails part way leaves nothing and takes no number.
+#[derive(Debug)]
+pub struct Part {
+    dir: PathBuf,
+    stem: String,
+    ext: String,
+    work: PathBuf,
+    done: bool,
+}
+
+impl Part {
+    /// Starts one in `dir` (which must exist), and the file to write, new and empty. Any number may be
+    /// under way at once, of one stem too. A hidden file a crash left behind is passed over, never
+    /// written on.
+    pub fn new(dir: impl AsRef<Path>, stem: &str, ext: &str) -> io::Result<(Part, File)> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let dir = dir.as_ref().to_path_buf();
+        loop {
+            let n = NEXT.fetch_add(1, Ordering::Relaxed);
+            let work = dir.join(format!(".{stem}.incomplete-{}-{n}.{ext}", std::process::id()));
+            match create_new(&work) {
+                Ok(f) => {
+                    let part = Part { dir, stem: stem.to_string(), ext: ext.to_string(), work, done: false };
+                    return Ok((part, f));
+                }
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// Where it is while it's written: for a writer that names its file, never to be kept.
+    pub fn path(&self) -> &Path {
+        &self.work
+    }
+
+    /// Flushes it to the disk, renames it to the next `stem-NNN.ext`, numbered as [`numbered`] does, and
+    /// says where. Whatever writes it has to have written everything by now: a `BufWriter` flushed, a
+    /// `file-wav` `Writer` closed.
+    pub fn finish(mut self) -> io::Result<PathBuf> {
+        File::open(&self.work)?.sync_all()?;
+        let to = place(&self.work, &self.dir, &self.stem, &format!(".{}", self.ext))?;
+        self.done = true;
+        sync_dir(&self.dir)?;
+        Ok(to)
+    }
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        if !self.done {
+            let _ = fs::remove_file(&self.work);
         }
     }
 }
@@ -68,19 +129,10 @@ impl Folder {
 
     /// Renames it into place as the next `stem-NNN/`, and says where.
     pub fn finish(mut self) -> io::Result<PathBuf> {
-        let mut n = highest(&self.parent, &self.stem)? + 1;
-        loop {
-            let to = self.parent.join(name(&self.stem, n));
-            match rename_new(&self.work, &to) {
-                Ok(()) => {
-                    self.done = true;
-                    sync_dir(&self.parent)?;
-                    return Ok(to);
-                }
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => n += 1,
-                Err(e) => return Err(e),
-            }
-        }
+        let to = place(&self.work, &self.parent, &self.stem, "")?;
+        self.done = true;
+        sync_dir(&self.parent)?;
+        Ok(to)
     }
 }
 
@@ -127,6 +179,20 @@ pub fn rename_new(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()
         libc::renameat2(libc::AT_FDCWD, f.as_ptr(), libc::AT_FDCWD, t.as_ptr(), libc::RENAME_NOREPLACE)
     };
     if r == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+/// Renames `work` to the next free `stem-NNN` in `dir`, with `end` after it, never over anything.
+fn place(work: &Path, dir: &Path, stem: &str, end: &str) -> io::Result<PathBuf> {
+    let mut n = highest(dir, stem)? + 1;
+    loop {
+        let to = dir.join(format!("{}{end}", name(stem, n)));
+        match rename_new(work, &to) {
+            Ok(()) => return Ok(to),
+            // Another process took it between the look and the rename: the next.
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// `stem-NNN`.

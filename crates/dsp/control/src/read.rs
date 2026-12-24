@@ -264,6 +264,18 @@ impl Control {
         Err(ascii(&format!("no {} in {name}{end}", short(text))))
     }
 
+    /// Whether the control's own number is one a person would know, a dial's, `3` of 1 to 7. A time kept
+    /// in seconds, or in octaves of one, has nothing to read it from but what it means.
+    fn has_a_face(&self, law: Law) -> bool {
+        let Kind::Value { lo, hi, .. } = self.kind else {
+            return false;
+        };
+        let all = |f: fn(f64) -> f64| {
+            [lo, self.default, hi].iter().all(|&v| ((law.value)(v) - f(v)).abs() <= SLIP * f(v).abs())
+        };
+        !law.shows.alone() && !all(|v| v) && !all(libm::exp2)
+    }
+
     /// Why a figure wasn't read, and what would be.
     fn unread(&self, name: &str, text: &str, unit: Unit) -> String {
         let (what, units): (&str, &[&str]) = match unit {
@@ -287,7 +299,7 @@ impl Control {
                 Unit::Dial(Law { shows: Shows::Percent, .. }) if own > 0.0 && own <= 1.0 => {
                     could.extend(offered(format!("{} %", trimmed(100.0 * own, 6))));
                 }
-                Unit::Dial(law) if !law.shows.alone() => {
+                Unit::Dial(law) if self.has_a_face(law) => {
                     let means = law.shows.text((law.value)(own));
                     could.extend(offered(format!("dial {text}")).map(|t| format!("{t}, which is {means}")));
                 }

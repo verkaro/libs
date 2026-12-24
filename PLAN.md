@@ -266,7 +266,8 @@ move, never copied from one tool to another.
   2026-12-23:** a print against what went in, `judge_against`. Next: P5, a recipe's own block, which waits on nothing now.
 - **Recipes,** the text file futz and lunchbox print from (`../dexter-family/RFC-recipe.md`). **R1 done 2026-12-24:** the
   reader, `file-recipe`. **R2 done the same day,** with step 2 below: `dsp-control`'s `read` and `full`. What's left of it is
-  futz's (R3), assay's P5 (R4) and lunchbox's L2.
+  futz's (R3) and assay's P5 (R4). For lunchbox's prints (its L3), a file written hidden and then numbered,
+  `core-keep`'s `Part`, done 2026-12-24.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. **Step 2 done 2026-12-24:** `dsp-control`'s held value, strict reading, idle and names. Next: step 3, futz's

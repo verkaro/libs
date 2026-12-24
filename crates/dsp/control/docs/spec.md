@@ -130,7 +130,7 @@ forgiving one, for a hand at a panel.
 
 | Asked | `parse` | `read` |
 |---|---|---|
-| `3` for a time | the control's own number | refused: `3 ms`, `3 s` or `dial 3` |
+| `3` for a time | the control's own number | refused: `3 ms` or `3 s`, and `dial 3` where there's a dial |
 | `330 us` on the FET's dial | the nearest step, 2.4 | 330 µs, exactly |
 | `1.20 kHz` | the grid point shown so, 1,198.6 Hz | 1,200 Hz |
 | past an end | held there; `parse_held` says so | refused |

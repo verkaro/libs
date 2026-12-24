@@ -169,6 +169,104 @@ pub fn controls() -> &'static [Control] {
     Layout::CHANNEL.controls
 }
 
+/// What each of the channel EQ's controls does to the sound, in its list's order.
+const CHANNEL_WORDS: [(&str, &str); CHANNEL_CONTROLS.len()] = [
+    ("in", "The whole EQ in, or out and the sound left as it was"),
+    ("hpf.in", "High-pass in: takes away what's below its frequency, for rumble, wind and handling noise"),
+    (
+        "hpf.freq",
+        "Where the high-pass starts to take the bottom away, as a frequency (`80 Hz`): higher is \
+         thinner",
+    ),
+    (
+        "hpf.slope",
+        "How steeply the high-pass falls below its frequency, in dB an octave: 12 is gentler, 18 \
+         takes the bottom away faster",
+    ),
+    ("lf.in", "The low band in, or out and the bottom left as it was"),
+    (
+        "lf.freq",
+        "Where the low band works, as a frequency (`100 Hz`): as a shelf, everything from about \
+         there down; as a bell, round it",
+    ),
+    (
+        "lf.gain",
+        "How much of the bottom: up is heavier and warmer, down is leaner; at 0 dB the band does \
+         nothing",
+    ),
+    (
+        "lf.bell",
+        "The low band's shape: shelf moves everything below its frequency; bell, only what's \
+         round it, and leaves the very bottom alone",
+    ),
+    ("lmf.in", "The low-mid band in, or out and its part of the sound left as it was"),
+    (
+        "lmf.freq",
+        "The middle of the low-mid band, as a frequency (`400 Hz`): about 200 to 500 Hz is body \
+         and mud, 500 Hz to 1 kHz boxy, 1 to 2.5 kHz forward",
+    ),
+    (
+        "lmf.gain",
+        "How much of what's round the low-mid frequency: up brings it out, down takes it back; at \
+         0 dB the band does nothing",
+    ),
+    (
+        "lmf.q",
+        "How narrow the low-mid band is: low is broad and gentle, high picks out a small part; \
+         it's broader still at a small gain",
+    ),
+    ("hmf.in", "The high-mid band in, or out and its part of the sound left as it was"),
+    (
+        "hmf.freq",
+        "The middle of the high-mid band, as a frequency (`3 kHz`): about 600 Hz to 2 kHz is \
+         nasal or forward, 2 to 5 kHz clear or harsh, above that crisp",
+    ),
+    (
+        "hmf.gain",
+        "How much of what's round the high-mid frequency: up brings it out, down takes it back; \
+         at 0 dB the band does nothing",
+    ),
+    (
+        "hmf.q",
+        "How narrow the high-mid band is: low is broad and gentle, high picks out a small part; \
+         it's broader still at a small gain",
+    ),
+    ("hf.in", "The high band in, or out and the top left as it was"),
+    (
+        "hf.freq",
+        "Where the high band works, as a frequency (`10 kHz`): as a shelf, everything from about \
+         there up; as a bell, round it",
+    ),
+    (
+        "hf.gain",
+        "How much of the top: up is brighter and airier, down is darker and duller; at 0 dB the \
+         band does nothing",
+    ),
+    (
+        "hf.bell",
+        "The high band's shape: shelf moves everything above its frequency; bell, only what's \
+         round it, and leaves the very top alone",
+    ),
+    ("trim", "How loud it comes out, after every band: down to make up for what they've added, or up"),
+];
+
+const CHANNEL_IN_WORDS: [Control; CHANNEL_CONTROLS.len()] = {
+    let mut list = [CHANNEL_CONTROLS[0]; CHANNEL_CONTROLS.len()];
+    let mut i = 0;
+    while i < list.len() {
+        list[i] = Control { long: CHANNEL_WORDS[i].1, ..CHANNEL_CONTROLS[i] };
+        i += 1;
+    }
+    list
+};
+
+/// [`controls`], each `long` saying what the control does to the sound and not only its name: for
+/// someone choosing from the words alone, as a recipe is written (2026-12-24, for lunchbox and futz). A
+/// panel wants the names: it says them in a prompt and beside a value.
+pub fn controls_in_words() -> &'static [Control] {
+    &CHANNEL_IN_WORDS
+}
+
 /// One band's settings. A field its layout gives no control is ignored.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {

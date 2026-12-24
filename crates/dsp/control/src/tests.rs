@@ -412,6 +412,9 @@ const FALL: Control = dial(
     Unit::Dial(Law { shows: Shows::Seconds, value: libm::exp2, dial: libm::log2 }),
     0.0,
 );
+/// A time in seconds, as lunchbox's `recipe.length`.
+const LENGTH: Control =
+    value("length", 0.0, 3600.0, Scale::Linear, 1.0, 10.0, Unit::itself(Shows::Seconds), 10.0);
 /// And their pitches, in octaves from A4, and their rates, in octaves of a Hz.
 fn from_a4(v: f64) -> f64 {
     440.0 * libm::exp2(v)
@@ -486,7 +489,7 @@ fn a_recipes_table_of_readings() {
     assert_eq!(PITCH.read("", "A3"), Ok(-1.0));
     let said = |c: Control, text: &str| c.read(&format!("a.{}", c.id), text).unwrap_err();
     assert_eq!(said(DRIVE, "40 dB"), "a.drive = 40 dB is over the most it goes, +30.0 dB");
-    assert_eq!(said(FALL, "-3"), "a.fall = -3 needs its unit: dial -3, which is 125 ms");
+    assert_eq!(said(FALL, "-3"), "a.fall = -3 needs its unit: as in 1.00 s");
     assert_eq!(said(MIX, "0.5"), "a.mix = 0.5 needs its unit: 0.5 % or 50 %");
     assert_eq!(said(VOICING, "lop"), "no lop in a.voicing. Did you mean lopsided?");
     assert_eq!(said(VOICING, "lopsidded"), "no lopsidded in a.voicing. Did you mean lopsided?");
@@ -579,6 +582,10 @@ fn a_figure_that_isnt_one_is_refused_and_why() {
         (ATTACK, "dial 9", "a = dial 9 is over the most it goes, dial 7"),
         (ATTACK, "3 (100 us)", "a = 3 (100 us) says two things: 3 (234 us)"),
         (FALL, "20", "a = 20 needs its unit: 20 ms or 20 s"),
+        // Neither a time in seconds nor one in octaves has a dial to read it from.
+        (FALL, "3", "a = 3 needs its unit: 3 ms or 3 s"),
+        (LENGTH, "30", "a = 30 needs its unit: 30 ms or 30 s"),
+        (REDUCE, "40", "a = 40 needs its unit: dial 40, which is -18.9 dBFS"),
         (FALL, "-3 s", "a = -3 s is under the least it goes, 1.00 ms"),
         (FALL, "2 hours", "a = 2 hours can't be read: it's a time, as in 1.00 s"),
         (REDUCE, "-18.9 dB", "a = -18.9 dB can't be read: it's a level, as in -18.9 dBFS"),

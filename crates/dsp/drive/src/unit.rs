@@ -39,7 +39,7 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "in",
         short: "ON",
-        long: "Drive in",
+        long: "Drive in, or out and the sound left as it was",
         kind: Kind::Switch { positions: ON, ratios: false },
         default: 1.0,
         detent: 1.0,
@@ -47,7 +47,9 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "voicing",
         short: "VOICE",
-        long: "Drive voicing",
+        long: "How it bends what's too loud: soft rounds it over, warm; lopsided bends one side more than the \
+               other, fuller, like a valve; hard cuts it off flat, harsh and buzzing; fold turns it back on \
+               itself, bright and metallic, and stranger the harder it's driven",
         kind: Kind::Switch { positions: VOICINGS, ratios: false },
         default: 0.0,
         detent: 0.0,
@@ -55,7 +57,8 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "drive",
         short: "DRIVE",
-        long: "Drive",
+        long: "How hard the sound is pushed into the curve: at 0 dB only its loudest moments bend; more makes it \
+               thicker and dirtier, and evens out loud and quiet",
         kind: Kind::Value { lo: 0.0, hi: 30.0, scale: Scale::Linear, fine: 0.5, coarse: 3.0, unit: Unit::Db },
         default: 12.0,
         detent: 12.0,
@@ -63,7 +66,8 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "bias",
         short: "BIAS",
-        long: "Drive bias, lopsided's",
+        long: "How uneven the two sides are, in lopsided only: at 0 it's much the same as soft; more is fuller and \
+               rougher",
         kind: Kind::Value {
             lo: 0.0,
             hi: 0.5,
@@ -78,7 +82,8 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "output",
         short: "OUT",
-        long: "Drive output",
+        long: "How loud it comes out, clean and driven together: the drive takes the peaks down, so turn it up \
+               to have the level back",
         kind: Kind::Value {
             lo: -24.0,
             hi: 24.0,
@@ -93,7 +98,8 @@ const CONTROLS: &[Control] = &[
     Control {
         id: "mix",
         short: "MIX",
-        long: "Drive mix, how much of it is driven",
+        long: "How much of what's heard is driven: 100 % is all of it, 0 % is the sound as it came in; between, \
+               the clean sound keeps its shape under the dirt",
         kind: Kind::Value {
             lo: 0.0,
             hi: 100.0,

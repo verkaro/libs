@@ -41,6 +41,61 @@ fn numbered_counts_on_from_the_highest() {
 }
 
 #[test]
+fn a_part_is_hidden_until_it_has_its_number() {
+    let d = Scratch::new("keep-part");
+    // Its sidecar counts too, so the pair is never split.
+    fs::write(d.join("door-004.json"), b"{}").unwrap();
+    let (p, mut f) = Part::new(&d, "door", "wav").unwrap();
+    f.write_all(b"half").unwrap();
+    assert!(names(&d)[0].starts_with(&format!(".door.incomplete-{}-", std::process::id())));
+    assert!(names(&d)[0].ends_with(".wav"));
+    assert_eq!(names(&d).len(), 2);
+    f.write_all(b" and half").unwrap();
+    // Another takes the next number while this one's written.
+    fs::write(d.join("door-005.wav"), b"other").unwrap();
+    let to = p.finish().unwrap();
+    assert_eq!(to, d.join("door-006.wav"));
+    assert_eq!(fs::read(&to).unwrap(), b"half and half");
+    assert_eq!(fs::read(d.join("door-005.wav")).unwrap(), b"other");
+    assert_eq!(names(&d), ["door-004.json", "door-005.wav", "door-006.wav"]);
+}
+
+#[test]
+fn a_part_dropped_unfinished_is_gone_and_takes_no_number() {
+    let d = Scratch::new("keep-part-dropped");
+    let (p, mut f) = Part::new(&d, "door", "wav").unwrap();
+    f.write_all(b"half").unwrap();
+    drop(p);
+    assert!(names(&d).is_empty());
+    let (p, _) = Part::new(&d, "door", "wav").unwrap();
+    assert_eq!(p.finish().unwrap(), d.join("door-001.wav"));
+    // One whose file has gone can't be finished, and says so.
+    let (p, _) = Part::new(&d, "door", "wav").unwrap();
+    fs::remove_file(p.path()).unwrap();
+    assert_eq!(p.finish().unwrap_err().kind(), io::ErrorKind::NotFound);
+    assert_eq!(names(&d), ["door-001.wav"]);
+    assert_eq!(Part::new(d.join("nowhere"), "door", "wav").unwrap_err().kind(), io::ErrorKind::NotFound);
+}
+
+#[test]
+fn many_parts_of_one_name_at_once_each_get_a_number() {
+    let d = Scratch::new("keep-part-many");
+    std::thread::scope(|s| {
+        for i in 0..16u8 {
+            let d = &d;
+            s.spawn(move || {
+                let (p, mut f) = Part::new(d, "door", "wav").unwrap();
+                f.write_all(&[i; 100]).unwrap();
+                let to = p.finish().unwrap();
+                assert_eq!(fs::read(to).unwrap(), [i; 100]);
+            });
+        }
+    });
+    let want: Vec<String> = (1..=16).map(|n| format!("door-{n:03}.wav")).collect();
+    assert_eq!(names(&d), want);
+}
+
+#[test]
 fn a_folder_appears_only_when_finished() {
     let d = Scratch::new("keep-folder");
     fs::create_dir(d.join("scene-004")).unwrap();
