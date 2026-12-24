@@ -122,10 +122,14 @@ fn a_report_is_the_same_by_files() {
     let p = plan(48_000, ALL);
     fn both<U: Unit>(p: &Plan, make: impl Fn() -> U + Copy) {
         let (inside, files) = (run(p, make), by_command(p, make));
-        assert_eq!((inside.way, files.way), ("in-process", "by-command"));
+        assert_eq!((inside.ran().unwrap().way, files.ran().unwrap().way), ("in-process", "by-command"));
         alike(&inside, &files);
-        assert!(files.gates.mark.as_ref().is_some_and(|g| g.ok), "{:?}", files.gates.mark);
-        assert!(files.gates.length.as_ref().is_some_and(|g| g.ok));
+        assert!(
+            files.ran().unwrap().gates.mark.as_ref().is_some_and(|g| g.ok),
+            "{:?}",
+            files.ran().unwrap().gates.mark
+        );
+        assert!(files.ran().unwrap().gates.length.as_ref().is_some_and(|g| g.ok));
         // And made all at once, with nothing known of the process.
         let d = Scratch::new(mine("probe-made"));
         let text = toml_of(p);
@@ -137,7 +141,7 @@ fn a_report_is_the_same_by_files() {
             }
         }
         let by_hand = measure_files(&made, d.join("out")).unwrap();
-        assert_eq!(by_hand.way, "by-files");
+        assert_eq!(by_hand.ran().unwrap().way, "by-files");
         alike(&inside, &by_hand);
     }
     std::thread::scope(|s| {
@@ -184,7 +188,7 @@ fn a_thousand_samples_late_is_lined_up_to_the_sample() {
     ];
     let r = by_command(&plan(48_000, &[checks[0], checks[1], checks[3]]), || delay(1000));
     r.must_pass();
-    assert_eq!(r.gates.mark.unwrap().said, "1000 samples late on every probe");
+    assert_eq!(r.ran().unwrap().gates.mark.as_ref().unwrap().said, "1000 samples late on every probe");
     by_command(&plan(48_000, &checks[..3]), || Late(cubic(), delay(1000))).must_pass();
     // A compressor's time, a thousand late.
     let time = ["attack | probe = \"dc-step\" | value = 5, tol_pct = 1"];
@@ -244,14 +248,14 @@ fn a_mark_that_rings_on_is_found_out() {
         let why = r.outcomes[0].reason.clone().unwrap();
         assert!(why.contains("still ringing") && why.contains("mark = \"off\""), "{why}");
         assert_eq!(r.outcomes[2].verdict, Verdict::Pass);
-        let mark = r.gates.mark.as_ref().unwrap();
+        let mark = r.ran().unwrap().gates.mark.as_ref().unwrap();
         assert!(!mark.ok && mark.said.contains("still ringing"), "{}", mark.said);
     };
     says(&by_command(&plan(48_000, &checks), ring));
     says(&by_command(&plan(48_000, &checks), echo));
     let r = by_command(&off, echo);
     r.must_pass();
-    assert!(r.gates.mark.is_none());
+    assert!(r.ran().unwrap().gates.mark.is_none());
     let json: Value = serde_json::from_str(&r.to_json()).unwrap();
     assert_eq!(json["process"]["mark"], "off");
     assert_eq!(json["process"]["latency_declared"], true);

@@ -9,12 +9,13 @@
 //! say `why`.
 
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, json};
 use toml::{Table, Value};
 
 use crate::spec::{Check, Expect, Measure};
 
-const TEXTS: [&str; 13] = [
+const TEXTS: [&str; 14] = [
     include_str!("packs/eq.toml"),
     include_str!("packs/compressor.toml"),
     include_str!("packs/deesser.toml"),
@@ -28,7 +29,38 @@ const TEXTS: [&str; 13] = [
     include_str!("packs/pitch.toml"),
     include_str!("packs/width.toml"),
     include_str!("packs/synth.toml"),
+    include_str!("packs/print.toml"),
 ];
+
+/// A check a pack can have: of a process, or of a print.
+pub(crate) trait Checked: Clone + PartialEq + DeserializeOwned {
+    fn mark_from_pack(&mut self);
+    /// What it reads and where, and nothing of what it's held to.
+    fn place(&self) -> Self;
+    fn has_why(&self) -> bool;
+    /// Whether everything it lets by, `old` does.
+    fn within(&self, old: &Self) -> bool;
+    /// What it's held to, in words.
+    fn held_to(&self) -> String;
+}
+
+impl Checked for Check {
+    fn mark_from_pack(&mut self) {
+        self.from_pack = true;
+    }
+    fn place(&self) -> Check {
+        Check::place(self)
+    }
+    fn has_why(&self) -> bool {
+        self.why.is_some()
+    }
+    fn within(&self, old: &Check) -> bool {
+        within(&self.expect, &old.expect)
+    }
+    fn held_to(&self) -> String {
+        serde_json::to_string(&self.expect).expect("plain data")
+    }
+}
 
 /// A pack as it's written.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -37,11 +69,15 @@ pub struct Pack {
     schema: u32,
     pub name: String,
     pub about: String,
+    /// Whether it's for a finished sound, a spec with a `[print]`, and not for a process.
+    #[serde(default)]
+    pub for_prints: bool,
     /// The ceiling where a spec doesn't say one.
     pub(crate) ceiling_dbfs: Option<f64>,
     /// What it asks for that no spec can check, since a setting has to move: a unit's own tests show it.
     #[serde(default)]
     pub by_hand: Vec<String>,
+    #[serde(default)]
     states: Table,
     check: Vec<Table>,
 }
@@ -83,6 +119,19 @@ impl Pack {
             .ok_or_else(|| format!("pack = \"{name}\": there's no such pack. There's {}", names.join(", ")))
     }
 
+    /// The one with that name, for a spec of a print or of a process.
+    pub(crate) fn of(name: &str, print: bool) -> Result<Pack, String> {
+        let pack = Pack::named(name)?;
+        let kind = |print| if print { "a finished sound, a spec with [print]" } else { "a process" };
+        if pack.for_prints == print {
+            return Ok(pack);
+        }
+        let of = |p: &Pack| p.for_prints == print;
+        let names: Vec<String> = Pack::all().into_iter().filter(of).map(|p| p.name).collect();
+        let (is, isnt) = (kind(!print), kind(print));
+        Err(format!("pack = \"{name}\" is for {is}. For {isnt} there's {}", names.join(", ")))
+    }
+
     /// What a spec may state for it, in its own order of need: those it can't do without first.
     pub fn states(&self) -> Vec<State> {
         let read = |(name, v): (&String, &Value)| State {
@@ -108,10 +157,13 @@ impl Pack {
 
     /// Its checks with `stated` in them, those of `own` in the place of the ones they stand for, and the
     /// rest of `own` after.
-    pub(crate) fn with(&self, stated: &Table, own: Vec<Check>) -> Result<(Vec<Check>, Packed), String> {
+    pub(crate) fn with<C: Checked>(&self, stated: &Table, own: Vec<C>) -> Result<(Vec<C>, Packed), String> {
         let states = self.states();
         if let Some(k) = stated.keys().find(|k| !states.iter().any(|s| s.name == **k)) {
             let names: Vec<&str> = states.iter().map(|s| s.name.as_str()).collect();
+            if names.is_empty() {
+                return Err(format!("[stated]: {} takes nothing: leave it out", self.name));
+            }
             return Err(format!("[stated]: {} has no use for {k}. It takes {}", self.name, names.join(", ")));
         }
         let mut known = stated.clone();
@@ -127,7 +179,7 @@ impl Pack {
                 None => {}
             }
         }
-        let mut own: Vec<Option<Check>> = own.into_iter().map(Some).collect();
+        let mut own: Vec<Option<C>> = own.into_iter().map(Some).collect();
         let (mut checks, mut left_out) = (vec![], vec![]);
         for c in &self.check {
             let measure = c["measure"].as_str().unwrap_or_default().to_string();
@@ -140,14 +192,14 @@ impl Pack {
             }
             let said =
                 |e: toml::de::Error| format!("[stated], for {}'s {measure}: {}", self.name, e.message());
-            let mut check: Check = filled.try_into().map_err(said)?;
-            check.from_pack = true;
+            let mut check: C = filled.try_into().map_err(said)?;
+            check.mark_from_pack();
             // All that are of this one stand for it together: two tones, say, for its one.
             let mut took = false;
             for o in own.iter_mut().filter(|o| o.as_ref().is_some_and(|o| o.place() == check.place())) {
                 let o = o.take().expect("only those that are there");
-                if o.why.is_none() && !within(&o.expect, &check.expect) {
-                    let was = serde_json::to_string(&check.expect).expect("plain data");
+                if !o.has_why() && !o.within(&check) {
+                    let was = check.held_to();
                     return Err(format!(
                         "{measure}: it's looser than {}'s, {was}: say why, with why = \"...\"",
                         self.name
@@ -196,7 +248,7 @@ fn fill(v: &Value, known: &Table, missing: &mut Vec<String>) -> Value {
 }
 
 /// Whether everything `new` lets by, `old` does.
-fn within(new: &Expect, old: &Expect) -> bool {
+pub(crate) fn within(new: &Expect, old: &Expect) -> bool {
     let ends = |e: &Expect| match e {
         Expect::Near { value, tol } => Some((value - tol, value + tol)),
         Expect::Range { min, max } => Some((*min, *max)),

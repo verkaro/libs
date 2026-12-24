@@ -17,6 +17,9 @@
 //! - [`view`]: any file looked at as on a scope, as numbers: a trace from a trigger, one file against
 //!   another, a spectrum, bands, and what's left of one when another is taken from it (milestone 3).
 //!
+//! - [`judge`] and [`judge_file`]: a sound that's already made, a print or a sketch, held to a spec with a
+//!   `[print]` ([`PrintPlan`]), with the same expectations, verdicts and report
+//!   (`../dexter-family/BRIEF-assay-prints.md`, step P2, 2026-12-23).
 //! - [`Pack`]: what every unit of a kind should pass, which a spec names and states its own figures for
 //!   (milestone 4, begun 2026-12-23).
 //! - [`facts_hold`]: a unit held to the facts it declares for a chain (`dsp-control`'s `Facts`,
@@ -70,8 +73,11 @@ pub use facts::facts_hold;
 pub use files::{Ask, make_files, measure_files, run_files};
 pub use gates::{Gate, Gates};
 pub use pack::{Pack, Packed, State};
+pub use print::{
+    Print, PrintCheck, PrintMeasure, PrintPlan, Printed, PrintedFile, Starts, judge, judge_file,
+};
 pub use read::run;
-pub use report::{Outcome, Report, Verdict};
+pub use report::{Asked, Judged, Outcome, Ran, Report, Verdict};
 pub use self_test::{Known, SELF_TEST_RATES, self_test};
 pub use spec::{Check, Expect, Mark, Measure, Method, Plan, Probe, Process, Weighting};
 

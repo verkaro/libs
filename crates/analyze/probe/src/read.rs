@@ -12,7 +12,7 @@ use analyze_testkit::signal::{self, sine, telling, whole_cycles};
 use core_units::{db_to_gain as level, gain_to_db_floored as db};
 
 use crate::gates::{Gates, LINEAR_DB};
-use crate::report::{Got, Outcome, Reading, Report};
+use crate::report::{Asked, Got, Judged, Outcome, Ran, Reading, Report};
 use crate::spec::{Axis, Check, Measure, Method, Plan, Probe, Weighting};
 use crate::way::{Units, Way};
 
@@ -98,9 +98,11 @@ pub(crate) fn run_way(plan: &Plan, way: &mut dyn Way) -> Result<Report, String> 
     Ok(Report {
         name: plan.name.clone(),
         rate: plan.rate,
-        way: "in-process",
-        process: plan.process.clone(),
-        gates: run.gates,
+        of: Judged::Process(Box::new(Ran {
+            way: "in-process",
+            process: plan.process.clone(),
+            gates: run.gates,
+        })),
         pack: plan.pack.clone(),
         outcomes,
         also: Default::default(),
@@ -108,11 +110,11 @@ pub(crate) fn run_way(plan: &Plan, way: &mut dyn Way) -> Result<Report, String> 
 }
 
 fn number(value: f64, floor: impl Into<Option<f64>>, method: &'static str) -> Result<Reading, String> {
-    Ok(Reading { got: Got::Number(value, floor.into()), method, notes: vec![] })
+    Ok(Reading::new(Got::Number(value, floor.into()), method))
 }
 
 fn flag(is: bool, method: &'static str) -> Result<Reading, String> {
-    Ok(Reading { got: Got::Flag(is), method, notes: vec![] })
+    Ok(Reading::new(Got::Flag(is), method))
 }
 
 const DFT: &str = "dft-whole-cycles";
@@ -144,7 +146,7 @@ impl Run<'_> {
             let read = self.gates.look_between(self.way).and_then(|()| self.sound(c.measure)).and(read);
             readings.push((point, read));
         }
-        Outcome::of(c, readings)
+        Outcome::of(Asked::Process(c.clone()), readings)
     }
 
     /// Whether anything of `m` can be believed, by files: `Err` is why not.

@@ -11,7 +11,8 @@ use analyze_testkit::signal::{Rng, faded, sine};
 use core_units::{db_to_gain as level, gain_to_db as db};
 use libm::{cos, exp, log2, sin};
 
-use crate::report::{Outcome, Report, Verdict};
+use crate::print::{PrintPlan, judge};
+use crate::report::{Asked, Outcome, Report, Verdict};
 use crate::spec::{Axis, Expect, Plan};
 
 /// The rates it's run at.
@@ -45,18 +46,22 @@ impl Known {
     /// A check's row. `keys` is what the check was told besides its measure.
     fn read(of: &'static str, rate: u32, keys: &str, o: &Outcome) -> Known {
         let c = o.check.as_ref().expect("a check's outcome");
-        let unit = c.measure.unit();
+        let unit = c.unit();
+        let axis = match c {
+            Asked::Process(c) => c.measure.info().axis,
+            Asked::Print(_) => None,
+        };
         let number = |v: f64| format!("{v:.6} {unit}");
         let mut what = o.name.clone();
         if !keys.is_empty() {
             what += &format!(" ({keys})");
         }
-        let near = match &c.expect {
+        let near = match c.expect() {
             Expect::Near { value, tol } => Some((*value, *tol)),
             Expect::Curve(points) => {
                 let at = o.note("at");
                 let p = points.iter().find(|p| Some(p.at) == at).expect("the point that's shown");
-                let axis = match c.measure.info().axis {
+                let axis = match axis {
                     Some(Axis::Hz) => " Hz",
                     Some(Axis::Dbfs) => " dBFS",
                     Some(Axis::Repeat) => ", counted from one",
@@ -67,7 +72,7 @@ impl Known {
             }
             _ => None,
         };
-        let want = match (&c.expect, near) {
+        let want = match (c.expect(), near) {
             (_, Some((value, _))) => number(value),
             (Expect::Holds(is), _) => is.to_string(),
             (Expect::Range { max, .. }, _) => format!("no more than {max} {unit}"),
@@ -94,6 +99,16 @@ impl Table {
     /// Each check on a process, a row each: `measure | keys | expect`.
     pub fn read<U: Unit>(&mut self, of: &'static str, make: impl Fn() -> U, checks: &[&str]) -> Report {
         let report = crate::run(&plan(self.rate, checks), make);
+        self.rows_of(of, checks, report)
+    }
+
+    /// The same of a finished sound, with what its `[print]` says.
+    fn judged(&mut self, of: &'static str, sound: &[&[f64]], print: &str, checks: &[&str]) -> Report {
+        let report = judge(&print_plan(print, checks), sound, self.rate).expect("a sound, and no files");
+        self.rows_of(of, checks, report)
+    }
+
+    fn rows_of(&mut self, of: &'static str, checks: &[&str], report: Report) -> Report {
         for (line, o) in checks.iter().zip(&report.outcomes) {
             let keys = line.split('|').nth(1).unwrap_or_default().trim();
             self.rows.push(Known::read(of, self.rate, keys, o));
@@ -126,7 +141,13 @@ impl Table {
 /// Checks a line each, `measure | keys | expect`, as a plan. Panics on one that's refused: they're
 /// written here, not by a person.
 pub(crate) fn plan(rate: u32, checks: &[&str]) -> Plan {
-    let mut text = format!("schema = 1\nname = \"a test\"\nrate = {rate}\nceiling_dbfs = 0\n");
+    let head = format!("schema = 1\nname = \"a test\"\nrate = {rate}\nceiling_dbfs = 0\n");
+    Plan::from_toml(&(head + &written(checks))).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// The same checks as TOML.
+fn written(checks: &[&str]) -> String {
+    let mut text = String::new();
     for c in checks {
         let [measure, keys, expect] = c.split('|').map(str::trim).collect::<Vec<_>>()[..] else {
             panic!("{c}")
@@ -134,7 +155,7 @@ pub(crate) fn plan(rate: u32, checks: &[&str]) -> Plan {
         let keys = keys.replace(", ", "\n");
         text += &format!("[[check]]\nmeasure = \"{measure}\"\n{keys}\nexpect = {{ {expect} }}\n");
     }
-    Plan::from_toml(&text).unwrap_or_else(|e| panic!("{e}"))
+    text
 }
 
 /// A process made of what it does to a sample, given that sample's number; the right channel has a
@@ -876,9 +897,17 @@ fn faults(t: &mut Table) {
     t.also(of, "a held key", &format!("a step at sample {when}"), got, held.at == Some(when));
 
     let of = "not a number at −300 dBFS";
-    let gates = t.read(of, nan_when_quiet, &["finite | | holds = false"]).gates;
+    let gates =
+        t.read(of, nan_when_quiet, &["finite | | holds = false"]).ran().expect("a process").gates.clone();
     let named = gates.finite.said.contains("−300 dBFS");
     t.also(of, "the probe it's named for", "−300 dBFS", gates.finite.said, named);
+}
+
+/// Checks a line each on a finished sound, `measure | keys | expect` as [`plan`] has them, with `print`
+/// what its `[print]` says.
+pub(crate) fn print_plan(print: &str, checks: &[&str]) -> PrintPlan {
+    let text = format!("schema = 1\nname = \"a test\"\n[print]\n{print}\n{}", written(checks));
+    PrintPlan::from_toml(&text).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// A finished sound's plain measures (`../dexter-family/BRIEF-assay-prints.md`, section 7).
@@ -891,41 +920,45 @@ fn prints(t: &mut Table) {
     // still to be found between two of those, by 4.5 degrees at the most: 0.027 dB.
     let top = |k: usize| 0.5 * cos(TAU / 8.0 * (k as f64 + 0.5));
     let x = faded((0..second / 2).map(top).collect(), second / 100);
-    t.near(of, "peak", "dBFS", db(measure::peak(&x)), db(0.5 * cos(PI / 8.0)), 1e-9);
-    t.near(of, "true_peak", "dBTP", db(analyze_loudness::true_peak(&x, rate)), db(0.5), 0.05);
+    let peak = format!("peak | | value = {}, tol = 1e-9", db(0.5 * cos(PI / 8.0)));
+    t.judged(of, &[&x], "", &[&peak, &format!("true_peak | | value = {}, tol = 0.05", db(0.5))]);
 
-    let of = "a full 997 Hz sine";
     let full = sine(997.0, 1.0, 2 * second, rate);
     let none = vec![0.0; full.len()];
     // BS.1770-4: −3.01 LUFS in one channel, and the channels are summed.
-    for (what, right, want) in
-        [("loudness, in one channel of two", &none, -3.01), ("loudness, in both", &full, 0.0)]
-    {
-        let got = analyze_loudness::integrated(&[&full, right], rate).sum.unwrap_or(f64::NAN);
-        t.near(of, what, "LUFS", got, want, 0.005);
-    }
+    let one =
+        ["loudness | | value = -3.01, tol = 0.005", "loudness | channel = 1 | value = -3.01, tol = 0.005"];
+    t.judged("a full 997 Hz sine, in one channel of two", &[&full, &none], "", &one);
+    let of = "a full 997 Hz sine, in both channels";
+    t.judged(of, &[&full, &full], "", &["loudness | | value = 0, tol = 0.005"]);
     // Whole cycles, so the root of its mean square is what it is; and it's 0 as a sine's.
-    t.near(of, "level", "dBFS", db(measure::rms(&full) * 2f64.sqrt()), 0.0, 1e-9);
-    t.near(of, "length", "s", full.len() as f64 / r, 2.0, 0.0);
-    let is = measure::rms(&none) == 0.0 && measure::falls_by(&none, 40.0).is_none();
-    t.also("silence", "level, and when it falls", "none", if is { "none" } else { "some" }.into(), is);
+    let whole = ["level | | value = 0, tol = 1e-9", "length | | value = 2, tol = 0"];
+    t.judged("a full 997 Hz sine", &[&full], "", &whole);
+    let quiet = ["level | | value = -300, tol = 0", "peak | | max = -290"];
+    t.judged("silence", &[&none], "", &quiet);
     let off: Vec<f64> = full.iter().map(|v| 0.5 * v + 0.01).collect();
-    t.near("a half of it and a hundredth", "dc", "FS", measure::dc(&off), 0.01, 1e-12);
+    t.judged("a half of it and a hundredth", &[&off], "", &["dc | | value = 0.01, tol = 1e-12"]);
 
-    let of = "a sound with a loud middle";
     let edge = second / 100;
     let mut x = vec![0.5; second];
     x[..edge].fill(0.001);
     x[second - edge..].fill(-0.002);
-    t.near(of, "begins", "dBFS", db(measure::begins(&x, rate)), -60.0, 1e-9);
-    t.near(of, "ends", "dBFS", db(measure::ends(&x, rate)), db(0.002), 1e-9);
+    let ends = format!("ends | | value = {}, tol = 1e-9", db(0.002));
+    let middle =
+        format!("level | from_secs = 0.25, to_secs = 0.75 | value = {}, tol = 1e-9", db(0.5f64.sqrt()));
+    let edges = ["begins | | value = -60, tol = 1e-9", &ends, &middle];
+    t.judged("a sound with a loud middle", &[&x], "", &edges);
 
-    // e^(−t/τ) is 40 dB down at τ·ln 100.
+    // e^(−t/τ) is 40 dB down at τ·ln 100, and from any later time as much later.
     let tau = 0.1;
     let fade = |k: usize| exp(-(k as f64) / r / tau) * cos(TAU * 1000.0 * k as f64 / r);
     let x: Vec<f64> = (0..second).map(fade).collect();
-    let down = measure::falls_by(&x, 40.0).map_or(f64::NAN, |at| at as f64 / r);
-    t.near("a fade of e", "falls_by 40 dB", "s", down, tau * 100f64.ln(), 0.001);
+    let down = tau * 100f64.ln();
+    let falls = [
+        format!("falls_by | by_db = 40 | value = {down}, tol = 0.001"),
+        format!("falls_by | by_db = 40, from_secs = 0.25 | value = {down}, tol = 0.001"),
+    ];
+    t.judged("a fade of e", &[&x], "", &falls.each_ref().map(String::as_str));
 
     let of = "a tone with gaps of 5, 20 and 100 ms";
     let ms = |ms: usize| ms * second / 1000;
@@ -935,31 +968,29 @@ fn prints(t: &mut Table) {
     {
         x[g.at..g.at + g.len].fill(0.0);
     }
-    let found = measure::silences(&x, 0.001, 0.010, rate);
-    t.near(of, "silences over 10 ms", "gaps", found.len() as f64, 2.0, 0.0);
-    t.also(of, "where", "300 and 600 ms", format!("{found:?}"), found == gaps);
+    let gone = "silences | under_dbfs = -60, over_secs = 0.01 | value = 2, tol = 0";
+    let r = t.judged(of, &[&x], "", &[gone]);
+    let found = &r.outcomes[0].places;
+    let near = |a: f64, b: usize| (a * second as f64 - b as f64).abs() < 1e-6;
+    let is = found.len() == 2 && found.iter().zip(gaps).all(|(f, g)| near(f.0, g.at) && near(f.1, g.len));
+    t.also(of, "where", "300 and 600 ms", format!("{found:?}"), is);
 
-    let of = "a sound and a copy";
+    // In 32 bits, as a print's file is.
+    let mut x: Vec<f64> = sine(440.0, 0.5, second / 10, rate).iter().map(|v| *v as f32 as f64).collect();
+    t.judged("a sound", &[&x], "", &["finite | | holds = true"]);
+    x[1234] = f32::NAN as f64;
+    let r = t.judged("a sound, and no number put in", &[&x], "", &["finite | | holds = false"]);
+    let at = r.outcomes[0].note("at_secs").map(|s| (s * second as f64).round());
+    t.also("a sound, and no number put in", "where", "sample 1234", format!("{at:?}"), at == Some(1234.0));
+
+    // `same_as` reads the other from a file, which the self-test doesn't write: what it's told by.
     let x = sine(440.0, 0.5, second / 10, rate);
     let mut bit = x.clone();
     bit[1000] = f64::from_bits(bit[1000].to_bits() ^ 1);
     for (what, y, want) in [("same_as", &x, true), ("same_as, one bit changed", &bit, false)] {
         let is = same(&x, y);
-        t.also(of, what, &want.to_string(), is.to_string(), is == want);
+        t.also("a sound and a copy", what, &want.to_string(), is.to_string(), is == want);
     }
-    // The same in a 32-bit file, as a print's is.
-    let mut x: Vec<f64> = x.iter().map(|v| *v as f32 as f64).collect();
-    let whole = measure::not_a_number(&x).is_none();
-    x[1234] = f32::NAN as f64;
-    let at = measure::not_a_number(&x);
-    let got = format!("{whole}, then {at:?}");
-    t.also(
-        "a sound, and no number put in",
-        "finite",
-        "true, then sample 1234",
-        got,
-        whole && at == Some(1234),
-    );
 }
 
 /// A note's pitch, and a band's level.
@@ -978,17 +1009,17 @@ fn notes(t: &mut Table) {
     for octave in 0..6 {
         let hz = 55.0 * (1 << octave) as f64;
         for (of, x) in [("a sine, A1 to A6", sine(hz, 0.5, n, rate)), ("a saw, A1 to A6", saw(hz))] {
-            let got = crate::print::pitch(&x, rate).map_or(f64::NAN, |got| 1200.0 * log2(got / hz));
+            let report = judge(&print_plan("", &["pitch | | min = 1"]), &[&x], rate).expect("a sound");
+            let got = report.outcomes[0].value.map_or(f64::NAN, |got| 1200.0 * log2(got / hz));
             t.near(of, &format!("pitch, from {hz} Hz"), "cents", got, 0.0, 5.0);
         }
     }
 
-    let of = "two sines, 300 Hz and 3 kHz";
     let x = analyze_testkit::signal::twin((300.0, 0.5), (3000.0, 0.05), n, rate);
-    for (low, high, want) in [(100.0, 1000.0, 0.5), (1000.0, 10_000.0, 0.05)] {
-        let got = crate::print::band(&x, rate, low, high).unwrap_or(f64::NAN);
-        t.near(of, &format!("band, {low} to {high} Hz"), "dBFS", got, db(want), 0.1);
-    }
+    let bands = [(100.0, 1000.0, 0.5), (1000.0, 10_000.0, 0.05)].map(|(low, high, want)| {
+        format!("band | low_hz = {low}, high_hz = {high} | value = {}, tol = 0.1", db(want))
+    });
+    t.judged("two sines, 300 Hz and 3 kHz", &[&x], "", &bands.each_ref().map(String::as_str));
 }
 
 /// Ticks in a sound that moves.
@@ -1010,12 +1041,12 @@ fn stands_out(t: &mut Table) {
 
     let of = "a sample out of place, in silence";
     let at = rate as usize / 2;
-    let found = read(&analyze_testkit::signal::impulse(n, at, 0.1));
-    t.near(of, "ticks", "found", found.found.len() as f64, 1.0, 0.0);
-    let (apart, at_one) = found.by_start(&[at]);
-    let loudest = at_one.first().map_or(f64::NAN, |t| db(t.level));
-    t.near(of, "start_ticks, a start there", "dBFS", loudest, db(0.1 * sample), 1e-6);
-    t.near(of, "ticks, a start there", "found", apart.len() as f64, 0.0, 0.0);
+    let x = analyze_testkit::signal::impulse(n, at, 0.1);
+    let found = read(&x);
+    t.judged(of, &[&x], "", &["ticks | down_to_dbfs = -50 | value = 1, tol = 0"]);
+    let start = format!("start_ticks | | value = {}, tol = 1e-6", db(0.1 * sample));
+    let of_a_start = ["ticks | down_to_dbfs = -50 | value = 0, tol = 0", &start];
+    t.judged("the same, a start there", &[&x], "starts = { at_secs = [0.5] }", &of_a_start);
     t.near(of, "the hidden level, away from it", "dBFS", db(found.hidden[100]), db(1e-4 / step), 1e-6);
 
     // A chord and a saw, 100 Hz and its harmonics to Nyquist, each with a slow swell on it.

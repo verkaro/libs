@@ -24,7 +24,7 @@ pub use analyze_testkit::measure::Window;
 pub use looks::{POINTS, bands, diff, spectrum, trace, xy};
 
 /// The most samples of one channel looked at together: 23 minutes at 48 kHz.
-const MOST: u64 = 1 << 26;
+pub(crate) const MOST: u64 = 1 << 26;
 
 /// One channel of a WAV, read a stretch at a time.
 pub struct Sound {
@@ -100,25 +100,26 @@ impl Sound {
     }
 
     fn json(&self) -> Value {
-        let format = match (self.r.is_float(), self.r.bits()) {
-            (true, bits) => format!("{bits}-bit float"),
-            (false, bits) => format!("{bits}-bit"),
-        };
         json!({
             "path": self.name(),
             "rate": self.rate(),
             "channel": self.channel,
             "channels": self.channels(),
             "samples": self.frames(),
-            "format": format,
+            "format": format(&self.r),
         })
     }
 }
 
-fn named(path: &Path, e: &io::Error) -> String {
+pub(crate) fn named(path: &Path, e: &io::Error) -> String {
     let said = e.to_string();
     // Some of the reader's own errors name the file already.
     if said.contains(&*path.to_string_lossy()) { said } else { format!("{}: {said}", path.display()) }
+}
+
+/// How a file's samples are stored, in words.
+pub(crate) fn format(r: &Reader) -> String {
+    format!("{}-bit{}", r.bits(), if r.is_float() { " float" } else { "" })
 }
 
 /// The mark and the silence after it, in samples.

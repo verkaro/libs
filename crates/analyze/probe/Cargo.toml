@@ -19,6 +19,7 @@ file-wav.workspace = true
 libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 toml.workspace = true
 
 # By its path, since a crate can't leave out a default feature of one named for the whole workspace:

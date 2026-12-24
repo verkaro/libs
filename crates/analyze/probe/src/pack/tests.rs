@@ -27,7 +27,8 @@ const STATED: [(&str, &str); 13] = [
 
 #[test]
 fn every_pack_is_read_with_what_it_needs_and_not_without() {
-    let all = Pack::all();
+    // The prints' has its own test, in `print`.
+    let all: Vec<Pack> = Pack::all().into_iter().filter(|p| !p.for_prints).collect();
     let aliasing = ("aliasing", "at_dbfs = \"$loud_dbfs\", below_hz = \"$heard_to_hz\"", "{ max = -90 }");
     let checks = Pack::named("distortion").unwrap().checks();
     assert!(checks.iter().any(|(m, at, e)| (m.as_str(), at.as_str(), e.as_str()) == aliasing), "{checks:?}");
@@ -72,6 +73,10 @@ fn every_pack_is_read_with_what_it_needs_and_not_without() {
 fn what_a_pack_cant_take_is_refused() {
     for (text, why) in [
         (spec("reverb", ""), "there's no such pack. There's eq, compressor"),
+        (
+            spec("print", ""),
+            "pack = \"print\" is for a finished sound, a spec with [print]. For a process there's eq, ",
+        ),
         (spec("distortion", "[stated]\nthreshhold = 3\n"), "distortion has no use for threshhold. It takes "),
         (spec("distortion", "[stated]\nquiet_db = \"loud\"\n"), "[stated], for distortion's gain"),
         (spec("distortion", "[stated]\nquiet_dbfs = 3\n"), "3 dBFS isn't between"),

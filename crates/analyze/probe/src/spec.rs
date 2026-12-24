@@ -212,6 +212,16 @@ struct Raw {
 }
 
 impl Expect {
+    /// Whether it's of the kind a measure is: `unit` is empty for what's so or isn't.
+    pub(crate) fn suits(&self, m: &str, unit: &str) -> Result<(), String> {
+        match (unit.is_empty(), self) {
+            (_, Expect::Read(_)) | (true, Expect::Holds(_)) => Ok(()),
+            (true, _) => Err(format!("{m} is so or isn't: expect = {{ holds = true }}")),
+            (false, Expect::Holds(_)) => Err(format!("{m} is a number, in {unit}")),
+            _ => Ok(()),
+        }
+    }
+
     /// The places it's read at, if it isn't only one.
     pub(crate) fn points(&self) -> Vec<Point> {
         match self {
@@ -683,14 +693,7 @@ impl Check {
             (Some(Hz), true) if self.at_hz.is_none() => return refuse(format!("{m} needs at_hz")),
             _ => {}
         }
-        let read = matches!(self.expect, Expect::Read(_));
-        if !read && self.measure.is_flag() != matches!(self.expect, Expect::Holds(_)) {
-            return refuse(if self.measure.is_flag() {
-                format!("{m} is so or isn't: expect = {{ holds = true }}")
-            } else {
-                format!("{m} is a number, in {}", info.unit)
-            });
-        }
+        self.expect.suits(&m, info.unit)?;
         if self.measure == Measure::Harmonic && self.harmonic.is_none_or(|h| h < 2) {
             return refuse("it needs harmonic = 2 or more".into());
         }
@@ -737,6 +740,37 @@ impl Check {
         }
         Ok(())
     }
+}
+
+/// A spec's text as what it should be: in words, with the line, why it isn't.
+pub(crate) fn parsed<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    toml::from_str(text).map_err(|e| e.to_string().trim_end().to_string())
+}
+
+pub(crate) fn first_schema(schema: u32) -> Result<(), String> {
+    if schema == 1 { Ok(()) } else { Err(format!("schema {schema} isn't one this reads: 1 is")) }
+}
+
+/// Checks, and the line each was written on.
+pub(crate) fn apart<C>(text: &str, checks: Vec<toml::Spanned<C>>) -> (Vec<usize>, Vec<C>) {
+    let line = |c: &toml::Spanned<C>| 1 + text[..c.span().start].matches('\n').count();
+    (checks.iter().map(line).collect(), checks.into_iter().map(toml::Spanned::into_inner).collect())
+}
+
+/// Each check held to `fault`; the first that has one, by its number and `line`, where it was written.
+pub(crate) fn each_sound<C>(
+    checks: &[C],
+    line: impl Fn(usize) -> Option<usize>,
+    fault: impl Fn(&C) -> Result<(), String>,
+) -> Result<(), String> {
+    if checks.is_empty() {
+        return Err("it has no checks".into());
+    }
+    for (n, c) in checks.iter().enumerate() {
+        let line = line(n).map(|l| format!(" at line {l}")).unwrap_or_default();
+        fault(c).map_err(|why| format!("check {}{line}: {why}", n + 1))?;
+    }
+    Ok(())
 }
 
 impl Plan {
@@ -796,13 +830,7 @@ impl Plan {
             return Err(format!("ceiling_dbfs = {} isn't between -60 and 0", self.ceiling_dbfs));
         }
         self.process.fault()?;
-        if self.checks.is_empty() {
-            return Err("it has no checks".into());
-        }
-        for (n, c) in self.checks.iter().enumerate() {
-            let line = line(n).map(|l| format!(" at line {l}")).unwrap_or_default();
-            c.fault(self.rate, self.ceiling_dbfs).map_err(|why| format!("check {}{line}: {why}", n + 1))?;
-        }
+        each_sound(&self.checks, line, |c| c.fault(self.rate, self.ceiling_dbfs))?;
         Ok(self)
     }
 
@@ -830,13 +858,16 @@ impl Plan {
     /// A spec read. Refused, with the line, for a word it doesn't know, a key its measure has no use
     /// for, or anything that couldn't be measured.
     pub fn from_toml(text: &str) -> Result<Plan, String> {
-        let w: Written = toml::from_str(text).map_err(|e| e.to_string().trim_end().to_string())?;
-        if w.schema != 1 {
-            return Err(format!("schema {} isn't one this reads: 1 is", w.schema));
+        if parsed::<toml::Table>(text)?.contains_key("print") {
+            return Err(
+                "it has a [print], so it's for a finished sound: that's judged, not run. And a spec \
+                        has a [print] or a [process], never both"
+                    .into(),
+            );
         }
-        let lines: Vec<usize> =
-            w.check.iter().map(|c| 1 + text[..c.span().start].matches('\n').count()).collect();
-        let own: Vec<Check> = w.check.into_iter().map(toml::Spanned::into_inner).collect();
+        let w: Written = parsed(text)?;
+        first_schema(w.schema)?;
+        let (lines, own) = apart(text, w.check);
         let Written { name, rate, ceiling_dbfs, pack, stated, process, .. } = w;
         let plan = |checks, pack, ceiling: Option<f64>| {
             let ceiling_dbfs = ceiling_dbfs.or(ceiling).unwrap_or(minus_one());
@@ -848,7 +879,7 @@ impl Plan {
             }
             return plan(own, None, None).sound(|n| lines.get(n).copied());
         };
-        let pack = Pack::named(&pack)?;
+        let pack = Pack::of(&pack, false)?;
         // The spec's own first, as they're written, so what's wrong with one has its line.
         if !own.is_empty() {
             plan(own.clone(), None, pack.ceiling_dbfs).sound(|n| lines.get(n).copied())?;

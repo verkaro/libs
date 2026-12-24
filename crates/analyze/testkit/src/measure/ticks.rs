@@ -107,6 +107,19 @@ impl Ticks {
         let over = self.hidden.iter().filter(|h| **h > level).count();
         over as f64 / self.hidden.len().max(1) as f64
     }
+
+    /// The least level a step could have and still not be found in more than `share` of the sound: what
+    /// [`Ticks::hides`] would let by. 0 for no sound.
+    pub fn clear_to(&self, share: f64) -> f64 {
+        let mut all = self.hidden.clone();
+        all.sort_by(|a, b| b.total_cmp(a));
+        all.get((share * all.len() as f64) as usize).copied().unwrap_or(0.0)
+    }
+
+    /// What a step of `size` reads by the high-pass: [`Ticks::hidden`] in the terms of [`Tick::level`].
+    pub fn by_high(&self, size: f64) -> f64 {
+        size * step(self.rate)
+    }
 }
 
 /// The samples of a millisecond, whole ones at any rate.
@@ -220,7 +233,9 @@ mod tests {
         let hidden = crate::db(t.hidden[500]);
         assert!((hidden - (TICK_FLOOR_DB - crate::db(step(48_000)))).abs() < 1e-9, "{hidden}");
         assert_eq!((t.hides(level(hidden + 0.1)), t.hides(level(hidden - 0.1))), (0.0, 1.0));
+        assert!((crate::db(t.by_high(t.hidden[500])) - TICK_FLOOR_DB).abs() < 1e-9);
         assert_eq!(ticks(&[], 48_000).unwrap().hides(0.0), 0.0);
+        assert_eq!(ticks(&[], 48_000).unwrap().clear_to(0.01), 0.0);
     }
 
     #[test]
@@ -230,6 +245,12 @@ mod tests {
         let share = ticks(&x, 48_000).unwrap().hides(level(-30.0));
         // The 50 ms either side of it are held against it too.
         assert!((0.5..0.56).contains(&share), "{share}");
+        // Clear down to a level is just that: at it no more than the share is hidden, and under it more.
+        let t = ticks(&x, 48_000).unwrap();
+        for share in [0.01, 0.3, 0.7] {
+            let clear = t.clear_to(share);
+            assert!(t.hides(clear) <= share && t.hides(clear * 0.999_999) > share, "{share}: {clear}");
+        }
     }
 
     #[test]

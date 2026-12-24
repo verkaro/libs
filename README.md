@@ -356,6 +356,8 @@ and gives the same bits on every machine.
   10 ms, and what's left of one file when another is taken from it. A `Pack` is what every unit of a kind
   should pass (`eq`, `compressor`, `deesser`, `limiter`, `expander`,
   `distortion`, `crush`, `echo`, `modulation`, `wear`, `pitch`, `width`, `synth`): a spec names one and states its own figures.
+  `judge` and `judge_file` hold a sound that's already made, a print or a sketch, to a spec with a `[print]`: its peak,
+  loudness, edges, fall, pitch, bands, gaps and ticks, or whether it's the same as another; `print` is the pack for any.
   And `facts_hold` holds a unit to the `Facts` it declares for a chain (`dsp-control`'s `Stage`).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,

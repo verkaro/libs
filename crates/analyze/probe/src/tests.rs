@@ -9,14 +9,20 @@ use core_units::{db_to_gain as level, gain_to_db as db};
 fn self_tested(rate: u32) {
     let rows = self_test(rate);
     // What a measure says of its accuracy is what it's held to here.
+    let first = |k: &Known| k.what.split([' ', ',']).next().unwrap().to_string();
+    for m in PrintMeasure::ALL {
+        assert!(rows.iter().any(|k| first(k) == m.name()), "{} isn't tried", m.name());
+    }
     for k in &rows {
-        let measure = Measure::named(k.what.split(' ').next().unwrap());
-        let (Some(m), Some((_, tol))) = (measure, k.off) else { continue };
-        let said: Vec<f64> = m.accuracy().split(' ').filter_map(|w| w.parse().ok()).collect();
+        let name = first(k);
+        let of_print = || PrintMeasure::named(&name).map(PrintMeasure::accuracy);
+        let accuracy = Measure::named(&name).map(Measure::accuracy).or_else(of_print);
+        let (Some(accuracy), Some((_, tol))) = (accuracy, k.off) else { continue };
+        let said: Vec<f64> = accuracy.split(' ').filter_map(|w| w.parse().ok()).collect();
         let most = said.into_iter().fold(0.0, f64::max);
         let want: f64 = k.want.split(' ').next().unwrap().parse().unwrap();
-        let most = if m.accuracy().contains('%') {
-            (most / 100.0 * want.abs()).max(if m.accuracy().contains("sample") {
+        let most = if accuracy.contains('%') {
+            (most / 100.0 * want.abs()).max(if accuracy.contains("sample") {
                 1000.0 / rate as f64
             } else {
                 0.0
@@ -24,7 +30,7 @@ fn self_tested(rate: u32) {
         } else {
             most
         };
-        assert!(tol <= most * (1.0 + 1e-6), "{} says {}, and is let off with {tol}", k.what, m.accuracy());
+        assert!(tol <= most * (1.0 + 1e-6), "{} says {}, and is let off with {tol}", k.what, accuracy);
     }
     let wrong: Vec<String> = rows.iter().filter(|k| !k.ok).map(Known::line).collect();
     rows.iter().for_each(|k| eprintln!("{}", k.line()));
@@ -188,7 +194,7 @@ fn a_unit_that_wavers_is_told() {
         each(move |x, _| x * (1.0 + a))
     };
     let r = run(&plan(48_000, &["deterministic | | holds = true"]), wavers);
-    assert_eq!((r.exit_code(), r.gates.deterministic.ok), (1, false));
+    assert_eq!((r.exit_code(), r.ran().unwrap().gates.deterministic.ok), (1, false));
 }
 
 #[test]
@@ -197,7 +203,11 @@ fn a_unit_that_gives_no_number_is_named_for_what_did_it() {
         &plan(48_000, &["finite | | holds = true", "gain | at_dbfs = -6 | value = 0, tol = 1"]),
         nan_when_quiet,
     );
-    assert!(!r.gates.finite.ok && r.gates.finite.said.contains("−300 dBFS"), "{:?}", r.gates.finite);
+    assert!(
+        !r.ran().unwrap().gates.finite.ok && r.ran().unwrap().gates.finite.said.contains("−300 dBFS"),
+        "{:?}",
+        r.ran().unwrap().gates.finite
+    );
     let verdicts: Vec<Verdict> = r.outcomes.iter().map(|o| o.verdict).collect();
     assert_eq!((verdicts, r.exit_code()), (vec![Verdict::Fail, Verdict::Invalid], 1));
     // Silence in, silence out: nothing to read, and no panic for it.

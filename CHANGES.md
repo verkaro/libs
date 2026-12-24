@@ -6,6 +6,18 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-probe`: a finished sound, a print or a sketch, held to a spec (`../dexter-family/BRIEF-assay-prints.md`,
+  step P2). A spec with a `[print]` in place of `[process]` and `rate` is a `PrintPlan`; `judge` holds samples to it, in
+  a crate's own tests, and `judge_file` a WAV. Sixteen measures, `PrintMeasure`, some with a process's names, each
+  over a stretch and a channel if it's asked; the pack `print`; and the self-test's rows for prints go through
+  `judge`. **To do, for a tool that reads a `Report`'s fields** (only assay does): `way`, `process` and `gates` are in
+  `report.ran()`, which is `None` for a print, and what the process isn't is `report.is_not()`, in words.
+  `Outcome::check` is an `Asked`, a process's check or a print's, and `Outcome::places` is new. `Pack` has `for_prints`.
+  A process's report is the same JSON as before. The crate depends on `sha2` now.
+- `analyze-loudness`: `true_peak_at`, a stretch's true peak and where it is, what's either side read too, so the cut
+  isn't taken for a step. Added to; nothing for a tool to do.
+- `analyze-testkit`: `Ticks::clear_to`, the least step that can't hide in more than a share of a sound, and
+  `Ticks::by_high`. Added to; nothing for a tool to do.
 - `analyze-testkit`: `measure::ticks`, the clicks and steps in a sound that moves, where `analyze-defects` finds none
   under a loud note; and for each millisecond how loud one would have to be to be found, so a bright sound can be
   told from a clean one. `by_start` tells those at a start from the rest. Also `begins`, `ends`, `falls_by`,

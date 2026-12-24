@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value, json};
 
+use crate::print::{PrintCheck, Printed};
 use crate::spec::{Check, Expect, Mark, Point, Process, word};
 use crate::{Gates, Packed};
 
@@ -27,7 +28,20 @@ pub(crate) struct Reading {
     pub method: &'static str,
     /// What else there is to say: where the worst was, how far the repeats spread.
     pub notes: Vec<(&'static str, f64)>,
+    /// Everything it counted: where, seconds, and what's there.
+    pub places: Vec<(f64, f64)>,
+    /// Why it can't be trusted, unless it's over what's allowed already: there could be more of it.
+    pub unsure: Option<String>,
 }
+
+impl Reading {
+    pub fn new(got: Got, method: &'static str) -> Reading {
+        Reading { got, method, notes: vec![], places: vec![], unsure: None }
+    }
+}
+
+/// The most places a report lists: over that it says how many it left out.
+const PLACES: usize = 200;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Got {
@@ -36,11 +50,72 @@ pub(crate) enum Got {
     Flag(bool),
 }
 
+/// A check, of what's played through a process or of a finished sound.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Asked {
+    Process(Check),
+    Print(PrintCheck),
+}
+
+impl Asked {
+    pub fn expect(&self) -> &Expect {
+        match self {
+            Asked::Process(c) => &c.expect,
+            Asked::Print(c) => &c.expect,
+        }
+    }
+
+    /// The measure's unit.
+    pub fn unit(&self) -> &'static str {
+        match self {
+            Asked::Process(c) => c.measure.unit(),
+            Asked::Print(c) => c.measure.unit(),
+        }
+    }
+
+    fn name(&self) -> String {
+        match self {
+            Asked::Process(c) => word(c.measure),
+            Asked::Print(c) => word(c.measure),
+        }
+    }
+
+    fn is_packs(&self) -> bool {
+        match self {
+            Asked::Process(c) => c.from_pack,
+            Asked::Print(c) => c.from_pack,
+        }
+    }
+
+    /// Where it was read, in words.
+    fn place(&self) -> String {
+        match self {
+            Asked::Process(c) => [(c.at_hz, "Hz"), (c.at_dbfs, "dBFS")]
+                .into_iter()
+                .filter_map(|(at, unit)| at.map(|v| format!(" at {v} {unit}")))
+                .collect(),
+            Asked::Print(c) => c.place(),
+        }
+    }
+
+    /// As it was asked.
+    fn json(&self) -> Map<String, Value> {
+        let asked = match self {
+            Asked::Process(c) => serde_json::to_value(c),
+            Asked::Print(c) => serde_json::to_value(c),
+        };
+        match asked {
+            Ok(Value::Object(m)) => m,
+            _ => unreachable!("a check is an object"),
+        }
+    }
+}
+
 /// One check's result.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Outcome {
     /// The check, or `None` for a rig a test added ([`Report::rig`]).
-    pub check: Option<Check>,
+    pub check: Option<Asked>,
     /// The measure's name, or the rig's.
     pub name: String,
     pub verdict: Verdict,
@@ -54,6 +129,8 @@ pub struct Outcome {
     holds: Option<bool>,
     method: Option<&'static str>,
     notes: Vec<(&'static str, f64)>,
+    /// Where each thing it counted is, seconds, and what it is there: a tick's level, a gap's length.
+    pub places: Vec<(f64, f64)>,
 }
 
 /// How a number under its own floor, or not, meets a range. Under it all that's known is that it's no
@@ -76,10 +153,9 @@ pub(crate) fn judge(value: f64, floor: Option<f64>, min: f64, max: f64) -> Verdi
 
 impl Outcome {
     /// The check judged by what was read at each place it asks for: `Err` is why it couldn't be.
-    pub(crate) fn of(check: &Check, readings: Vec<(Option<Point>, Result<Reading, String>)>) -> Outcome {
+    pub(crate) fn of(check: Asked, readings: Vec<(Option<Point>, Result<Reading, String>)>) -> Outcome {
         let mut out = Outcome {
-            check: Some(check.clone()),
-            name: word(check.measure),
+            name: check.name(),
             verdict: Verdict::Pass,
             value: None,
             floor: None,
@@ -88,14 +164,17 @@ impl Outcome {
             holds: None,
             method: None,
             notes: vec![],
+            places: vec![],
+            check: None,
         };
+        let expected = check.expect();
         let under = |floor: f64| format!("under the least this can read, {floor:.1}");
         // The reading shown is the worst: a fail, then an invalid, then the furthest from the middle.
         let mut shown: Option<(u8, f64)> = None;
         for (point, reading) in readings {
             let (rank, far, reason, reading) = match reading {
                 Err(why) => (Verdict::Invalid, 0.0, Some(why), None),
-                Ok(r) => match (&r.got, &check.expect) {
+                Ok(r) => match (&r.got, expected) {
                     (Got::Flag(is), Expect::Holds(want)) => {
                         (if is == want { Verdict::Pass } else { Verdict::Fail }, 0.0, None, Some(r))
                     }
@@ -114,9 +193,14 @@ impl Outcome {
                             (Expect::Range { min, max }, _) => (*min, *max),
                             _ => (f64::NAN, f64::NAN),
                         };
-                        let verdict = judge(*v, *floor, min, max);
-                        let why = (verdict == Verdict::Invalid).then(|| under(floor.unwrap_or(0.0)));
-                        let far = point.map_or(0.0, |p| (v - p.value).abs() / p.tol.max(1e-12));
+                        // Under one reading there's the next channel's: the worst is the furthest out.
+                        let far =
+                            point.map_or((v - max).max(min - v), |p| (v - p.value).abs() / p.tol.max(1e-12));
+                        let (verdict, why) = match (&r.unsure, judge(*v, *floor, min, max)) {
+                            (Some(why), _) if *v <= max => (Verdict::Invalid, Some(why.clone())),
+                            (_, Verdict::Invalid) => (Verdict::Invalid, Some(under(floor.unwrap_or(0.0)))),
+                            (_, verdict) => (verdict, None),
+                        };
                         (verdict, far, why, Some(r))
                     }
                     (Got::Flag(_), _) => (Verdict::Invalid, 0.0, Some("not a number".into()), None),
@@ -138,6 +222,7 @@ impl Outcome {
                 shown = Some(rated);
                 (out.verdict, out.reason, out.value) = (rank, reason, number);
                 (out.floor, out.holds, out.method, out.notes) = (None, None, None, vec![]);
+                out.places.clear();
                 if let Some(p) = point {
                     out.notes.push(("at", p.at));
                 }
@@ -148,18 +233,20 @@ impl Outcome {
                     }
                     out.method = Some(r.method);
                     out.notes.extend(r.notes);
+                    out.places = r.places;
                 }
             }
         }
         // Many readings and nothing expected: none of them is the one to show, and one that couldn't be
         // read doesn't spoil the others.
-        if matches!(check.expect, Expect::Read(_)) && !out.points.is_empty() {
+        if matches!(expected, Expect::Read(_)) && !out.points.is_empty() {
             out.notes.clear();
             (out.value, out.floor) = (None, None);
             if out.points.iter().any(|p| p.2 == Verdict::Read) {
                 (out.verdict, out.reason) = (Verdict::Read, None);
             }
         }
+        out.check = Some(check);
         out
     }
 
@@ -179,25 +266,20 @@ impl Outcome {
         let Some(c) = &self.check else {
             return s + &self.reason.as_ref().map(|r| format!(": {r}")).unwrap_or_default();
         };
-        for (at, unit) in [(c.at_hz, "Hz"), (c.at_dbfs, "dBFS")] {
-            if let Some(v) = at {
-                s += &format!(" at {v} {unit}");
-            }
-        }
-        s += ": ";
+        s += &format!("{}: ", c.place());
         s += &match (self.value, self.holds) {
-            (Some(v), _) => format!("{v:.6} {}", c.measure.unit()),
+            (Some(v), _) => format!("{v:.6} {}", c.unit()),
             (_, Some(is)) => format!("{is}"),
             _ => match self.points.iter().filter(|p| p.2 == Verdict::Read).count() {
                 0 => "nothing read".into(),
-                n => format!("read at {n} places of {}, in {}", self.points.len(), c.measure.unit()),
+                n => format!("read at {n} places of {}, in {}", self.points.len(), c.unit()),
             },
         };
         for (what, v) in &self.notes {
             s += &format!(", {what} {}", (v * 1e4).round() / 1e4);
         }
-        if !matches!(c.expect, Expect::Read(_)) {
-            s += &format!("; expected {}", serde_json::to_string(&c.expect).expect("plain data"));
+        if !matches!(c.expect(), Expect::Read(_)) {
+            s += &format!("; expected {}", serde_json::to_string(c.expect()).expect("plain data"));
         }
         if let Some(r) = &self.reason {
             s += &format!(" ({r})");
@@ -210,10 +292,7 @@ impl Outcome {
         m.insert("n".into(), json!(n));
         // The check as it was asked, its expectation after what was read.
         let mut asked = match &self.check {
-            Some(c) => match serde_json::to_value(c) {
-                Ok(Value::Object(m)) => m,
-                _ => unreachable!("a check is an object"),
-            },
+            Some(c) => c.json(),
             None => Map::from_iter([("rig".to_string(), json!(self.name))]),
         };
         let expect = asked.shift_remove("expect").filter(|e| e.as_object().is_some_and(|e| !e.is_empty()));
@@ -228,10 +307,7 @@ impl Outcome {
         for (k, v) in &self.notes {
             put(k, Some(json!(v)));
         }
-        put(
-            "unit",
-            self.check.as_ref().map(|c| c.measure.unit()).filter(|u| !u.is_empty()).map(|u| json!(u)),
-        );
+        put("unit", self.check.as_ref().map(Asked::unit).filter(|u| !u.is_empty()).map(|u| json!(u)));
         put("method", self.method.map(|v| json!(v)));
         put("floor", self.floor.map(|v| json!(v)));
         put("valid", self.check.is_some().then(|| json!(self.verdict != Verdict::Invalid)));
@@ -240,23 +316,44 @@ impl Outcome {
             let points = self.points.iter().map(|(at, got, v)| json!([at, got, v]));
             put("points", Some(points.collect()));
         }
+        if !self.places.is_empty() {
+            put(
+                "places",
+                Some(self.places.iter().take(PLACES).map(|(at, what)| json!([at, what])).collect()),
+            );
+        }
+        let more = self.places.len().saturating_sub(PLACES);
+        put("places_left_out", (more > 0).then(|| json!(more)));
         put("expect", expect);
         put("why", why);
-        put("from_pack", self.check.as_ref().is_some_and(|c| c.from_pack).then(|| json!(true)));
+        put("from_pack", self.check.as_ref().is_some_and(Asked::is_packs).then(|| json!(true)));
         put("verdict", Some(json!(self.verdict)));
         Value::Object(m)
     }
 }
 
-/// A run: what the process is, and every check's outcome in the plan's order.
+/// What the probes went through.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ran {
+    /// How they did: `in-process`, `by-command` or `by-files`.
+    pub way: &'static str,
+    pub process: Process,
+    pub gates: Gates,
+}
+
+/// What was judged.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Judged {
+    Process(Box<Ran>),
+    Print(Printed),
+}
+
+/// A run, or a finished sound judged: what it's of, and every check's outcome in the plan's order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Report {
     pub name: String,
     pub rate: u32,
-    /// How the probes went through it: `in-process`, `by-command` or `by-files`.
-    pub way: &'static str,
-    pub process: Process,
-    pub gates: Gates,
+    pub of: Judged,
     /// The spec's pack, with what of it wasn't checked.
     pub pack: Option<Packed>,
     pub outcomes: Vec<Outcome>,
@@ -266,6 +363,20 @@ pub struct Report {
 }
 
 impl Report {
+    /// What the probes went through; `None` for a finished sound.
+    pub fn ran(&self) -> Option<&Ran> {
+        match &self.of {
+            Judged::Process(ran) => Some(ran),
+            Judged::Print(_) => None,
+        }
+    }
+
+    /// What the process was found not to be, in words.
+    pub fn is_not(&self) -> Vec<String> {
+        let gates = self.ran().map(|r| r.gates.list()).unwrap_or_default();
+        gates.into_iter().filter(|(_, g)| !g.ok).map(|(n, g)| format!("not {n}: {}", g.said)).collect()
+    }
+
     /// What a rig found, put in with the checks: a held key's, say, which needs a setting to move and
     /// so can't be a spec's (`rigs::try_held_key`'s [`check`](analyze_testkit::rigs::Held::check)).
     pub fn rig(&mut self, name: &str, found: Result<(), String>) {
@@ -280,6 +391,7 @@ impl Report {
             holds: None,
             method: None,
             notes: vec![],
+            places: vec![],
         });
     }
 
@@ -308,9 +420,7 @@ impl Report {
         if self.exit_code() != 0 {
             let bad = self.outcomes.iter().filter(|o| o.verdict != Verdict::Pass);
             let lines: Vec<String> = bad.map(Outcome::line).collect();
-            let gates = self.gates.list().into_iter().filter(|(_, g)| !g.ok);
-            let gates: Vec<String> = gates.map(|(n, g)| format!("not {n}: {}", g.said)).collect();
-            panic!("{} at {}\n{}\n{}", self.name, self.rate, lines.join("\n"), gates.join("\n"));
+            panic!("{} at {}\n{}\n{}", self.name, self.rate, lines.join("\n"), self.is_not().join("\n"));
         }
     }
 
@@ -328,12 +438,11 @@ impl Report {
     }
 }
 
-impl Serialize for Report {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+impl Ran {
+    fn json(&self) -> Value {
         let gates = self.gates.list();
         let ok: Map<String, Value> = gates.iter().map(|(n, g)| (n.to_string(), json!(g.ok))).collect();
         let said: Map<String, Value> = gates.iter().map(|(n, g)| (n.to_string(), json!(g.said))).collect();
-        let checks: Vec<Value> = self.outcomes.iter().enumerate().map(|(i, o)| o.json(i + 1)).collect();
         let mut process = Map::from_iter([("way".to_string(), json!(self.way))]);
         if self.way != "in-process" {
             if !self.process.command.is_empty() {
@@ -348,6 +457,13 @@ impl Serialize for Report {
         process.insert("latency_samples".into(), json!(self.gates.samples));
         process.insert("gates".into(), json!(ok));
         process.insert("gates_said".into(), json!(said));
+        process.into()
+    }
+}
+
+impl Serialize for Report {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let checks: Vec<Value> = self.outcomes.iter().enumerate().map(|(i, o)| o.json(i + 1)).collect();
         let mut summary = Map::new();
         for v in [Verdict::Pass, Verdict::Fail, Verdict::Invalid, Verdict::Read] {
             if v != Verdict::Read || self.count(v) > 0 {
@@ -359,7 +475,10 @@ impl Serialize for Report {
         all.extend(self.also.clone());
         all.insert("name".into(), json!(self.name));
         all.insert("rate".into(), json!(self.rate));
-        all.insert("process".into(), process.into());
+        match &self.of {
+            Judged::Process(ran) => all.insert("process".into(), ran.json()),
+            Judged::Print(print) => all.insert("print".into(), print.json(self.rate)),
+        };
         if let Some(p) = &self.pack {
             let left: Vec<Value> =
                 p.left_out.iter().map(|(m, why)| json!({ "measure": m, "why": why })).collect();

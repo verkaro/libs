@@ -1,98 +1,428 @@
-//! What's read off a finished sound that takes another crate to read: a note's pitch, and the level
-//! between two frequencies (`../dexter-family/BRIEF-assay-prints.md`, its step P1, 2026-12-23). The rest is
-//! `analyze_testkit::measure`'s and `analyze-loudness`'. One channel each, or a stretch of one. The
-//! self-test holds them to known answers; judging a print by them is that brief's P2.
+//! A finished sound held to a spec: a print, a sketch, a render (`../dexter-family/BRIEF-assay-prints.md`,
+//! its step P2, 2026-12-23). Nothing's played, so there are no gates: what can't be told of the sound is
+//! invalid by its own measure, with why. The measuring is `analyze_testkit::measure`'s, `analyze-loudness`'
+//! and `notes`'s.
 
-use analyze_bands::{Layout, analyze};
-use core_units::gain_to_db;
+use std::cell::OnceCell;
+use std::collections::BTreeMap;
+use std::io::{self, Read};
+use std::ops::Range;
+use std::path::Path;
 
-/// The lowest note looked for, Hz: under a bass's E.
-const LOWEST_HZ: f64 = 40.0;
-/// The highest: over a piano's top. Further up a period is a few samples, and is read tens of cents out.
-const HIGHEST_HZ: f64 = 5000.0;
-/// The least sure a pitch may be, and the most of the stretch it may be missing from. 0.85 is where
-/// `analyze-pitch` itself takes a period without looking further; both are starting figures.
-const CLEAR: f64 = 0.85;
-const VOICED: f64 = 0.9;
+use analyze_testkit::measure::{self, TICK_FLOOR_DB, Ticks, not_a_number, peak_at};
+use core_units::{db_to_gain as level, gain_to_db_floored as db};
+use file_wav::Reader;
+use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 
-/// The pitch of a stretch, Hz: the middle one, if it moves. In words, why there isn't one.
-pub(crate) fn pitch(x: &[f64], rate: u32) -> Result<f64, String> {
-    if (x.len() as f64) < 2.0 * rate as f64 / LOWEST_HZ + 1.0 {
-        return Err(format!("a pitch needs {:.0} ms", 2000.0 / LOWEST_HZ));
-    }
-    // Looked for up to Nyquist, or a tone over the top would be read an octave or more down, and sure of it.
-    match analyze_pitch::estimate(x, rate, LOWEST_HZ, rate as f64 / 2.0) {
-        Some(e) if e.hz > HIGHEST_HZ => Err(format!("a pitch over {HIGHEST_HZ} Hz isn't read")),
-        Some(e) if e.clarity >= CLEAR && e.voiced >= VOICED => Ok(e.hz),
-        Some(e) => Err(format!(
-            "no clear pitch: {:.1} Hz, {:.2} sure, in {:.0}% of it",
-            e.hz,
-            e.clarity,
-            100.0 * e.voiced
-        )),
-        None => Err("no pitch".into()),
+use crate::report::{Asked, Got, Judged, Outcome, Reading, Report};
+
+mod notes;
+mod spec;
+
+pub use spec::{Print, PrintCheck, PrintMeasure, PrintPlan, Starts};
+
+/// The share of a sound a tick may hide in, and it still be said there are none.
+const HIDDEN: f64 = 0.01;
+const NOTHING: &str = "there's no sound in it";
+
+/// The sound that was judged.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Printed {
+    /// Where it was read from; `None` for samples.
+    pub file: Option<PrintedFile>,
+    pub channels: usize,
+    /// In one channel.
+    pub samples: usize,
+    /// What the spec said of it.
+    pub print: Print,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PrintedFile {
+    pub path: String,
+    /// Of the whole file, as anything else gives it.
+    pub sha256: String,
+    /// `24-bit`, `32-bit float`.
+    pub format: String,
+}
+
+impl Printed {
+    pub(crate) fn json(&self, rate: u32) -> Value {
+        let mut m = Map::new();
+        if let Some(f) = &self.file {
+            m.insert("file".into(), json!(f.path));
+            m.insert("sha256".into(), json!(f.sha256));
+            m.insert("format".into(), json!(f.format));
+        }
+        m.insert("channels".into(), json!(self.channels));
+        m.insert("samples".into(), json!(self.samples));
+        m.insert("secs".into(), json!(self.samples as f64 / rate as f64));
+        if let Ok(Value::Object(said)) = serde_json::to_value(&self.print) {
+            m.extend(said);
+        }
+        Value::Object(m)
     }
 }
 
-/// The level of a stretch between two frequencies, dBFS as a sine's: its power through the stretch, by
-/// windows that lie wholly in it. A tone within 50 Hz of either edge is partly on both sides of it.
-pub(crate) fn band(x: &[f64], rate: u32, low: f64, high: f64) -> Result<f64, String> {
-    let layout = Layout::erb(rate, 1, low, high)?;
-    let (half, hop) = (layout.window() / 2, layout.hop());
-    let powers = analyze(x, &layout);
-    let first = half.div_ceil(hop);
-    let whole = first..(x.len().saturating_sub(half) / hop + 1).min(powers.len());
-    if whole.is_empty() {
-        return Err(format!("a band needs {:.0} ms", 1000.0 * (first * hop + half) as f64 / rate as f64));
+/// A sound's samples, a channel each, held to a spec: for a crate's own tests, where there's no file. An
+/// error is a sound with nothing in it, or a file the spec names that can't be read.
+///
+/// ```
+/// use analyze_probe::{PrintPlan, judge};
+/// let plan = PrintPlan::from_toml(r#"
+///     schema = 1
+///     name = "a fade"
+///     [print]
+///     starts = { at_secs = [0] }
+///     [[check]]
+///     measure = "ticks"
+///     down_to_dbfs = -50
+///     expect = { value = 0, tol = 0 }
+///     [[check]]
+///     measure = "level"
+///     from_secs = 0.9
+///     expect = { max = -80 }
+/// "#).unwrap();
+/// let fade = |k: usize| (-(k as f64) / 4000.0).exp() * (k as f64 * 0.05).sin();
+/// let x: Vec<f64> = (0..48_000).map(fade).collect();
+/// judge(&plan, &[&x], 48_000).unwrap().must_pass();
+/// ```
+pub fn judge(plan: &PrintPlan, sound: &[&[f64]], rate: u32) -> io::Result<Report> {
+    let refused = |why: &str| Err(io::Error::new(io::ErrorKind::InvalidInput, why.to_string()));
+    let len = sound.first().map_or(0, |c| c.len());
+    if len == 0 || rate == 0 {
+        return refused(NOTHING);
     }
-    let n = whole.len() as f64;
-    let mean = powers[whole].iter().map(|p| *p as f64).sum::<f64>() / n;
-    Ok(gain_to_db((2.0 * mean).sqrt()))
+    if sound.iter().any(|c| c.len() != len) {
+        return refused("its channels aren't one length");
+    }
+    let mut others = BTreeMap::new();
+    for name in plan.checks.iter().filter_map(|c| c.file.as_ref()) {
+        if !others.contains_key(name) {
+            others.insert(name.clone(), open(Path::new(name))?);
+        }
+    }
+    let ticks = sound.iter().map(|_| OnceCell::new()).collect();
+    let on = Judging { print: &plan.print, sound, rate, len, others, ticks };
+    Ok(Report {
+        name: plan.name.clone(),
+        rate,
+        of: Judged::Print(Printed {
+            file: None,
+            channels: sound.len(),
+            samples: len,
+            print: plan.print.clone(),
+        }),
+        pack: plan.pack.clone(),
+        outcomes: plan.checks.iter().map(|c| on.check(c)).collect(),
+        also: Map::new(),
+    })
+}
+
+/// [`judge`], on a WAV. It's only read.
+pub fn judge_file(plan: &PrintPlan, path: impl AsRef<Path>) -> io::Result<Report> {
+    let path = path.as_ref();
+    let file = open(path)?;
+    let channels: Vec<&[f64]> = file.channels.iter().map(Vec::as_slice).collect();
+    let mut report = judge(plan, &channels, file.rate)?;
+    if let Judged::Print(p) = &mut report.of {
+        p.file = Some(PrintedFile {
+            path: path.display().to_string(),
+            sha256: sha256(path)?,
+            format: file.format,
+        });
+    }
+    Ok(report)
+}
+
+fn named(path: &Path, e: &io::Error) -> io::Error {
+    io::Error::new(e.kind(), crate::view::named(path, e))
+}
+
+struct File {
+    channels: Vec<Vec<f64>>,
+    rate: u32,
+    format: String,
+}
+
+fn open(path: &Path) -> io::Result<File> {
+    let mut r = Reader::open_any(path).map_err(|e| named(path, &e))?;
+    if r.frames() > crate::view::MOST {
+        let said = format!("{} samples are more than the {} judged together", r.frames(), crate::view::MOST);
+        return Err(named(path, &io::Error::new(io::ErrorKind::InvalidInput, said)));
+    }
+    if r.frames() == 0 {
+        return Err(named(path, &io::Error::new(io::ErrorKind::InvalidInput, NOTHING)));
+    }
+    let channels = r.read_channels_f64().map_err(|e| named(path, &e))?;
+    Ok(File { channels, rate: r.rate(), format: crate::view::format(&r) })
+}
+
+fn sha256(path: &Path) -> io::Result<String> {
+    let mut f = std::fs::File::open(path).map_err(|e| named(path, &e))?;
+    let (mut sum, mut piece) = (Sha256::new(), vec![0; 1 << 16]);
+    loop {
+        match f.read(&mut piece).map_err(|e| named(path, &e))? {
+            0 => return Ok(sum.finalize().iter().map(|b| format!("{b:02x}")).collect()),
+            n => sum.update(&piece[..n]),
+        }
+    }
+}
+
+struct Judging<'a> {
+    print: &'a Print,
+    sound: &'a [&'a [f64]],
+    rate: u32,
+    len: usize,
+    /// The files that `same_as` names.
+    others: BTreeMap<String, File>,
+    /// Each channel's, looked for once.
+    ticks: Vec<OnceCell<Result<Ticks, String>>>,
+}
+
+/// Where, seconds, and how loud, dBFS.
+type Place = (f64, f64);
+
+fn number(v: f64, method: &'static str) -> Reading {
+    Reading::new(Got::Number(v, None), method)
+}
+
+impl Judging<'_> {
+    fn secs(&self, sample: usize) -> f64 {
+        sample as f64 / self.rate as f64
+    }
+
+    fn check(&self, c: &PrintCheck) -> Outcome {
+        // One channel by its number, or each of them.
+        let channels = match c.channel.map(|n| n as usize) {
+            Some(n) if n > self.sound.len() => {
+                Err(format!("it has {} channels, and no {n}", self.sound.len()))
+            }
+            Some(n) => Ok(n - 1..n),
+            None => Ok(0..self.sound.len()),
+        };
+        let readings = match channels.and_then(|ch| Ok((ch, self.stretch(c)?))) {
+            Err(why) => vec![Err(why)],
+            Ok((ch, at)) => match c.measure {
+                PrintMeasure::Length => vec![Ok(number(self.secs(self.len), "samples"))],
+                PrintMeasure::Loudness => vec![self.loudness(ch, at)],
+                _ => ch.map(|ch| self.read(c, ch, at.clone())).collect(),
+            },
+        };
+        Outcome::of(Asked::Print(c.clone()), readings.into_iter().map(|r| (None, r)).collect())
+    }
+
+    /// The samples a check is of.
+    fn stretch(&self, c: &PrintCheck) -> Result<Range<usize>, String> {
+        let at = |s: f64| (s * self.rate as f64).round() as usize;
+        let (from, to) = (c.from_secs.map_or(0, at), c.to_secs.map_or(self.len, at));
+        let ends = self.secs(self.len);
+        match (c.from_secs, c.to_secs) {
+            (_, Some(s)) if to > self.len => Err(format!("it ends at {ends} s, before to_secs = {s}")),
+            (Some(s), _) if from >= self.len => Err(format!("it ends at {ends} s, before from_secs = {s}")),
+            _ if from >= to => Err("there's no sample between from_secs and to_secs".into()),
+            _ => Ok(from..to),
+        }
+    }
+
+    /// A stretch of a channel, if every sample in it is a number.
+    fn numbers(&self, ch: usize, at: Range<usize>) -> Result<&[f64], String> {
+        let x = &self.sound[ch][at.clone()];
+        match not_a_number(x) {
+            Some(k) => {
+                let k = at.start + k;
+                Err(format!("sample {k} isn't a number, at {} s in channel {}", self.secs(k), ch + 1))
+            }
+            None => Ok(x),
+        }
+    }
+
+    fn loudness(&self, channels: Range<usize>, at: Range<usize>) -> Result<Reading, String> {
+        let x = channels.map(|ch| self.numbers(ch, at.clone())).collect::<Result<Vec<_>, _>>()?;
+        let l = analyze_loudness::integrated(&x, self.rate);
+        let method = if l.short { "bs1770-4, whole and ungated" } else { "bs1770-4" };
+        let none = format!("nothing in it is over {} LUFS", analyze_loudness::ABSOLUTE_GATE);
+        Ok(number(l.sum.ok_or(none)?, method))
+    }
+
+    /// What's read off one channel, and where in the file it is.
+    fn read(&self, c: &PrintCheck, ch: usize, at: Range<usize>) -> Result<Reading, String> {
+        use PrintMeasure::*;
+        let (rate, from) = (self.rate, at.start);
+        let mut found = None;
+        let given = |v: Option<f64>| v.expect("a spec without it is refused");
+        let mut r = match c.measure {
+            Finite => {
+                found = not_a_number(&self.sound[ch][at]).map(|k| from + k);
+                Reading::new(Got::Flag(found.is_none()), "samples")
+            }
+            SameAs => {
+                let (is, first, notes) = self.same(c, ch, at);
+                found = first;
+                Reading { notes, ..Reading::new(Got::Flag(is), "samples") }
+            }
+            Ticks => self.apart(ch, at, given(c.down_to_dbfs))?,
+            StartTicks => self.at_starts(ch, at, &c.expect)?,
+            TruePeak => {
+                // Read with what's either side of it, so that has to be numbers too.
+                self.numbers(ch, 0..self.len)?;
+                let (v, k) = analyze_loudness::true_peak_at(self.sound[ch], at, rate);
+                found = Some(k);
+                number(db(v), "oversampled")
+            }
+            _ => {
+                let x = self.numbers(ch, at)?;
+                match c.measure {
+                    Peak => {
+                        found = Some(from + peak_at(x));
+                        number(db(measure::peak(x)), "samples")
+                    }
+                    Dc => number(measure::dc(x), "mean"),
+                    Level => number(db(measure::rms(x) * 2f64.sqrt()), "rms"),
+                    Begins | Ends => {
+                        let first = c.measure == Begins;
+                        let v = if first { measure::begins(x, rate) } else { measure::ends(x, rate) };
+                        let is = |s: &f64| s.abs() == v;
+                        found = if first { x.iter().position(is) } else { x.iter().rposition(is) };
+                        number(db(v), "samples")
+                    }
+                    FallsBy => {
+                        let k = measure::falls_by(x, given(c.by_db)).ok_or("it's silent")?;
+                        found = Some(from + k);
+                        number(self.secs(k), "samples")
+                    }
+                    Pitch => number(notes::pitch(x, rate)?, "autocorrelation"),
+                    Band => {
+                        let v = notes::band(x, rate, given(c.low_hz), given(c.high_hz))?;
+                        number(v.max(-300.0), "fft-bands")
+                    }
+                    Silences => {
+                        let gaps = measure::silences(x, level(given(c.under_dbfs)), given(c.over_secs), rate);
+                        found = gaps.iter().max_by_key(|g| g.len).map(|g| from + g.at);
+                        let place = |g: &measure::Gap| (self.secs(from + g.at), self.secs(g.len));
+                        Reading {
+                            places: gaps.iter().map(place).collect(),
+                            ..number(gaps.len() as f64, "samples")
+                        }
+                    }
+                    m => unreachable!("{m:?} is read above"),
+                }
+            }
+        };
+        r.notes.extend(found.map(|k| ("at_secs", self.secs(k))));
+        if self.sound.len() > 1 {
+            r.notes.push(("channel", ch as f64 + 1.0));
+        }
+        Ok(r)
+    }
+
+    /// Whether a channel is the other file's; if not, the first sample that isn't, and what else differs.
+    fn same(
+        &self,
+        c: &PrintCheck,
+        ch: usize,
+        at: Range<usize>,
+    ) -> (bool, Option<usize>, Vec<(&'static str, f64)>) {
+        let other = &self.others[c.file.as_ref().expect("a spec without it is refused")];
+        let theirs = other.channels.first().map_or(0, Vec::len);
+        let mut notes = vec![];
+        if other.rate != self.rate {
+            notes.push(("other_rate", other.rate as f64));
+        }
+        if other.channels.len() != self.sound.len() {
+            notes.push(("other_channels", other.channels.len() as f64));
+        }
+        // As far as is asked, so a file that goes on after to_secs is no different there.
+        if theirs < at.end || (c.to_secs.is_none() && theirs != self.len) {
+            notes.push(("other_samples", theirs as f64));
+        }
+        let first = other.channels.get(ch).and_then(|y| {
+            let bits = |v: &f64| v.to_bits();
+            at.clone().find(|&k| y.get(k).map(bits) != Some(bits(&self.sound[ch][k])))
+        });
+        (first.is_none() && notes.is_empty(), first, notes)
+    }
+
+    /// What `ticks` finds in a stretch of a channel, and where the starts are. It's looked for in the whole
+    /// channel, or where the stretch is cut would be one.
+    fn ticks(&self, ch: usize, at: &Range<usize>) -> Result<(Ticks, Vec<usize>), String> {
+        let all = self.ticks[ch].get_or_init(|| measure::ticks(self.sound[ch], self.rate)).as_ref()?;
+        let ms = at.start * 1000 / self.rate as usize..(at.end * 1000).div_ceil(self.rate as usize);
+        let found = all.found.iter().filter(|t| at.contains(&t.at)).copied().collect();
+        let hidden = all.hidden[ms.start..ms.end.min(all.hidden.len())].to_vec();
+        let starts = self.print.starts.as_ref().map(|s| s.samples(self.len, self.rate)).transpose()?;
+        Ok((Ticks { rate: self.rate, found, hidden }, starts.unwrap_or_default()))
+    }
+
+    /// A reading's places, and the loudest of them.
+    fn list(&self, ticks: &[measure::Tick]) -> (Vec<Place>, Option<Place>) {
+        let places: Vec<Place> = ticks.iter().map(|t| (self.secs(t.at), db(t.level))).collect();
+        let loudest = places.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
+        (places, loudest)
+    }
+
+    /// The ticks that aren't at a start.
+    fn apart(&self, ch: usize, at: Range<usize>, down_to: f64) -> Result<Reading, String> {
+        let (t, starts) = self.ticks(ch, &at)?;
+        let (apart, at_one) = t.by_start(&starts);
+        let (places, loudest) = self.list(&apart);
+        let clear_to = db(t.clear_to(HIDDEN));
+        let mut r = Reading { places, ..number(apart.len() as f64, "high-pass-14k") };
+        if let Some((secs, dbfs)) = loudest {
+            r.notes.extend([("at_secs", secs), ("loudest_dbfs", dbfs)]);
+        }
+        r.notes.push(("clear_to_dbfs", clear_to));
+        if self.print.starts.is_some() {
+            r.notes.push(("at_starts", at_one.len() as f64));
+        }
+        let share = t.hides(level(down_to));
+        r.unsure = (share > HIDDEN).then(|| {
+            let ms = peak_at(&t.hidden);
+            format!(
+                "it's too bright: a step of {down_to} dBFS could hide in {:.1}% of it, most of all at {:.3} s, and \
+                 it's clear only down to {clear_to:.1}",
+                100.0 * share,
+                self.secs(at.start) + ms as f64 / 1000.0
+            )
+        });
+        Ok(r)
+    }
+
+    /// The loudest that stands out at a start; with nothing there, the loudest that could and not be found.
+    fn at_starts(&self, ch: usize, at: Range<usize>, expect: &crate::Expect) -> Result<Reading, String> {
+        let (t, starts) = self.ticks(ch, &at)?;
+        let starts: Vec<usize> = starts.into_iter().filter(|s| at.contains(s)).collect();
+        if starts.is_empty() {
+            return Err("none of the starts is in this stretch".into());
+        }
+        let (places, loudest) = self.list(&t.by_start(&starts).1);
+        let (first, rate) = (at.start * 1000 / self.rate as usize, self.rate as usize);
+        let [before, after] =
+            [measure::START_SECS.0, measure::START_SECS.1].map(|s| (s * self.rate as f64).round() as usize);
+        // Where one was found, it's known what's there.
+        let known: Vec<usize> = t.found.iter().map(|t| t.at * 1000 / rate).collect();
+        let could = starts
+            .iter()
+            .flat_map(|s| s.saturating_sub(before) * 1000 / rate..=(s + after) * 1000 / rate)
+            .filter(|ms| !known.contains(ms))
+            .filter_map(|ms| t.hidden.get(ms.checked_sub(first)?))
+            .fold(0.0, |a, b| f64::max(a, *b));
+        let floor = db(t.by_high(could)).max(TICK_FLOOR_DB);
+        let most = match expect {
+            crate::Expect::Near { value, tol } => value + tol,
+            crate::Expect::Range { max, .. } => *max,
+            _ => f64::INFINITY,
+        };
+        // What was found is there, whatever else might be: over what's allowed, it's no less so.
+        let over = loudest.is_some_and(|l| l.1 > most);
+        let (v, floor) = (loudest.map_or(floor, |l| l.1), (!over).then_some(floor));
+        let mut r = Reading { places, ..Reading::new(Got::Number(v, floor), "high-pass-14k") };
+        r.notes.extend(loudest.map(|l| ("at_secs", l.0)));
+        r.notes.push(("starts", starts.len() as f64));
+        Ok(r)
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use analyze_testkit::signal::{noise, sine};
-
-    #[test]
-    fn what_has_no_pitch_isnt_given_one() {
-        let r = 48_000;
-        for (what, x) in [
-            ("hiss", noise(24_000, 0.5, 3)),
-            ("silence", vec![0.0; 24_000]),
-            ("too short", sine(440.0, 0.5, 2_000, r)),
-            ("too low", sine(25.0, 0.5, 24_000, r)),
-            ("a note, then nothing", [sine(440.0, 0.5, 14_000, r), vec![0.0; 10_000]].concat()),
-            ("as much hiss as note", {
-                let hiss = noise(24_000, 0.5, 3);
-                sine(440.0, 0.4, 24_000, r).iter().zip(hiss).map(|(a, b)| a + b).collect()
-            }),
-        ] {
-            let got = pitch(&x, r);
-            assert!(got.is_err(), "{what}: {got:?}");
-        }
-        // As high as it goes; and what's higher is refused, not read an octave down.
-        for (r, hz) in [(44_100, 4186.0), (48_000, 4186.0), (96_000, 4900.0)] {
-            let got = pitch(&sine(hz, 0.5, r as usize / 2, r), r).unwrap();
-            assert!((1200.0 * (got / hz).log2()).abs() < 5.0, "{hz}: {got}");
-        }
-        for hz in [5200.0, 9000.0, 13_000.0, 17_000.0, 20_000.0, 23_000.0] {
-            let got = pitch(&sine(hz, 0.5, 24_000, r), r);
-            assert!(got.is_err(), "{hz}: {got:?}");
-        }
-    }
-
-    #[test]
-    fn a_band_is_refused_where_it_cant_be_read() {
-        let x = sine(1000.0, 0.5, 2463, 48_000);
-        assert!(band(&x, 48_000, 500.0, 2000.0).unwrap_err().contains("51 ms"));
-        assert!(band(&x, 22_050, 500.0, 2000.0).is_err());
-        // Cut out of a longer tone, a stretch reads what the tone does.
-        let x = sine(1000.0, 0.5, 48_000, 48_000);
-        for n in [2464, 5000, 48_000] {
-            let got = band(&x[..n], 48_000, 500.0, 2000.0).unwrap();
-            assert!((got - gain_to_db(0.5)).abs() < 0.01, "{n}: {got}");
-        }
-    }
-}
+mod tests;
