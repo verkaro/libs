@@ -10,19 +10,29 @@
 //!
 //! - `window`: a spectrum through a window, and the tones in it, on a bin or not.
 //! - `matched`: two signals laid over each other, moved and scaled to fit, and what's left.
+//!
+//! And two for a finished sound, a print or a sketch (`../dexter-family/BRIEF-assay-prints.md`, its
+//! step P1, 2026-12-23):
+//!
+//! - `ticks`: what stands out for a millisecond, and how loud a tick would have to be to be found.
+//! - `made`: how it begins and ends, when it has fallen away, and the gaps in it.
 
 use std::f64::consts::TAU;
 
 mod curve;
+mod made;
 mod matched;
 mod movement;
 mod response;
+mod ticks;
 mod window;
 
 pub use curve::{Fit, fit_knee, loop_area, transfer};
+pub use made::{Gap, begins, ends, falls_by, not_a_number, silences};
 pub use matched::{Matched, lateness, matched};
 pub use movement::{Modulation, cents, envelope, modulation, track};
 pub use response::{Response, latency, response};
+pub use ticks::{START_SECS, TICK_FLOOR_DB, Tick, Ticks, ticks};
 pub use window::{Spectrum, Tone, Window, phasor};
 
 /// A tone's amplitude and phase at `hz` in `x[from..from + len]`: one bin of a DFT, exact for

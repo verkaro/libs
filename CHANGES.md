@@ -6,6 +6,14 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-testkit`: `measure::ticks`, the clicks and steps in a sound that moves, where `analyze-defects` finds none
+  under a loud note; and for each millisecond how loud one would have to be to be found, so a bright sound can be
+  told from a clean one. `by_start` tells those at a start from the rest. Also `begins`, `ends`, `falls_by`,
+  `silences` and `not_a_number`. For prints (`../dexter-family/BRIEF-assay-prints.md`, step P1). Added to;
+  nothing for a tool to do.
+- `analyze-probe`: `self_test` has rows for what's read off a finished sound: those, and its peak, true peak,
+  loudness, level, DC, length, pitch, bands and sameness. A tool that prints the rows has more of them; nothing to
+  do. Nothing judges a print yet: that's step P2. The crate depends on `analyze-pitch` now.
 - `synth-ladder`: `Ladder::run` takes two Newton steps a sample, not one. With one, the cutoff past about 0.14 of
   the rate and the sound loud, it could catch on a loud tone that never ended, with feedback well under where it
   sings by itself; with two it falls quiet. **Its sound changes**, by very little: in mogi's sheets the difference

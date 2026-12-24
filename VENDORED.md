@@ -396,6 +396,8 @@ Written for loot, 2026-12-16, not moved:
   not moved, from `../dexter-family/assay/BRIEF-assay.md`. So are `analyze-testkit`'s `measure/` and new
   probes, the same day; the A weighting is IEC 61672-1's formula, the two pairs of tones the standards'.
   Its self-test's bell is Bristow-Johnson's cookbook formula.
+- `crates/analyze/testkit/src/measure/ticks.rs` and `made.rs`, and `crates/analyze/probe/src/print.rs` (2026-12-23):
+  written here, not moved, from `../dexter-family/BRIEF-assay-prints.md`.
 - `crates/analyze/testkit/src/strikes.rs`: the coins, the till and the rest, made by code.
 - `crates/dsp/conv/src/gate.rs`: a room that stops, over `Convolver` and its new `clear`.
 - `crates/dsp/seam/src/settle.rs`: the round to keep of a loop that goes on settling.

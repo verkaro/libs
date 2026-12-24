@@ -256,6 +256,10 @@ move, never copied from one tool to another.
   `crush`, `echo` and `width`, with eleven new measures, each proved on plain arithmetic until a unit of its
   kind is here. Then `modulation`, `wear`, `pitch` and
   `deesser`, the last on `deess` here, so milestone 4 is done. Milestone 5 (compare and bless) is optional.
+- **Judging a finished sound,** a print or a sketch, for assay, futz and lunchbox
+  (`../dexter-family/BRIEF-assay-prints.md`, P1 to P5, one a session). **P1 done 2026-12-23:** `ticks` and the plain
+  measures in `analyze-testkit`, and the self-test's rows for them. Next: P2, `[print]` in a spec and the
+  `print` pack.
 - **Names that resolve,** as `core-resolve` (`RFC-resolve.md`,
   `../dexter-family/BRIEF-core-resolve.md`, six steps, one a session). **Step 1 done 2026-12-21:** the
   crate. Next: step 2, `dsp-control`'s held value, whole reading, idle and names, which waited on

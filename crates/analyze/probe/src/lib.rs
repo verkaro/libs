@@ -58,6 +58,7 @@ mod facts;
 mod files;
 mod gates;
 mod pack;
+mod print;
 mod read;
 mod report;
 mod self_test;

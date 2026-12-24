@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use analyze_bench::signal::{MARK_DB, MARK_GAP_SECS, MARK_SECS, mark};
-use analyze_testkit::measure::{lateness, peak};
+use analyze_testkit::measure::{lateness, not_a_number, peak};
 use core_units::gain_to_db;
 use file_wav::Reader;
 use serde_json::{Map, Value, json};
@@ -82,7 +82,7 @@ impl Sound {
     /// [`Sound::read`], for what's worked out from every sample.
     fn numbers(&mut self, from: u64, n: u64) -> Result<Vec<f64>, String> {
         let x = self.read(from, n)?;
-        match x.iter().position(|v| !v.is_finite()) {
+        match not_a_number(&x) {
             Some(k) => Err(format!("{}: sample {} isn't a number", self.name(), from + k as u64)),
             None => Ok(x),
         }

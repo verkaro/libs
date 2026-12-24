@@ -10,6 +10,7 @@ description = "An audio process measured against a written spec: known signals p
 analyze-bands.workspace = true
 analyze-defects.workspace = true
 analyze-loudness.workspace = true
+analyze-pitch.workspace = true
 analyze-testkit.workspace = true
 core-keep.workspace = true
 core-units.workspace = true
