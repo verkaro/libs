@@ -1,0 +1,17 @@
+# Half fed back: its peaks, at k/τ, rise to ½ + ½/(1 − g), and it dies away by gᵏ: under −60 dB in ten times round.
+#
+# flanger.delay = 1 ms
+# flanger.sweep = 0 %
+# flanger.feedback = 50 %
+schema = 1
+name = "flanger: half fed back"
+rate = 48000
+pack = "modulation"
+
+[[check]]
+measure = "response"
+expect = { curve = [[1000, 3.5218], [2000, 3.5218], [3000, 3.5218]], tol = 0.05 }
+
+[[check]]
+measure = "tail"
+expect = { max = 0.0111 }

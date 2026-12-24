@@ -1,0 +1,11 @@
+# The same through its bucket brigades.
+#
+# ensemble.line = bucket
+schema = 1
+name = "ensemble: bucket brigades"
+rate = 48000
+pack = "modulation"
+
+[[check]]
+measure = "side"
+expect = { min = -20 }

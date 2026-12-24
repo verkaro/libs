@@ -1,0 +1,18 @@
+# Its triangle, as far as the sine.
+#
+# tremolo.rate = 2 Hz
+# tremolo.depth = 50 %
+# tremolo.shape = triangle
+schema = 1
+name = "tremolo: a triangle"
+rate = 48000
+pack = "modulation"
+
+[stated]
+tremolo_hz = 2
+tremolo_db = 6.0206
+
+[[check]]
+measure = "tremolo_rate"
+secs = 8
+expect = { value = 2, tol_pct = 1 }

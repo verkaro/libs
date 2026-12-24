@@ -1,0 +1,38 @@
+# The phaser's ten stages, the corner held at 1 kHz with no feedback: half as many notches, each at
+# (fs/π)·atan(tan(π·1000/fs)·tan((2k + 1)π/20)). −40 dB is a starting figure, and holds each to its place within 1%.
+#
+# phaser.stages = 10
+# phaser.low = 1 kHz
+# phaser.high = 1 kHz
+schema = 1
+name = "phaser: 10 stages, held at 1 kHz"
+rate = 48000
+pack = "modulation"
+
+[stated]
+notches = 5
+
+[[check]]
+measure = "response"
+at_hz = 158.6
+expect = { max = -40 }
+
+[[check]]
+measure = "response"
+at_hz = 510.1
+expect = { max = -40 }
+
+[[check]]
+measure = "response"
+at_hz = 1000.0
+expect = { max = -40 }
+
+[[check]]
+measure = "response"
+at_hz = 1954.7
+expect = { max = -40 }
+
+[[check]]
+measure = "response"
+at_hz = 5994.9
+expect = { max = -40 }

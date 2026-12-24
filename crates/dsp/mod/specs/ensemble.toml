@@ -1,0 +1,12 @@
+# The ensemble at its defaults, its lines clean: wide. Its pitch isn't read, since three copies at once have no
+# one pitch. The sides differ by a fifth of the sound or more, solana's own figure: −20 dB against what they share.
+#
+# ensemble.line = clean
+schema = 1
+name = "ensemble: clean"
+rate = 48000
+pack = "modulation"
+
+[[check]]
+measure = "side"
+expect = { min = -20 }

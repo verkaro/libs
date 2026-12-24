@@ -1,0 +1,18 @@
+# Its square at its fastest: the edges are rounded, so nothing clicks.
+#
+# tremolo.rate = 20 Hz
+# tremolo.depth = 50 %
+# tremolo.shape = square
+schema = 1
+name = "tremolo: a square"
+rate = 48000
+pack = "modulation"
+
+[stated]
+tremolo_hz = 20
+tremolo_db = 6.0206
+
+[[check]]
+measure = "tremolo_rate"
+secs = 8
+expect = { value = 20, tol_pct = 1 }

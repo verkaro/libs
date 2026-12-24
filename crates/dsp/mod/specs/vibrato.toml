@@ -1,0 +1,17 @@
+# The vibrato at its defaults. A sine of 30 cents up is 30.53 down, 1200·log2(1 − 2πfA), so 60.53 from end to end.
+#
+# vibrato.rate = 5.5 Hz
+# vibrato.depth = 30 cents
+schema = 1
+name = "vibrato: a sine"
+rate = 48000
+pack = "modulation"
+
+[stated]
+vibrato_hz = 5.5
+vibrato_cents = 60.53
+
+[[check]]
+measure = "vibrato_rate"
+secs = 8
+expect = { value = 5.5, tol_pct = 1 }

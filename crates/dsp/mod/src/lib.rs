@@ -36,6 +36,8 @@ pub mod parts;
 pub mod phaser;
 pub mod ring;
 #[cfg(test)]
+mod specs;
+#[cfg(test)]
 mod testing;
 pub mod tremolo;
 pub mod vibrato;

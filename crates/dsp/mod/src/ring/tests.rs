@@ -1,8 +1,8 @@
-//! The ring modulator's checks (`BRIEF-futz-modulation.md`, section 7), by hand until assay runs them
-//! (step M7).
+//! The ring modulator's checks (`BRIEF-futz-modulation.md`, section 7), that no spec in
+//! `specs/` can read.
 
 use super::*;
-use crate::testing::{RATES, measured, rules, through, unit};
+use crate::testing::{RATES, rules, through, unit};
 use analyze_testkit::measure::{rms, tone};
 use analyze_testkit::signal::sine;
 use analyze_testkit::{db, level};
@@ -47,15 +47,6 @@ fn a_tone_becomes_two() {
             assert!((side + 12.04).abs() < 0.03 && (side + 6.0 + 6.0206).abs() < 0.01, "{rate}: {side}");
         }
         assert!(itself <= -140.0, "{rate}: {itself}");
-        let checks = "
-            [[check]]
-            measure = \"product\"
-            expect = { curve = [[900, -6.02], [1100, -6.02]], tol = 0.01 }
-            [[check]]
-            measure = \"product\"
-            at_hz = 1000
-            expect = { max = -120 }";
-        measured(rate, "ring", checks, || unit::<Ring>(rate, &s));
     }
 }
 

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::parts;
-use crate::testing::{RATES, Untold, chord, run, through, unit, voice};
+use crate::testing::{RATES, Untold, chord, measured, run, through, unit, voice};
 use analyze_testkit::db;
 use analyze_testkit::measure::{null, peak, rms, spectrum};
 use analyze_testkit::rigs::{self, grid, same};
@@ -111,40 +111,24 @@ fn cents(hz: f64, a: f64) -> f64 {
     1200.0 * (libm::log2(1.0 + d) - libm::log2(1.0 - d))
 }
 
-/// The copy alone, by assay's pitch track: at the defaults 0.47 Hz, and 15.27 cents up and 15.40 down.
+/// The copy alone, by assay's pitch track: `specs/chorus.toml` has it at its defaults, and this is elsewhere.
 #[test]
 fn the_pitch_goes_where_the_sweep_says() {
-    assert!((1200.0 * libm::log2(1.0 + 2.0 * PI * 0.47 * 0.003) - 15.27).abs() < 0.01);
-    for (rate, s) in [
-        (44_100, Settings::default()),
-        (48_000, Settings::default()),
-        (96_000, Settings::default()),
-        (48_000, Settings { rate: 2.0, sweep: 0.001, ..Settings::default() }),
-        (48_000, Settings { rate: 5.0, sweep: 0.0005, base: 0.005, ..Settings::default() }),
+    for s in [
+        Settings { rate: 2.0, sweep: 0.001, ..Settings::default() },
+        Settings { rate: 5.0, sweep: 0.0005, base: 0.005, ..Settings::default() },
     ] {
-        let text = format!(
-            r#"
-            schema = 1
-            name = "chorus"
-            rate = {rate}
-            [[check]]
-            measure = "vibrato_rate"
-            secs = 8
+        let checks = format!(
+            "[[check]]
+            measure = \"vibrato_rate\"
             expect = {{ value = {}, tol_pct = 1 }}
             [[check]]
-            measure = "vibrato_depth"
-            secs = 8
-            expect = {{ value = {}, tol_pct = 2 }}
-            "#,
+            measure = \"vibrato_depth\"
+            expect = {{ value = {}, tol_pct = 2 }}",
             s.rate,
             cents(s.rate, s.sweep)
         );
-        let plan = analyze_probe::Plan::from_toml(&text).unwrap();
-        let report = analyze_probe::run(&plan, || unit::<Chorus>(rate, &Settings { mix: 100.0, ..s }));
-        for o in &report.outcomes {
-            println!("{rate}, {} Hz, {} s: {}", s.rate, s.sweep, o.line());
-        }
-        report.must_pass();
+        measured(48_000, "chorus", &checks, || unit::<Chorus>(48_000, &Settings { mix: 100.0, ..s }));
     }
 }
 

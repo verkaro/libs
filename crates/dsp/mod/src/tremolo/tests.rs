@@ -1,7 +1,7 @@
-//! The tremolo's checks (`BRIEF-futz-modulation.md`, section 7), by hand until assay runs them (step M7).
+//! The tremolo's checks (`BRIEF-futz-modulation.md`, section 7), that no spec in `specs/` can read.
 
 use super::*;
-use crate::testing::{RATES, measured, rules, through, unit};
+use crate::testing::{RATES, rules, through, unit};
 use analyze_testkit::db;
 use analyze_testkit::rigs::loudest_above;
 use analyze_testkit::signal::sine;
@@ -52,24 +52,6 @@ fn it_goes_from_full_to_the_depth() {
                 assert!((lo - (1.0 - d)).abs() <= 0.001 * d, "{rate}, {shape:?}, {depth}: down to {lo}");
                 assert!(hi <= 1.0 && db(hi) > -0.01, "{rate}, {shape:?}, {depth}: up to {hi}");
             }
-        }
-    }
-}
-
-#[test]
-fn assay_reads_its_rate_and_depth() {
-    for rate in RATES {
-        for (hz, shape) in [(5.0, Shape::Sine), (2.0, Shape::Triangle), (5.0, Shape::Square)] {
-            let checks = format!(
-                "[[check]]
-                measure = \"tremolo_rate\"
-                expect = {{ value = {hz}, tol_pct = 1 }}
-                [[check]]
-                measure = \"tremolo_depth\"
-                expect = {{ value = 6.0206, tol_pct = 2 }}"
-            );
-            let s = Settings { rate: hz, shape, ..Settings::default() };
-            measured(rate, &format!("tremolo, {shape:?}"), &checks, || unit::<Tremolo>(rate, &s));
         }
     }
 }

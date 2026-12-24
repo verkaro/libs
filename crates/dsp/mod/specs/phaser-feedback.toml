@@ -1,0 +1,16 @@
+# Four stages with the most fed back: the peaks rise to ½ + ½/(1 − g) where the row's turned by whole cycles, at the
+# corner itself and at the very bottom.
+#
+# phaser.stages = 4
+# phaser.low = 1 kHz
+# phaser.high = 1 kHz
+# phaser.feedback = 90 %
+schema = 1
+name = "phaser: the most fed back"
+rate = 48000
+pack = "modulation"
+
+[[check]]
+measure = "response"
+at_hz = 1000
+expect = { value = 14.807, tol = 0.05 }

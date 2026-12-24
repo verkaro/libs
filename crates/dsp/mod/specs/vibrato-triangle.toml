@@ -1,0 +1,18 @@
+# Its triangle, which is two pitches by turns: as far as the sine, by the same dial.
+#
+# vibrato.rate = 5.5 Hz
+# vibrato.depth = 30 cents
+# vibrato.shape = triangle
+schema = 1
+name = "vibrato: a triangle"
+rate = 48000
+pack = "modulation"
+
+[stated]
+vibrato_hz = 5.5
+vibrato_cents = 60.53
+
+[[check]]
+measure = "vibrato_rate"
+secs = 8
+expect = { value = 5.5, tol_pct = 1 }

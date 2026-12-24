@@ -1,7 +1,7 @@
-//! The flanger's checks (`BRIEF-futz-modulation.md`, section 7), by hand until assay runs them (step M7).
+//! The flanger's checks (`BRIEF-futz-modulation.md`, section 7), that no spec in `specs/` can read.
 
 use super::*;
-use crate::testing::{RATES, deepest, ends, lowest_notch, measured, rules, through, unit};
+use crate::testing::{RATES, deepest, ends, lowest_notch, rules, through, unit};
 use analyze_testkit::db;
 use analyze_testkit::measure::{modulation, response, spectrum};
 use analyze_testkit::signal::{impulse, sine};
@@ -69,20 +69,6 @@ fn the_notches_are_where_the_comb_has_them() {
                 assert!(depth >= least, "{rate}, {delay}: {depth} dB at {at}");
             }
         }
-    }
-}
-
-#[test]
-fn assay_counts_them() {
-    for rate in RATES {
-        // 500 Hz and every 1,000 on, to 0.45 of the rate.
-        let count = (0.45 * f64::from(rate) / 1000.0 + 0.5).floor();
-        if rate == 44_100 {
-            continue; // Between samples, its top ones aren't 10 dB deep.
-        }
-        let checks = format!("[[check]]\nmeasure = \"notches\"\nexpect = {{ value = {count}, tol = 0 }}");
-        let s = Settings { sweep: 0.0, feedback: 0.0, ..Settings::default() };
-        measured(rate, "flanger", &checks, || unit::<Flanger>(rate, &s));
     }
 }
 

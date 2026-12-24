@@ -1,0 +1,31 @@
+# The same half way between two samples, 48.5 of them, where the read is at its worst: 30 dB is a starting figure,
+# below 5 kHz.
+#
+# flanger.delay = 1.010416667 ms
+# flanger.sweep = 0 %
+# flanger.feedback = 0 %
+schema = 1
+name = "flanger: held between samples"
+rate = 48000
+pack = "modulation"
+
+[[check]]
+measure = "response"
+at_hz = 494.8
+expect = { max = -30 }
+[[check]]
+measure = "response"
+at_hz = 1484.5
+expect = { max = -30 }
+[[check]]
+measure = "response"
+at_hz = 2474.2
+expect = { max = -30 }
+[[check]]
+measure = "response"
+at_hz = 3463.9
+expect = { max = -30 }
+[[check]]
+measure = "response"
+at_hz = 4453.6
+expect = { max = -30 }

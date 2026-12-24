@@ -221,7 +221,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   sweeps round. `tremolo`: the level up and down, by a sine, a triangle or a square, the right side ahead of the left if
   it's asked. `ring`: the sound times a tone of 1 Hz to 2 kHz. `flanger`: the sound with itself up to 20 ms late, the
   delay swept and fed back, either way up. `phaser`: 2 to 12 all-passes about a corner swept in octaves, fed back with no
-  delay in the loop. `parts`: solana's own chorus, ensemble and bucket brigade, which the first two are built on.
+  delay in the loop. Its `specs/` are assay's, one a way of setting a unit, run by its tests. `parts`: solana's own chorus, ensemble and bucket brigade, which the first two are built on.
 - `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
   and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:

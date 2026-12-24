@@ -1,0 +1,12 @@
+# The ring modulator all ringing: 1 kHz becomes 900 and 1,100 Hz, each half as loud, and is gone itself.
+#
+# ring.carrier = 100 Hz
+# ring.mix = 100 %
+schema = 1
+name = "ring: 100 Hz"
+rate = 48000
+pack = "modulation"
+
+[stated]
+products = [[900, -6.0206, 0.01], [1100, -6.0206, 0.01]]
+tone_left_db = -134

@@ -1,7 +1,7 @@
-//! The phaser's checks (`BRIEF-futz-modulation.md`, section 7), by hand until assay runs them (step M7).
+//! The phaser's checks (`BRIEF-futz-modulation.md`, section 7), that no spec in `specs/` can read.
 
 use super::*;
-use crate::testing::{RATES, deepest, ends, lowest_notch, measured, rules, unit, voice};
+use crate::testing::{RATES, deepest, ends, lowest_notch, rules, unit, voice};
 use analyze_testkit::db;
 use analyze_testkit::measure::{modulation, response};
 use analyze_testkit::signal::impulse;
@@ -83,9 +83,6 @@ fn each_count(rate: u32) {
             assert!((at / want - 1.0).abs() < 0.01, "{rate}, {n}: {at}, not {want}");
             assert!(depth >= 40.0, "{rate}, {n}: {depth} dB at {at}");
         }
-        let checks = format!("[[check]]\nmeasure = \"notches\"\nexpect = {{ value = {}, tol = 0 }}", n / 2);
-        let s = Settings { stages: n, low: 1_000.0, high: 1_000.0, ..Settings::default() };
-        measured(rate, &format!("phaser, {n} stages"), &checks, || unit::<Phaser>(rate, &s));
     }
 }
 
@@ -176,5 +173,19 @@ fn it_says_little_more_than_it_remembers() {
             s.stages, s.feedback, s.low
         );
         assert!((1.0..most).contains(&over), "{s:?}: {over}");
+    }
+}
+
+/// A row a stage longer than it says, or shorter; and a corner that isn't where it says.
+#[test]
+fn a_stage_or_a_corner_out_is_found() {
+    let (plan, s) = crate::specs::spec!(phaser, "phaser-4");
+    for (n, corner) in [(3, 1_000.0), (5, 1_000.0), (4, 1_020.0)] {
+        let off = || {
+            let mut u = unit::<Phaser>(plan.rate, &Settings { low: corner, high: corner, ..s });
+            (u.stages, u.n) = (Fade::new(n, samples(FADE_S, u.rate)), n);
+            u
+        };
+        crate::specs::fails(&analyze_probe::run(&plan, off), "response");
     }
 }

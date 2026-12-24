@@ -1,7 +1,7 @@
-//! The vibrato's checks (`BRIEF-futz-modulation.md`, section 7), by hand until assay runs them (step M7).
+//! The vibrato's checks (`BRIEF-futz-modulation.md`, section 7), that no spec in `specs/` can read.
 
 use super::*;
-use crate::testing::{RATES, ends, measured, rules, through, unit};
+use crate::testing::{RATES, ends, rules, through, unit};
 use analyze_testkit::db;
 use analyze_testkit::measure::{self, spectrum};
 use analyze_testkit::signal::sine;
@@ -67,20 +67,6 @@ fn the_pitch_goes_as_far_as_the_dial_says() {
         assert!((up / s.depth - 1.0).abs() < 0.02, "{rate}, {s:?}: up {up}");
         assert!((down / want - 1.0).abs() < 0.02, "{rate}, {s:?}: down {down}, not {want}");
         assert!((found / s.rate - 1.0).abs() < 0.01, "{rate}, {s:?}: {found} Hz");
-    }
-}
-
-#[test]
-fn assay_reads_the_same() {
-    for rate in RATES {
-        let checks = "
-            [[check]]
-            measure = \"vibrato_rate\"
-            expect = { value = 5.5, tol_pct = 1 }
-            [[check]]
-            measure = \"vibrato_depth\"
-            expect = { value = 60.53, tol_pct = 2 }";
-        measured(rate, "vibrato", checks, || Vibrato::new(f64::from(rate)));
     }
 }
 

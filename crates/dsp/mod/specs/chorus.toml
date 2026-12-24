@@ -1,0 +1,17 @@
+# The chorus's copy alone, as solana had it: how often and how far it bends the pitch. A delay of A seconds each way
+# at f Hz moves the speed by 2πfA each way: 15.27 cents up and 15.40 down.
+#
+# chorus.mix = 100 %
+schema = 1
+name = "chorus: the copy alone"
+rate = 48000
+pack = "modulation"
+
+[stated]
+vibrato_hz = 0.47
+vibrato_cents = 30.68
+
+[[check]]
+measure = "vibrato_rate"
+secs = 8
+expect = { value = 0.47, tol_pct = 1 }

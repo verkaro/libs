@@ -1,0 +1,22 @@
+# The tremolo at its defaults: from full down to half, 20·log10(1 − 0.5), and back to full and no more.
+#
+# tremolo.rate = 5 Hz
+# tremolo.depth = 50 %
+schema = 1
+name = "tremolo: a sine"
+rate = 48000
+pack = "modulation"
+
+[stated]
+tremolo_hz = 5
+tremolo_db = 6.0206
+
+[[check]]
+measure = "tremolo_rate"
+secs = 8
+expect = { value = 5, tol_pct = 1 }
+
+[[check]]
+measure = "peak"
+at_dbfs = -20
+expect = { value = -20, tol = 0.01 }

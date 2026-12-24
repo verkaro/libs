@@ -1,0 +1,29 @@
+# The flanger held still at 1 ms with no feedback: a comb, its notches at (2k + 1)/2τ, 500 Hz and every 1,000 on.
+# 1 ms is 48 whole samples here, so they go all the way.
+#
+# flanger.delay = 1 ms
+# flanger.sweep = 0 %
+# flanger.feedback = 0 %
+schema = 1
+name = "flanger: held at 1 ms"
+rate = 48000
+pack = "modulation"
+
+[stated]
+notches = 22
+
+[[check]]
+measure = "response"
+at_hz = 500
+expect = { max = -60 }
+[[check]]
+measure = "response"
+at_hz = 1500
+expect = { max = -60 }
+[[check]]
+measure = "response"
+at_hz = 2500
+expect = { max = -60 }
+[[check]]
+measure = "response"
+expect = { curve = [[1000, 0], [2000, 0], [3000, 0]], tol = 0.01 }
