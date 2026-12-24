@@ -6,6 +6,12 @@ the git log.
 
 ## 2026-12-23
 
+- `synth-ladder`: `Ladder::run` takes two Newton steps a sample, not one. With one, the cutoff past about 0.14 of
+  the rate and the sound loud, it could catch on a loud tone that never ended, with feedback well under where it
+  sings by itself; with two it falls quiet. **Its sound changes**, by very little: in mogi's sheets the difference
+  is at least 67 dB under the sound, but for a tone of its own, which is up to 0.2 cents sharper and so drifts in
+  phase. It costs more: mogi's busy patch goes from 2.3% to 2.8% of a core here. A tool on it makes its reference
+  files again (mogi's are done with this).
 - `dsp-control`: `Stage`, what a chain runs, and `Facts`, what it has to know of a unit: channels, latency, tail,
   memory, the sync mark, aliasing (the effects survey's step 1, for futz and lunchbox). `stage!` writes the trait
   for a unit with the usual methods; `ring`, `TAIL_DB` and `MEMORY_DB` are for working the figures out. `dsp-eq`'s
