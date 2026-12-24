@@ -5,6 +5,7 @@ about = "A finished sound file, whatever made it: a print of futz's or lunchbox'
 by_hand = [
     "a tick at a start that's said: start_ticks, held to a level of the spec's own",
     "how loud or long it is, its pitch, its bands, its gaps: checks of the spec's own",
+    "what was done to the sound that went in: gain_against, band_against, length_against, with against in [print]",
 ]
 
 # Starting figures (../dexter-family/BRIEF-assay-prints.md, section 7), not yet held against many prints.

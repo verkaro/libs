@@ -367,6 +367,7 @@ and gives the same bits on every machine.
   `distortion`, `crush`, `echo`, `modulation`, `wear`, `pitch`, `width`, `synth`): a spec names one and states its own figures.
   `judge` and `judge_file` hold a sound that's already made, a print or a sketch, to a spec with a `[print]`: its peak,
   loudness, edges, fall, pitch, bands, gaps and ticks, or whether it's the same as another; `print` is the pack for any.
+  `judge_against` has the sound that went in too: the print's level, bands and length against it.
   And `facts_hold` holds a unit to the `Facts` it declares for a chain (`dsp-control`'s `Stage`).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and
   recorded sample-locked over JACK (never connecting a port), each capture checked at once,

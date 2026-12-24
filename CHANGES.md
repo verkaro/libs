@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-probe`: a print held against the sound that went in (the prints brief's P4): `gain_against`,
+  `band_against` and `length_against`. That sound is `against` in `[print]`, a file, or samples by
+  `judge_against`; the two are laid over each other as `view::diff` does, or by `late_samples`. **To do, for a tool that
+  makes a `Print` or a `Printed` by hand** (none does): they've new fields. `PrintMeasure::is_against` is new.
 - `dsp-svf`, `synth-ladder`, `synth-fold` and `synth-lpg`: each has a `stage` module, the part as a chain's `Stage`
   with controls, settings and `Facts` (step S10 of the family's `BRIEF-lunchbox-libs.md`): `stage::Filter` in the
   first two, `stage::Folder` and `stage::Gate`. `synth-cv`, `synth-osc`, `synth-env`'s `slope`, `synth-clock` and

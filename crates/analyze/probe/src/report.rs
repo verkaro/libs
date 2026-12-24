@@ -345,7 +345,7 @@ pub struct Ran {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Judged {
     Process(Box<Ran>),
-    Print(Printed),
+    Print(Box<Printed>),
 }
 
 /// A run, or a finished sound judged: what it's of, and every check's outcome in the plan's order.

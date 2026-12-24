@@ -28,6 +28,13 @@ pub struct Print {
     /// Where a note or a strike begins on purpose: what stands out there isn't counted as a tick.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts: Option<Starts>,
+    /// The sound that went in, a WAV by its path from the folder you're in: what `gain_against`,
+    /// `band_against` and `length_against` are read against.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<String>,
+    /// How many samples later than that the print is, where they're too unlike to be laid over each other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub late_samples: Option<i64>,
     /// Said in the report, and used for nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
@@ -228,6 +235,12 @@ measures! {
         "Clicks and steps in the wave: each millisecond that's 6 dB louder above 14 kHz than what's within 50 ms of it, and over -80 dBFS there; but not at one of [print]'s starts, 2 ms before to 15 after. Invalid if a step of `down_to_dbfs` could hide in over 1% of the sound, which bright sound makes it: `clear_to_dbfs` is the least that couldn't. With `over_dbfs`, for a sound whose own edges stand out, only what's as loud as a step of that is counted, and how many weren't is said. It needs a rate of 44.1 kHz or more.";
     StartTicks "dBFS" [] STRETCH "0.001 dB"
         "The loudest that stands out at one of [print]'s starts, as `ticks` finds it, by its level above 14 kHz: a step in the wave is about 15 dB bigger, a sample out of place 10. Its floor is what could be there unfound.";
+    GainAgainst "dB" [] STRETCH "0.001 dB"
+        "The level, RMS, against the sound that went in: `against`, in [print]. The two are laid over each other where they fit best, or by `late_samples`, and read where both are. A print of more channels than went in is held to the one, if it was one.";
+    BandAgainst "dB" ["low_hz" "high_hz"] STRETCH "0.5 dB, on noise"
+        "The level between two frequencies against what went in, laid over each other as for `gain_against`: a filter's curve, off any sound with something there. `band` says what it needs. Just under a steep slope it reads high, by 0.9 dB at 100 to 200 Hz on 24 dB an octave, and more under that. Invalid where what went in is over 80 dB under the rest of itself; and a print's band that far under the rest of it isn't known, only that it's no louder.";
+    LengthAgainst "s" [] ALL "0 s: a sample either way is seen"
+        "How much longer it is than what went in; under 0 if it's shorter.";
     SameAs "" ["file"] STRETCH "right each time"
         "The same samples as another file's, to the bit, at the same rate and in as many channels. What either file says about itself isn't looked at.";
 }
@@ -265,6 +278,12 @@ impl PrintMeasure {
     /// The one with that name.
     pub fn named(name: &str) -> Option<PrintMeasure> {
         PrintMeasure::ALL.iter().copied().find(|m| m.name() == name)
+    }
+
+    /// Whether it's read against the sound that went in, which [`Print::against`] names.
+    pub fn is_against(self) -> bool {
+        use PrintMeasure::*;
+        matches!(self, GainAgainst | BandAgainst | LengthAgainst)
     }
 
     /// The keys a check of it has to have.
@@ -438,6 +457,9 @@ impl PrintPlan {
         }
         let w: Written = parsed(text)?;
         first_schema(w.schema)?;
+        if let Some(late) = w.print.late_samples.filter(|l| l.unsigned_abs() > crate::view::MOST) {
+            return refuse(&format!("late_samples = {late} is longer than any sound that's judged"));
+        }
         let (lines, own) = apart(text, w.check);
         let line = |n: usize| lines.get(n).copied();
         let sound = |checks: &[PrintCheck], line: &dyn Fn(usize) -> Option<usize>| {

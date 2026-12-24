@@ -155,6 +155,8 @@ fn a_print_spec_is_read_strictly() {
         ("schema = 2\n[print]", "schema 2"),
         ("schema = 1\n[print]\nstart = 3", "start"),
         ("schema = 1\n[print]\nseed = -1", "seed"),
+        ("schema = 1\n[print]\nlate_samples = 0.5", "late_samples"),
+        ("schema = 1\n[print]\nlate_samples = -100000000", "longer than any sound"),
         ("schema = 1\n[print]\nstarts = { every_secs = 0.02 }", "takes 0.05 or more"),
         ("schema = 1\n[print]\nstarts = { from_secs = 1 }", "or { at_secs = [0, 0.5] }"),
         ("schema = 1\n[print]\nstarts = { every_secs = 1, at_secs = [0] }", "or { at_secs = [0, 0.5] }"),
@@ -422,6 +424,131 @@ fn the_same_as_another_file_or_not_and_where() {
     let plan = print_plan("", &["same_as | file = \"no such.wav\" | holds = true"]);
     let e = judge_file(&plan, &kept).unwrap_err().to_string();
     assert!(e.starts_with("no such.wav: "), "{e}");
+}
+
+#[test]
+fn what_went_in_is_a_file_or_samples_and_said_in_the_report() {
+    let d = Scratch::new("probe-print-against");
+    let x: Vec<f64> = noise(R as usize, 0.2, 9).iter().map(|v| *v as f32 as f64).collect();
+    let y: Vec<f64> = x.iter().map(|v| 0.5 * v).chain(vec![0.0; 4800]).collect();
+    let (dry, wet) = (d.path().join("dry.wav"), d.path().join("wet.wav"));
+    write(&dry, Format::F32, &[&x]);
+    write(&wet, Format::F32, &[&y, &y]);
+    let checks = [
+        "gain_against | | value = -6.0206, tol = 0.001",
+        "band_against | low_hz = 500, high_hz = 1000 | value = -6.0206, tol = 0.001",
+        "length_against | | value = 0.1, tol = 0",
+    ];
+    let mut plan = print_plan(&format!("against = {:?}\nseed = 2", dry.display().to_string()), &checks);
+    let r = judge_file(&plan, &wet).unwrap();
+    r.must_pass();
+    let json: Value = serde_json::from_str(&r.to_json()).unwrap();
+    let went = &json["print"]["against"];
+    let keys: Vec<&String> = went.as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["file", "sha256", "format", "samples"]);
+    assert_eq!((&went["samples"], &json["print"]["seed"]), (&json!(48_000), &json!(2)));
+    assert_ne!(went["sha256"], json["print"]["sha256"]);
+    // Both channels against the one that went in, over as much as there is of it.
+    let first = &json["checks"][0];
+    assert_eq!((&first["compared_secs"], &first["late_samples"]), (&json!(1.0), &json!(0.0)));
+
+    let by_samples = judge_against(&plan, &[&y, &y], &[&x], R).unwrap();
+    assert_eq!(by_samples.outcomes, r.outcomes);
+    plan.print.against = None;
+    assert_eq!(judge_against(&plan, &[&y, &y], &[&x], R).unwrap().outcomes, r.outcomes);
+    let e = judge_file(&plan, &wet).unwrap_err().to_string();
+    assert!(
+        e.contains("gain_against is read against") && e.contains("against = \"a.wav\", in [print]"),
+        "{e}"
+    );
+    plan.print.against = Some("no such.wav".into());
+    let e = judge_file(&plan, &wet).unwrap_err().to_string();
+    assert!(e.starts_with("no such.wav: "), "{e}");
+}
+
+#[test]
+fn against_what_went_in_what_cant_be_told_is_invalid() {
+    let x = noise(3 * R as usize, 0.2, 9);
+    let read = |print: &str, y: &[&[f64]], x: &[&[f64]], check: &str| {
+        judge_against(&print_plan(print, &[check]), y, x, R).unwrap().outcomes.remove(0)
+    };
+    let gain = "gain_against | | max = 100";
+    // Another sound; the same one, but nothing like it now; and the same, too late to be believed.
+    let other = noise(x.len(), 0.2, 10);
+    invalid(&read("", &[&other], &[&x], gain), "it can't be laid over what went in");
+    let ring: Vec<f64> = x.iter().zip(sine(440.0, 1.0, x.len(), R)).map(|(x, s)| x * s).collect();
+    invalid(&read("", &[&ring], &[&x], gain), "say late_samples in [print]");
+    let o = read("late_samples = 0", &[&ring], &[&x], "gain_against | | value = -3.01, tol = 0.1");
+    assert_eq!((o.verdict, o.note("alike")), (Verdict::Pass, None), "{}", o.line());
+    let late = [vec![0.0; 60_000], x.clone()].concat();
+    invalid(&read("", &[&late], &[&x], gain), "100% in common at the best, 60000 samples late");
+    assert_eq!(read("late_samples = 60000", &[&late], &[&x], gain).value, Some(0.0));
+
+    // A stretch is the print's, and what's held against it is what it was made of: a tone that came in at
+    // 1 s, twice as loud, 100 samples late.
+    let mut dry = vec![0.0; 96_000];
+    dry[48_000..].copy_from_slice(&x[..48_000]);
+    let wet: Vec<f64> = (0..96_000).map(|k: usize| if k < 100 { 0.0 } else { 2.0 * dry[k - 100] }).collect();
+    let o = read("", &[&wet], &[&dry], "gain_against | from_secs = 1 | value = 6.0206, tol = 0.001");
+    assert_eq!((o.verdict, o.note("late_samples")), (Verdict::Pass, Some(100.0)), "{}", o.line());
+    invalid(&read("", &[&wet], &[&dry], "gain_against | to_secs = 0.9 | max = 100"), "under -120 dBFS there");
+    let tail = [wet.clone(), vec![0.1; 48_000]].concat();
+    invalid(&read("", &[&tail], &[&dry], "gain_against | from_secs = 2.5 | max = 100"), "nothing there");
+    invalid(&read("late_samples = -200000", &[&wet], &[&dry], gain), "nothing there");
+
+    // Nothing in the band to begin with; and all but nothing left there, which is only known to be no more.
+    let tone = sine(300.0, 0.5, 96_000, R);
+    let high = "low_hz = 5000, high_hz = 6000";
+    invalid(
+        &read("", &[&tone], &[&tone], &format!("band_against | {high} | max = 0")),
+        "has too little between",
+    );
+    let mut gone = x.clone();
+    for _ in 0..8 {
+        let mut z = 0.0;
+        gone.iter_mut().for_each(|v| {
+            z += 0.06 * (*v - z);
+            *v = z;
+        });
+    }
+    assert_eq!(
+        read("", &[&gone], &[&x], &format!("band_against | {high} | max = -60")).verdict,
+        Verdict::Pass
+    );
+    invalid(
+        &read("", &[&gone], &[&x], &format!("band_against | {high} | max = -90")),
+        "under the least this can read",
+    );
+    assert_eq!(
+        read("", &[&gone], &[&x], &format!("band_against | {high} | min = -60")).verdict,
+        Verdict::Fail
+    );
+
+    // Channels, and what isn't a number.
+    invalid(&read("", &[&x, &x, &x], &[&x, &x], gain), "what went in has 2 channels, and no 3");
+    let mut nan = x.clone();
+    nan[7] = f64::NAN;
+    invalid(&read("", &[&x], &[&nan], gain), "sample 7 of what went in");
+    invalid(&read("", &[&nan], &[&x], gain), "sample 7 isn't a number");
+    let plan = print_plan("", &[gain]);
+    assert!(judge_against(&plan, &[&x], &[&[]], R).unwrap_err().to_string().contains("no sound"));
+}
+
+#[test]
+fn another_rate_is_no_good_for_a_level_and_is_for_a_length() {
+    let d = Scratch::new("probe-print-rate");
+    let x = noise(R as usize, 0.2, 9);
+    let dry = d.path().join("dry.wav");
+    write(&dry, Format::F32, &[&x]);
+    let at = format!("against = {:?}", dry.display().to_string());
+    let r = judge(
+        &print_plan(&at, &["gain_against | | max = 100", "length_against | | value = 0, tol = 0"]),
+        &[&x[..44_100]],
+        44_100,
+    );
+    let r = r.unwrap();
+    invalid(&r.outcomes[0], "what went in is at 48000 Hz, and this at 44100");
+    assert_eq!(r.outcomes[1].verdict, Verdict::Pass, "{}", r.outcomes[1].line());
 }
 
 #[test]

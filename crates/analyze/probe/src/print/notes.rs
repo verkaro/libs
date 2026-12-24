@@ -4,6 +4,7 @@
 //! self-test holds them to known answers.
 
 use analyze_bands::{Layout, analyze};
+use analyze_testkit::measure::lateness;
 use core_units::gain_to_db;
 
 /// The lowest note looked for, Hz: under a bass's E.
@@ -48,6 +49,47 @@ pub(crate) fn band(x: &[f64], rate: u32, low: f64, high: f64) -> Result<f64, Str
     let n = whole.len() as f64;
     let mean = powers[whole].iter().map(|p| *p as f64).sum::<f64>() / n;
     Ok(gain_to_db((2.0 * mean).sqrt()))
+}
+
+/// How much of each is laid over the other to find how late one is: 87 s at 48 kHz.
+const LAID: usize = 1 << 22;
+/// The least two sounds may have in common there, 0 to 1. A starting figure.
+const ALIKE: f64 = 0.1;
+
+/// The most a print may be late by, or early, and be found so, seconds: a sound that repeats fits over itself
+/// anywhere, and a print lines up at its first sample, or close to it.
+const NEAR_SECS: f64 = 1.0;
+
+/// How a print lies over the sound that went in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Laid {
+    /// How many samples later the print is.
+    pub late: i64,
+    /// What they have in common there, −1 to 1: under 0, one is upside down. `None` where `late` was said.
+    pub alike: Option<f64>,
+}
+
+/// Where `print` fits over `went_in` best, whole samples, by the stretch where what went in is loudest.
+pub(crate) fn laid(went_in: &[f64], print: &[f64], rate: u32) -> Result<Laid, String> {
+    let both = went_in.len().min(print.len());
+    let power = |s: usize| went_in[s..(s + LAID).min(both)].iter().map(|v| v * v).sum::<f64>();
+    let at = (0..both).step_by(LAID).max_by(|a, b| power(*a).total_cmp(&power(*b))).unwrap_or(0);
+    let cut = |x: &[f64]| -> Vec<f64> { x[at.min(x.len())..(at + LAID).min(x.len())].to_vec() };
+    let (a, b) = (cut(went_in), cut(print));
+    let late = lateness(&a, &b).ok_or("one of the two is silent, so there's no laying one over the other")?;
+    let (from, to) = ((-late).max(0), (b.len() as i64 - late).min(a.len() as i64));
+    let a = &a[from as usize..to as usize];
+    let b = &b[(from + late) as usize..][..a.len()];
+    let dot = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(x, y)| x * y).sum::<f64>();
+    let alike = dot(a, b) / (dot(a, a) * dot(b, b)).sqrt();
+    if alike.abs() >= ALIKE && late.unsigned_abs() as f64 <= NEAR_SECS * rate as f64 {
+        return Ok(Laid { late, alike: Some(alike) });
+    }
+    Err(format!(
+        "it can't be laid over what went in: they've {:.0}% in common at the best, {late} samples late. If it's \
+         the right file, say late_samples in [print], 0 if it isn't late",
+        100.0 * alike.abs()
+    ))
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ use analyze_testkit::signal::{Rng, faded, sine};
 use core_units::{db_to_gain as level, gain_to_db as db};
 use libm::{cos, exp, log2, sin};
 
-use crate::print::{PrintPlan, judge};
+use crate::print::{PrintPlan, judge, judge_against};
 use crate::report::{Asked, Outcome, Report, Verdict};
 use crate::spec::{Axis, Expect, Plan};
 
@@ -105,6 +105,13 @@ impl Table {
     /// The same of a finished sound, with what its `[print]` says.
     fn judged(&mut self, of: &'static str, sound: &[&[f64]], print: &str, checks: &[&str]) -> Report {
         let report = judge(&print_plan(print, checks), sound, self.rate).expect("a sound, and no files");
+        self.rows_of(of, checks, report)
+    }
+
+    /// The same, with the sound that went in.
+    fn against(&mut self, of: &'static str, sound: &[f64], went_in: &[f64], checks: &[&str]) -> Report {
+        let plan = print_plan("", checks);
+        let report = judge_against(&plan, &[sound], &[went_in], self.rate).expect("two sounds");
         self.rows_of(of, checks, report)
     }
 
@@ -355,8 +362,9 @@ impl Unit for ClicksWhenSet {
 /// A few seconds' work, on a thread for each part.
 pub fn self_test(rate: u32) -> Vec<Known> {
     assert!(SELF_TEST_RATES.contains(&rate), "the self-test isn't written for a rate of {rate}");
-    let parts: [fn(&mut Table); 12] = [
-        levels, filters, curves, folded, dynamics, movement, kinds, moved, faults, prints, notes, stands_out,
+    let parts: [fn(&mut Table); 13] = [
+        levels, filters, curves, folded, dynamics, movement, kinds, moved, faults, prints, notes, went_in,
+        stands_out,
     ];
     std::thread::scope(|s| {
         let running = parts.map(|part| {
@@ -1020,6 +1028,47 @@ fn notes(t: &mut Table) {
         format!("band | low_hz = {low}, high_hz = {high} | value = {}, tol = 0.1", db(want))
     });
     t.judged("two sines, 300 Hz and 3 kHz", &[&x], "", &bands.each_ref().map(String::as_str));
+}
+
+/// A print against the sound that went in, on noise (`../dexter-family/BRIEF-assay-prints.md`, step P4).
+fn went_in(t: &mut Table) {
+    let rate = t.rate;
+    let n = 2 * rate as usize;
+    let x = analyze_testkit::signal::noise(n, 0.2, 11);
+
+    let of = "half of it upside down, 37 samples late, and a tenth of a second of nothing";
+    let mut y = vec![0.0; n + rate as usize / 10];
+    y[37..n + 37].iter_mut().zip(&x).for_each(|(y, x)| *y = -0.5 * x);
+    let half = db(0.5);
+    let checks = [
+        format!("gain_against | | value = {half}, tol = 0.001"),
+        format!("gain_against | from_secs = 0.5, to_secs = 0.75 | value = {half}, tol = 0.001"),
+        format!("band_against | low_hz = 1000, high_hz = 2000 | value = {half}, tol = 0.001"),
+        "length_against | | value = 0.1, tol = 0".into(),
+    ];
+    let r = t.against(of, &y, &x, &checks.each_ref().map(String::as_str));
+    let [late, alike] = ["late_samples", "alike"].map(|w| r.outcomes[0].note(w).unwrap_or(f64::NAN));
+    t.near(of, "how late", "samples", late, 37.0, 0.0);
+    t.near(of, "what they have in common", "of 1", alike, -1.0, 1e-9);
+
+    // White, so what's left of a band is the mean of the filter's own power across it.
+    let low = ([0.2, 0.0, 0.0], [1.0, -0.8, 0.0]);
+    let [b, a] = bell(1000.0, 1.0, 6.0, rate);
+    for (of, (b, a)) in
+        [("noise through a one-pole low-pass", low), ("noise through a bell of 6 dB at 1 kHz", (b, a))]
+    {
+        let checks =
+            [(100.0, 200.0), (900.0, 1100.0), (3000.0, 3500.0), (10_000.0, 12_000.0)].map(|(from, to)| {
+                const PARTS: usize = 200;
+                let hz = |k: usize| from + (to - from) * (k as f64 + 0.5) / PARTS as f64;
+                let power: f64 = (0..PARTS).map(|k| level(answer(&b, &a, hz(k), rate)[0]).powi(2)).sum();
+                let want = db((power / PARTS as f64).sqrt());
+                format!("band_against | low_hz = {from}, high_hz = {to} | value = {want}, tol = 0.5")
+            });
+        let mut y = x.clone();
+        filter(&b, &a).process(&mut y);
+        t.against(of, &y, &x, &checks.each_ref().map(String::as_str));
+    }
 }
 
 /// Ticks in a sound that moves.

@@ -19,7 +19,8 @@
 //!
 //! - [`judge`] and [`judge_file`]: a sound that's already made, a print or a sketch, held to a spec with a
 //!   `[print]` ([`PrintPlan`]), with the same expectations, verdicts and report
-//!   (`../dexter-family/BRIEF-assay-prints.md`, step P2, 2026-12-23).
+//!   (`../dexter-family/BRIEF-assay-prints.md`, step P2, 2026-12-23). [`judge_against`] has the sound that
+//!   went in as well (step P4).
 //! - [`Pack`]: what every unit of a kind should pass, which a spec names and states its own figures for
 //!   (milestone 4, begun 2026-12-23).
 //! - [`facts_hold`]: a unit held to the facts it declares for a chain (`dsp-control`'s `Facts`,
@@ -74,7 +75,8 @@ pub use files::{Ask, make_files, measure_files, run_files};
 pub use gates::{Gate, Gates};
 pub use pack::{Pack, Packed, State};
 pub use print::{
-    Print, PrintCheck, PrintMeasure, PrintPlan, Printed, PrintedFile, Starts, judge, judge_file,
+    Print, PrintCheck, PrintMeasure, PrintPlan, Printed, PrintedFile, Starts, judge, judge_against,
+    judge_file,
 };
 pub use read::run;
 pub use report::{Asked, Judged, Outcome, Ran, Report, Verdict};
