@@ -89,6 +89,13 @@ fn the_pack_passes_a_clean_print_and_each_fault_fails_by_its_own_check() {
         let failed = |x: &[f64]| judge(&packed(), &[x], rate).unwrap().not_passed().join(" ");
         assert_eq!(failed(&x[..=crest]), "ends");
         assert_eq!(failed(&x[crest..]), "begins ticks");
+        // A note from the first moment is no fault, its start said; and a jump one sample in is a tick.
+        let mut note = sine(110.0, 0.5, n, rate);
+        let still = shaped(vec![1.0; n], rate);
+        note[n / 2..].iter_mut().zip(&still[n / 2..]).for_each(|(x, g)| *x *= g);
+        let said = PrintPlan::from_toml(&spec("[print]\nstarts = { at_secs = [0] }\n")).unwrap();
+        judge(&said, &[&note], rate).unwrap().must_pass();
+        assert_eq!(failed(&[&[0.0], &x[crest..]].concat()), "ticks");
         let mut none = x.clone();
         none[n / 4] = f64::NAN;
         let r = broken("finite", &none);

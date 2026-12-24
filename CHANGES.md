@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-23
 
+- `analyze-testkit`: `measure::begins` is the first sample's size and no longer the first 10 ms' peak (Warren), so a
+  sound with a note at 0 isn't taken for one that begins with a step; it no longer takes a rate. `analyze-probe`'s
+  `begins`, and the `print` pack's, are the same. `ends` is as it was. Nothing for a tool to do: none calls it.
 - `analyze-probe`: a finished sound, a print or a sketch, held to a spec (`../dexter-family/BRIEF-assay-prints.md`,
   step P2). A spec with a `[print]` in place of `[process]` and `rate` is a `PrintPlan`; `judge` holds samples to it, in
   a crate's own tests, and `judge_file` a WAV. Sixteen measures, `PrintMeasure`, some with a process's names, each

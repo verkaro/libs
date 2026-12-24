@@ -207,7 +207,7 @@ measures! {
     Level "dBFS" [] STRETCH "0.001 dB"
         "The RMS, a full-scale sine's being 0.";
     Begins "dBFS" [] WHOLE "0.001 dB"
-        "The largest sample in the first 10 ms: over nothing much, the sound begins with a step.";
+        "The first sample: over nothing much, the sound begins with a step up from silence. A note that starts at once is well up by the next few, so they aren't looked at; a jump after a silent first sample is a tick.";
     Ends "dBFS" [] WHOLE "0.001 dB"
         "The largest in the last 10 ms: over nothing much, the sound is cut off.";
     Length "s" [] ALL "0 s: a sample either way is seen"

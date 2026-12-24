@@ -3,7 +3,7 @@
 
 use super::peak;
 
-/// How much of a sound's start and end is looked at, seconds.
+/// How much of a sound's end is looked at, seconds.
 const EDGE_SECS: f64 = 0.010;
 
 /// The first sample that isn't a number, or is without end.
@@ -11,18 +11,17 @@ pub fn not_a_number(x: &[f64]) -> Option<usize> {
     x.iter().position(|v| !v.is_finite())
 }
 
-/// The largest magnitude in the first 10 ms: over nothing much, the sound begins with a step.
-pub fn begins(x: &[f64], rate: u32) -> f64 {
-    peak(&x[..edge(x, rate)])
+/// The first sample's magnitude: over nothing much, the sound begins with a step up from silence. Only the
+/// first, since a note that starts at once is well up by the next few (Warren, 2026-12-23; it was the first
+/// 10 ms). A jump after a first sample of nothing is a tick, and [`ticks`](super::ticks) finds it.
+pub fn begins(x: &[f64]) -> f64 {
+    x.first().map_or(0.0, |v| v.abs())
 }
 
 /// The largest magnitude in the last 10 ms: over nothing much, the sound is cut off.
 pub fn ends(x: &[f64], rate: u32) -> f64 {
-    peak(&x[x.len() - edge(x, rate)..])
-}
-
-fn edge(x: &[f64], rate: u32) -> usize {
-    ((EDGE_SECS * rate as f64).round() as usize).min(x.len())
+    let edge = (EDGE_SECS * rate as f64).round() as usize;
+    peak(&x[x.len().saturating_sub(edge)..])
 }
 
 /// The last sample over `db` dB under the loudest: after it the sound has fallen by that much and
@@ -62,14 +61,16 @@ mod tests {
     const R: u32 = 48_000;
 
     #[test]
-    fn the_first_and_last_ten_ms_and_no_more() {
+    fn the_first_sample_and_the_last_ten_ms_and_no_more() {
         let mut x = vec![0.5; 4800];
-        x[..480].fill(0.001);
+        x[0] = -0.001;
         x[4320..].fill(-0.002);
-        assert_eq!((begins(&x, R), ends(&x, R)), (0.001, 0.002));
+        assert_eq!((begins(&x), ends(&x, R)), (0.001, 0.002));
         // Shorter than that, it's all of it; and nothing has no edges.
-        assert_eq!((begins(&x[400..500], R), ends(&x[400..500], R)), (0.5, 0.5));
-        assert_eq!((begins(&[], R), ends(&[], R)), (0.0, 0.0));
+        assert_eq!((begins(&x[400..500]), ends(&x[400..500], R)), (0.5, 0.5));
+        assert_eq!((begins(&[]), ends(&[], R)), (0.0, 0.0));
+        // A note from its first moment begins with nothing, however soon it's loud.
+        assert_eq!(begins(&sine(1000.0, 1.0, 480, R)), 0.0);
     }
 
     #[test]

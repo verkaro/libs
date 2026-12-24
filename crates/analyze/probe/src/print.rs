@@ -282,7 +282,7 @@ impl Judging<'_> {
                     Level => number(db(measure::rms(x) * 2f64.sqrt()), "rms"),
                     Begins | Ends => {
                         let first = c.measure == Begins;
-                        let v = if first { measure::begins(x, rate) } else { measure::ends(x, rate) };
+                        let v = if first { measure::begins(x) } else { measure::ends(x, rate) };
                         let is = |s: &f64| s.abs() == v;
                         found = if first { x.iter().position(is) } else { x.iter().rposition(is) };
                         number(db(v), "samples")

@@ -941,7 +941,7 @@ fn prints(t: &mut Table) {
 
     let edge = second / 100;
     let mut x = vec![0.5; second];
-    x[..edge].fill(0.001);
+    x[0] = 0.001;
     x[second - edge..].fill(-0.002);
     let ends = format!("ends | | value = {}, tol = 1e-9", db(0.002));
     let middle =
