@@ -483,7 +483,7 @@ measures! {
     SelfNoise "dBFS" [Silence] None, ["weighting"]
         "What comes out when nothing goes in: its RMS, a full-scale sine's being 0. Flat unless given.";
     Clicks "clicks" [Tones Silence] None, ["at_dbfs" "at_hz"]
-        "Samples 20 dB over what's around them, for under a millisecond, and over -100 dBFS, in what comes out with the tone taken out of it. The tone is 1 kHz at -20 dBFS unless given.";
+        "Samples 20 dB over what's around them, for under a millisecond, and over -100 dBFS, in what comes out with the tone taken out of it; and, for a process that moves the tone, what stands out for a millisecond above 14 kHz. Invalid where a click as loud as what came out could be missed. The tone is 1 kHz at -20 dBFS unless given.";
     Crosstalk "dB" [Stereo] None, ["at_dbfs"]
         "With noise in the left alone, the right out against the left out.";
     Balance "dB" [Stereo] None, ["at_dbfs"]

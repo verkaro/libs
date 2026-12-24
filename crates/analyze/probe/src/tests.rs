@@ -159,6 +159,13 @@ fn what_moves_has_no_one_latency_and_no_sweep() {
     invalid(|| each(|x, _| x), "tremolo_rate | | range = [0, 100]", "nothing moves");
 }
 
+/// No click found is only worth something where one would have been.
+#[test]
+fn no_click_isnt_said_where_one_could_hide() {
+    invalid(|| hiss(level(-20.0), 7), "clicks | | max = 0", "could be missed");
+    passes(48_000, || hiss(level(-60.0), 7), &["clicks | | max = 0"]);
+}
+
 #[test]
 fn a_reading_under_its_floor_passes_only_whats_over_the_floor() {
     // Hiss at −80 dBFS, a sine's level: about −117 in each 5 Hz bin.

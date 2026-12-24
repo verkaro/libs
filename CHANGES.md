@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-24
 
+- `analyze-probe`: **`clicks` sees through a tone that moves.** It took a steady tone out and looked at what was left, so a
+  unit that moves the tone hid a click 20 dB under it, and passed. On tones it now looks above 14 kHz as well (`ticks`), and
+  is **invalid** where a click as loud as what came out could be missed. Found by `dsp-mod`'s specs. Every spec in libs reads as
+  it did. A tool with a spec of its own that turns invalid there wasn't being told anything by it before.
 - `dsp-mod`: `flanger::Flanger` and `phaser::Phaser` (`BRIEF-futz-modulation.md`, step M5), as the others are: the crate has all
   eight. Added to; nothing to do. **For futz at step M6:** with a lot of feedback both remember for seconds, and `Facts::memory`
   says so: 1,392 samples for the phaser at its defaults at 48 kHz, 25 s at its longest; the flanger 2,403, and 8 s.

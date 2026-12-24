@@ -1,7 +1,7 @@
-//! The packs that have no unit in libs yet, each on a process of plain arithmetic that's right, and on
-//! one with a mistake in it. When a unit comes, its own tests hold it to the pack.
+//! The packs that had no unit in libs when they were written, each on a process of plain arithmetic that's
+//! right, and on one with a mistake in it. When a unit comes, its own tests hold it to the pack.
 
-use analyze_testkit::rigs::Unit;
+use analyze_testkit::rigs::{Broken, Fault, Unit};
 use core_units::{db_to_gain as level, gain_to_db as db};
 use std::f64::consts::{PI, TAU};
 
@@ -224,6 +224,9 @@ fn the_modulations() {
     run(&vibrato, || wobble(48_000, 0.001, 0.5)).must_pass();
     fails(&vibrato, || wobble(48_000, 0.001, 0.55), "vibrato_rate");
     fails(&vibrato, || wobble(48_000, 0.0011, 0.5), "vibrato_depth");
+    // A tone that moves can't be taken out, and hid a click 20 dB under it (found on `dsp-mod`, 2026-12-24).
+    fails(&vibrato, || Broken::new(wobble(48_000, 0.001, 0.5), Fault::Click), "clicks");
+    fails(&tremolo, || Broken::new(swing(3.0, 4.0)(), Fault::Click), "clicks");
 
     let ring =
         |hz: f64, dry: f64| move || each(move |x, k| x * (dry + libm::cos(TAU * hz * k as f64 / RATE)));

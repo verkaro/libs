@@ -119,6 +119,19 @@ fn flag(is: bool, method: &'static str) -> Result<Reading, String> {
 
 const DFT: &str = "dft-whole-cycles";
 
+/// The least level a click could have and be sure to be found anywhere in `y`, by one finder or the other:
+/// `analyze-defects` wants it so far over the 10 ms round it, and `ticks` says for itself.
+fn sure_to(y: &[f64], rate: u32, ticks: Option<&measure::Ticks>) -> f64 {
+    let (ms, half) = (rate as usize / 1000, (0.5 * analyze_defects::AROUND * rate as f64) as usize);
+    (0..y.len() / ms).fold(0.0f64, |most, k| {
+        let mid = k * ms + ms / 2;
+        let round = &y[mid.saturating_sub(half)..(mid + half).min(y.len())];
+        let by_defects = level(analyze_defects::ABOVE_DB) * measure::rms(round);
+        let by_ticks = ticks.and_then(|t| t.hidden.get(mid * 1000 / rate as usize)).copied();
+        most.max(by_ticks.unwrap_or(f64::INFINITY).min(by_defects))
+    })
+}
+
 impl Run<'_> {
     fn n(&self, secs: f64) -> usize {
         (secs * self.rate as f64).round() as usize
@@ -787,7 +800,14 @@ impl Run<'_> {
                     .y
                     .clone()
                 };
-                // The tone taken out, so a click isn't hidden under it.
+                let loudest = measure::peak(&y);
+                // One that moves the tone leaves much of it behind when it's taken out, over a click but under
+                // 14 kHz: so there too, where it can be, in what came back as it is.
+                let ticks = match c.on() {
+                    Probe::Tones => measure::ticks(&y, rate).ok(),
+                    _ => None,
+                };
+                // A steady tone taken out, so a click isn't hidden under it.
                 if c.on() == Probe::Tones {
                     let (a, phase) = tone(&y, hz, rate, 0, n);
                     let w = std::f64::consts::TAU * hz / rate as f64;
@@ -795,9 +815,29 @@ impl Run<'_> {
                 }
                 let mut found = analyze_defects::find(&[&y], rate);
                 found.retain(|d| db(d.peak) > CLICK_DB);
-                let mut r = number(found.len() as f64, None, "defects")?;
-                if let Some(d) = found.first() {
-                    r.notes.push(("first_at_sample", d.frame as f64));
+                let mut at: Vec<usize> = found.iter().map(|d| d.frame).collect();
+                let mut unsure = None;
+                if c.on() == Probe::Tones && y.iter().all(|v| v.is_finite()) {
+                    let one = rate as usize / 200;
+                    for t in ticks.iter().flat_map(|t| &t.found) {
+                        if at.iter().all(|a| a.abs_diff(t.at) > one) {
+                            at.push(t.at);
+                        }
+                    }
+                    at.sort_unstable();
+                    let sure = sure_to(&y, rate, ticks.as_ref());
+                    if sure > loudest {
+                        let (sure, loudest) = (db(sure), db(loudest));
+                        unsure = Some(format!(
+                            "a click as loud as what came out, {loudest:.1} dBFS, could be missed: only one of \
+                             {sure:.1} is sure to be found"
+                        ));
+                    }
+                }
+                let mut r = number(at.len() as f64, None, "defects, ticks")?;
+                r.unsure = unsure;
+                if let Some(first) = at.first() {
+                    r.notes.push(("first_at_sample", *first as f64));
                 }
                 Ok(r)
             }

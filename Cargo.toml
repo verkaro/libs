@@ -147,6 +147,8 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.analyze-bench]
 opt-level = 3
+[profile.dev.package.analyze-defects]
+opt-level = 3
 [profile.dev.package.analyze-probe]
 opt-level = 3
 [profile.dev.package.room-array]
