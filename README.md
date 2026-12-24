@@ -213,11 +213,13 @@ command) is its words for a person, a `String`, or a type of its own that implem
   triangular dither drawn by the value's number. `hold`: a value kept at a lower rate, any rate, its
   place worked out from the sample's number and its edges put between samples, so the host's own rate
   doesn't show through.
-- `dsp-mod`: futz's Modulation, so far a chorus and an ensemble. `chorus`: each side beside a copy of itself, swept
+- `dsp-mod`: futz's Modulation, but for the flanger and phaser to come. `chorus`: each side beside a copy of itself, swept
   slowly and a little duller, the two sides' sweeps opposed; its rate, sweep, base, darkening and mix. `ensemble`:
   one sound made three and swept, set left, middle and right, its lines clean or bucket brigades; one channel in,
   two out. Each starts its sweep from a seed and has `start_at` for a part of a file; with the bucket brigades a
-  part is run from the file's start. `parts`: solana's own chorus, ensemble and bucket brigade, which they're built on.
+  part is run from the file's start. `vibrato`: the pitch up and down by a depth in cents, as late as the delay it
+  sweeps round. `tremolo`: the level up and down, by a sine, a triangle or a square, the right side ahead of the left if
+  it's asked. `ring`: the sound times a tone of 1 Hz to 2 kHz. `parts`: solana's own chorus, ensemble and bucket brigade, which they're built on.
 - `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
   and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:

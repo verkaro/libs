@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-mod`: `vibrato::Vibrato`, `tremolo::Tremolo` and `ring::Ring` (`BRIEF-futz-modulation.md`, step M4), as the chorus and
+  ensemble are. Added to; nothing to do. **For futz at step M6:** the vibrato's `Facts::latency` goes with its rate, depth and
+  shape, 26 samples at its defaults at 48 kHz and up to 1,429; a tremolo with a `lead` is `Channels::Two`, and with none `Either`.
 - `dsp-mod`: new, futz's Modulation (`BRIEF-futz-modulation.md`, step M2). `chorus::Chorus` and `ensemble::Ensemble`, units
   with `Settings`, `controls`, `Readouts`, and, as Crush has, `seed` and `start_at`; and `parts`, solana's `chorus`, `ensemble` and
   `bbd` as it calls them. **To do, for solana at step M3:** its three files go, for

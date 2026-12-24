@@ -1,6 +1,7 @@
 //! What both units' tests run them with.
 
 use analyze_testkit::corpus::speech;
+use analyze_testkit::rigs;
 use analyze_testkit::signal::sine;
 use dsp_control::{Facts, Stage};
 
@@ -67,3 +68,214 @@ impl<U: Stage> Stage for Untold<U> {
         self.0.facts()
     }
 }
+
+/// A unit read by assay's engine: `checks`, in its TOML, at `rate`. Panics with what didn't pass.
+pub fn measured<U: rigs::Unit>(rate: u32, name: &str, checks: &str, make: impl Fn() -> U) {
+    let text = format!("schema = 1\nname = \"{name}\"\nrate = {rate}\n{checks}");
+    let report = analyze_probe::run(&analyze_probe::Plan::from_toml(&text).unwrap(), make);
+    report.outcomes.iter().for_each(|o| println!("{name} at {rate}: {}", o.line()));
+    report.must_pass();
+}
+
+/// What every unit passes (`specs/shared.md`, "The test rigs every unit uses", and the brief's section 7), as
+/// tests of `$unit` in its own module: in each of `$ways`, its settings. `$slow` are the controls that take half a
+/// second, `$wave` the one that leaves its wave somewhere else, and `$between` where a held key on a control is
+/// bounded besides its ends.
+macro_rules! rules {
+    ($unit:ident, $ways:expr, slow: $slow:expr, wave: $wave:expr, between: $between:expr) => {
+        impl analyze_testkit::rigs::Unit for $unit {
+            fn process(&mut self, x: &mut [f64]) {
+                $unit::process(self, x);
+            }
+            fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+                $unit::process2(self, l, r);
+            }
+            fn gr_db(&self) -> f64 {
+                self.readouts().gr_db
+            }
+        }
+
+        mod rules {
+            use super::*;
+            use crate::testing::{RATES, Untold, run, through, unit, voice};
+            use analyze_testkit::rigs::{self, same};
+            use analyze_testkit::signal::noise;
+            use dsp_control::Kind;
+
+            fn ways() -> Vec<Settings> {
+                $ways
+            }
+
+            #[test]
+            fn the_controls_are_sound() {
+                dsp_control::check(controls()).unwrap();
+                assert_eq!(dsp_control::check_names("it", controls()).unwrap(), [""; 0]);
+                let mut s = Settings::default();
+                for c in controls() {
+                    assert_eq!(s.get(c.id), Some(c.default), "{}", c.id);
+                    let (lo, hi) = match c.kind {
+                        Kind::Switch { positions, .. } => (0.0, (positions.len() - 1) as f64),
+                        Kind::Value { lo, hi, .. } => (lo, hi),
+                    };
+                    for (v, held) in [(lo, lo), (hi, hi), (lo - 1.0, lo), (hi + 1.0, hi)] {
+                        assert!(s.set_by_id(c.id, v), "{}", c.id);
+                        assert_eq!(s.get(c.id), Some(held), "{}", c.id);
+                    }
+                }
+                assert!(!s.set_by_id("tone", 1.0) && s.get("tone").is_none());
+            }
+
+            #[test]
+            fn out_is_the_input_to_the_bit() {
+                let (l, r) = (voice(48_000, 0.5), noise(24_000, 0.5, 2));
+                for s in ways() {
+                    let mut u = unit::<$unit>(48_000, &Settings { on: false, ..s });
+                    assert_eq!(u.facts(), Facts::THROUGH);
+                    let [a, b] = run(&mut u, &l, &r);
+                    assert!(same(&l, &a) && same(&r, &b), "{s:?}");
+                }
+            }
+
+            #[test]
+            fn nothing_in_is_nothing_out() {
+                for s in ways() {
+                    let mut x = vec![0.0; 48_000];
+                    assert!(through::<$unit>(48_000, &s, &x).iter().flatten().all(|v| *v == 0.0), "{s:?}");
+                    x[..4_800].copy_from_slice(&noise(4_800, 1.0, 3));
+                    let y = through::<$unit>(48_000, &s, &x);
+                    assert!(y.iter().all(|y| y[24_000..].iter().all(|v| *v == 0.0)), "after a sound, {s:?}");
+                }
+            }
+
+            #[test]
+            fn its_facts_hold() {
+                for rate in RATES {
+                    for s in ways() {
+                        analyze_probe::facts_hold(|| unit::<$unit>(rate, &s), rate)
+                            .unwrap_or_else(|e| panic!("{rate}: {e}: {s:?}"));
+                    }
+                }
+                let untold = || Untold(unit::<$unit>(48_000, &Settings::default()));
+                let found = analyze_probe::facts_hold(untold, 48_000).unwrap_err();
+                assert!(found.starts_with("a part begun"), "{found}");
+            }
+
+            #[test]
+            fn the_seed_is_where_it_starts() {
+                let x = voice(48_000, 0.5);
+                let by = |seed| {
+                    let mut u = $unit::new(48_000.0);
+                    u.seed(seed);
+                    run(&mut u, &x, &x)[0].clone()
+                };
+                assert!(same(&by(1), &by(1)) && !same(&by(1), &by(2)));
+                assert!(same(&by(0), &through::<$unit>(48_000, &Settings::default(), &x)[0]));
+            }
+
+            #[test]
+            fn one_channel_is_the_left_and_each_is_its_own() {
+                let (l, r) = (voice(48_000, 0.5), noise(24_000, 0.5, 2));
+                for s in ways() {
+                    let mut one = l.clone();
+                    unit::<$unit>(48_000, &s).process(&mut one);
+                    let both = run(&mut unit::<$unit>(48_000, &s), &l, &r);
+                    assert!(same(&one, &both[0]), "{s:?}");
+                    assert!(same(&both[1], &through::<$unit>(48_000, &s, &r)[1]), "{s:?}");
+                }
+            }
+
+            #[test]
+            fn the_same_bits_at_any_block_size() {
+                for rate in RATES {
+                    let (l, r) = (voice(rate, 1.0), noise(rate as usize, 0.8, 2));
+                    let ways = ways();
+                    let apply = |u: &mut $unit, at: usize| {
+                        if at.is_multiple_of(1024) {
+                            let i = at / 1024;
+                            u.set(&Settings { on: i % 7 != 3, ..ways[i / 2 % ways.len()] });
+                        }
+                    };
+                    rigs::blocks(|| $unit::new(f64::from(rate)), apply, &l, &r);
+                }
+            }
+
+            #[test]
+            fn every_output_is_finite() {
+                for rate in RATES {
+                    ways().iter().for_each(|s| rigs::finite(|| unit::<$unit>(rate, s), rate));
+                }
+            }
+
+            #[test]
+            fn a_tail_to_silence_takes_no_longer() {
+                rigs::tail(&mut $unit::new(48_000.0), &voice(48_000, 1.0), 48_000);
+            }
+
+            #[test]
+            fn a_held_key_glides() {
+                let held = |rate: u32, id: &str, path: &[f64]| {
+                    let put = |u: &mut $unit, v: f64| {
+                        let mut s = u.settings();
+                        assert!(s.set_by_id(id, v));
+                        u.set(&s);
+                    };
+                    let after = |u: &$unit, last: f64| {
+                        assert_eq!(u.settings().get(id), Some(last));
+                        assert!(u.settled() || $slow.contains(&id), "{id}");
+                    };
+                    let between: fn(&str) -> &'static [f64] = $between;
+                    rigs::held_key_between(
+                        || $unit::new(f64::from(rate)),
+                        put,
+                        after,
+                        rate,
+                        path,
+                        between(id),
+                        id,
+                    );
+                };
+                std::thread::scope(|scope| {
+                    for rate in RATES {
+                        scope.spawn(move || {
+                            for c in controls() {
+                                let path = match c.kind {
+                                    Kind::Switch { positions, .. } => {
+                                        (0..positions.len()).map(|k| k as f64).collect()
+                                    }
+                                    Kind::Value { .. } => rigs::grid(controls(), c.id),
+                                };
+                                held(rate, c.id, &path);
+                            }
+                        });
+                    }
+                });
+            }
+
+            /// But for the one that leaves the wave somewhere else.
+            #[test]
+            fn a_moved_control_ends_where_it_would_have_started() {
+                let at = 12_000;
+                let x = noise(72_000, 0.5, 8);
+                for c in controls().iter().filter(|c| c.id != $wave) {
+                    let mut s = Settings::default();
+                    let most = match c.kind {
+                        Kind::Switch { positions, .. } => (positions.len() - 1) as f64,
+                        Kind::Value { hi, .. } => hi,
+                    };
+                    assert!(s.set_by_id(c.id, if most == c.default { 0.0 } else { most }));
+                    let want = through::<$unit>(48_000, &s, &x);
+                    let mut u = $unit::new(48_000.0);
+                    run(&mut u, &x[..at], &x[..at]);
+                    u.set(&s);
+                    assert!(!u.settled(), "{}", c.id);
+                    let got = run(&mut u, &x[at..], &x[at..]);
+                    assert!(u.settled(), "{}", c.id);
+                    for (got, want) in got.iter().zip(&want) {
+                        assert!(same(&got[26_000..], &want[at + 26_000..]), "{}", c.id);
+                    }
+                }
+            }
+        }
+    };
+}
+pub(crate) use rules;

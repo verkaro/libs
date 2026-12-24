@@ -109,6 +109,8 @@ impl Default for Settings {
     }
 }
 
+crate::by_id!();
+
 impl Settings {
     /// The value of a control, by its id.
     pub fn get(&self, id: &str) -> Option<f64> {
@@ -121,24 +123,6 @@ impl Settings {
             "mix" => self.mix,
             _ => return None,
         })
-    }
-
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match dsp_control::find(CONTROLS, id) {
-            Some(c) => self.put(id, c.clamp(v)),
-            None => false,
-        }
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            let v = s.get(c.id).unwrap_or(c.default);
-            s.put(c.id, c.clamp(v));
-        }
-        s
     }
 
     fn put(&mut self, id: &str, v: f64) -> bool {

@@ -408,7 +408,8 @@ its own until step M3. The all-pass is the textbook's, by the bilinear transform
 moved from solana's engine, `chorus.rs`, `ensemble.rs` and `bbd.rs` (13dd17e), the same operations in the same
 order: a copy of solana on them passed its three goldens to the bit, and the rest of its tests. What changed: each
 part has a body handed its LFOs' places, the count is `dsp-control`'s `lfo::Counted`, and the overload is `dsp-drive`'s
-`offset_tanh`. solana keeps its own until step M3. The units over them are written here.
+`offset_tanh`. solana keeps its own until step M3. The units over them are written here, and so are the vibrato, tremolo and ring
+modulator (step M4, the same day), from the textbook's formulas.
 
 Written for loot, 2026-12-16, not moved:
 
