@@ -4,11 +4,15 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "Crush's pieces, as pure functions: a sound rounded to fewer steps (linear, μ-law, A-law, dithered or not), and held at a lower rate with its edges placed between samples"
+description = "Crush: a sound held at a lower rate, its edges placed between samples, and rounded to fewer steps (linear, μ-law, A-law, dithered or not); and both as pure functions"
 
 [dependencies]
 core-rng.workspace = true
+core-units.workspace = true
+dsp-control.workspace = true
+dsp-resample.workspace = true
 libm.workspace = true
 
 [dev-dependencies]
+analyze-probe.workspace = true
 analyze-testkit.workspace = true

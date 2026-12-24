@@ -241,10 +241,11 @@ move, never copied from one tool to another.
   3 (step 1 is done), D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
   Warren's word.
 - **Crush,** futz's second, as `dsp-crush` (`../dexter-family/BRIEF-futz-crush.md`, steps C1 to C4,
-  one a session). **C1 done 2026-12-21:** the rounding and the hold, as pure functions. Next: C2, the
-  `Crush` unit at 4× (an advisor is asked, by the brief). C3 (futz's stage) waits on the survey's
-  step 3 (step 1 is done), C4 (the checks as assay specs) on assay's milestone 1. Modulation
-  (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1 after C2; its M0 is done, in solana.
+  one a session). **C1 done 2026-12-21:** the rounding and the hold, as pure functions. **C2 done
+  2026-12-24:** the `Crush` unit at 4×, with no advisor asked (Warren's rule of 2026-12-22); what it
+  measured is in the brief, after section 10's table. Next: C4 (the checks as assay specs), which waits
+  on nothing now; C3 (futz's stage) waits on the survey's step 3. Modulation
+  (`../dexter-family/BRIEF-futz-modulation.md`) goes on from M1; its M0 is done, in solana.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
   `analyze-testkit`, and `analyze-bench`'s `jack` feature. **B done 2026-12-22:** the new probes and

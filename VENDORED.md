@@ -396,7 +396,8 @@ from its published form.
 `crates/dsp/crush` (`dsp-crush`), 2026-12-21, for futz's Crush (`BRIEF-futz-crush.md`, step C1):
 written here, not moved. μ-law and A-law are G.711's formulas, not its segment tables; the dither is
 the textbook's triangular one, over `core-rng`; the edge is Välimäki and others' two-sample
-polyBLEP, the polynomial `synth-osc` has for its oscillators, written again as one edge's.
+polyBLEP, the polynomial `synth-osc` has for its oscillators, written again as one edge's. The unit (step
+C2, 2026-12-24) is written here too, over `dsp-resample::twice`.
 
 Written for loot, 2026-12-16, not moved:
 

@@ -148,3 +148,45 @@ fn a_channel_that_is_let_by_is_caught() {
     let said = facts_hold(|| Either::make(0.0), RATE).unwrap_err();
     assert!(said.contains("two alike"), "{said}");
 }
+
+/// A gain that goes by the sample's number, round every seven: told where it starts, or not listening.
+struct Counts {
+    n: u64,
+    listens: bool,
+}
+
+impl Stage for Counts {
+    type Settings = ();
+    fn make(_: f64) -> Counts {
+        Counts { n: 0, listens: true }
+    }
+    fn set(&mut self, (): &()) {}
+    fn settings(&self) {}
+    fn process(&mut self, x: &mut [f64]) {
+        for v in x {
+            *v *= (self.n % 7) as f64 / 7.0;
+            self.n += 1;
+        }
+    }
+    fn process2(&mut self, l: &mut [f64], r: &mut [f64]) {
+        self.process(l);
+        r.copy_from_slice(l);
+    }
+    fn facts(&self) -> Facts {
+        Facts { mark: Mark::Off, ..Facts::THROUGH }
+    }
+    fn start_at(&mut self, n: u64) {
+        if self.listens {
+            self.n = n;
+        }
+    }
+}
+
+#[test]
+fn a_part_is_told_where_it_starts() {
+    // A second of 48,000 isn't a whole number of sevens.
+    let one = |listens: bool| move || Counts { listens, ..Counts::make(RATE as f64) };
+    facts_hold(one(true), RATE).unwrap();
+    let e = facts_hold(one(false), RATE).unwrap_err();
+    assert!(e.contains("a part begun 0 samples early"), "{e}");
+}

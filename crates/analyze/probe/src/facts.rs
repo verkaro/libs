@@ -24,8 +24,9 @@ pub fn facts_hold<S: Stage>(make: impl Fn() -> S, rate: u32) -> Result<(), Strin
     let Facts { channels, latency, tail, memory, .. } = facts;
     let second = rate as usize;
     // Every channel that comes of `x`, one after the other in a row of its own.
-    let through = |x: &[f64]| -> Vec<Vec<f64>> {
+    let through_from = |at: usize, x: &[f64]| -> Vec<Vec<f64>> {
         let (mut u, mut l) = (make(), x.to_vec());
+        u.start_at(at as u64);
         if matches!(channels, Channels::One | Channels::Either) {
             l.chunks_mut(1024).for_each(|b| u.process(b));
             return vec![l];
@@ -34,6 +35,7 @@ pub fn facts_hold<S: Stage>(make: impl Fn() -> S, rate: u32) -> Result<(), Strin
         l.chunks_mut(1024).zip(r.chunks_mut(1024)).for_each(|(l, r)| u.process2(l, r));
         vec![l, r]
     };
+    let through = |x: &[f64]| through_from(0, x);
 
     let loud = noise(second, 1.0, 11);
     if channels == Channels::Either {
@@ -73,7 +75,7 @@ pub fn facts_hold<S: Stage>(make: impl Fn() -> S, rate: u32) -> Result<(), Strin
     if let Some(back) = back {
         let mut x = loud;
         x.extend(speech(120.0, 0.25, (back + second / 2) as f64 / rate as f64, 0.3, rate, 5));
-        let (whole, part) = (through(&x), through(&x[second..]));
+        let (whole, part) = (through(&x), through_from(second, &x[second..]));
         for (whole, part) in whole.iter().zip(&part) {
             let off = |(a, b): (&f64, &f64)| (a - b).abs();
             let worst = whole[second + back..].iter().zip(&part[back..]).map(off).fold(0.0, f64::max);

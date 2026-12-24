@@ -23,6 +23,10 @@ pub trait Stage {
     /// What a chain has to know of it, as it's now set and once it has settled there. Declared, never
     /// measured here: a unit's tests hold it to them (`analyze_probe::facts_hold`).
     fn facts(&self) -> Facts;
+    /// The next sample in is the file's sample `n`, its first being 0. Before anything is run, by whoever
+    /// runs a part of a file and not the whole: a unit that goes by a sample's number, as a hold's edges or
+    /// a dither do, then gives the part what it gave the whole ([`Memory::Short`]). Nothing to any other.
+    fn start_at(&mut self, _n: u64) {}
     /// Whether a control does nothing under these settings, whatever it's set to, and what would wake it.
     /// Not asked of a unit that's out, where nothing does. A unit that doesn't say is never idle.
     fn idle(_s: &Self::Settings, _control: &str) -> Option<Wake> {
@@ -98,7 +102,7 @@ pub enum Channels {
 pub enum Memory {
     /// Nothing: each sample is worked out alone.
     None,
-    /// This many samples, at most.
+    /// This many samples, at most, once it's told where it starts ([`Stage::start_at`]).
     Short(usize),
     /// All of it, or no figure is promised: a part is printed by running from the file's start.
     FromStart,
@@ -158,13 +162,18 @@ pub fn ring(pole: f64, db: f64) -> usize {
 }
 
 /// Writes [`Stage`] for a unit that has `new(rate)`, `set`, `settings`, `process`, `process2` and
-/// `facts` of its own: `dsp_control::stage!(Eq, Settings);`. One with an `idle` or a `most` says so:
-/// `stage!(Drive, Settings, idle);`.
+/// `facts` of its own: `dsp_control::stage!(Eq, Settings);`. One with an `idle`, a `most` or a `start_at`
+/// says so: `stage!(Drive, Settings, idle);`.
 #[macro_export]
 macro_rules! stage {
     (@ $unit:ty, $settings:ty, idle) => {
         fn idle(s: &$settings, control: &str) -> Option<$crate::Wake> {
             <$unit>::idle(s, control)
+        }
+    };
+    (@ $unit:ty, $settings:ty, start_at) => {
+        fn start_at(&mut self, n: u64) {
+            <$unit>::start_at(self, n);
         }
     };
     (@ $unit:ty, $settings:ty, most) => {

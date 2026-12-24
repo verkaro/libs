@@ -196,7 +196,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   back to the bit. `with_names` makes `core-resolve`'s names from units' lists. And `Ramp` and `Fade`, a setting's
   linear ramp and a crossfade, over whole samples. And `Stage`, what a chain runs, with its `Facts`:
   the channels it takes, how late it is, its tail, how much it remembers, whether a sync mark passes;
-  and which of its controls are idle, and how far one goes at a rate.
+  and which of its controls are idle, how far one goes at a rate, and which sample of the file it starts at.
 - `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
 - `dsp-drive`: futz's Drive. `Drive`, a sound bent through a curve, soft, lopsided, hard or fold,
   its quiet parts left as they were: worked at eight times the rate and averaged between samples
@@ -204,10 +204,13 @@ command) is its words for a person, a `String`, or a type of its own that implem
   phase; 7 samples late. And `curve`: the curves and their antiderivatives as pure functions, a sine
   fold among them that's `synth-fold`'s, and the averaging (`average`) for any of them.
   `dsp-dynamics`' FET stage is its offset tanh.
-- `dsp-crush`: futz's Crush, its pieces so far, as pure functions. `quantize`: a sound rounded to
-  1 to 16 bits, evenly or by a phone line's μ-law or A-law, with triangular dither drawn by the
-  value's number. `hold`: a value kept at a lower rate, any rate, its place worked out from the
-  sample's number and its edges put between samples, so the host's own rate doesn't show through.
+- `dsp-crush`: futz's Crush. `Crush`, a sound held at a lower rate and rounded to fewer bits, either
+  half alone or both: worked at four times the rate, with an output trim and a mix; 6 samples late; its
+  dither from a seed, and `start_at` for a part of a file. Its halves are pure functions too.
+  `quantize`: a sound rounded to 1 to 16 bits, evenly or by a phone line's μ-law or A-law, with
+  triangular dither drawn by the value's number. `hold`: a value kept at a lower rate, any rate, its
+  place worked out from the sample's number and its edges put between samples, so the host's own rate
+  doesn't show through.
 - `dsp-conv`: zero-latency convolution, the same at any block size, and a room that's shut in time
   and opened fresh (`gate`).
 - `dsp-hit`: a sound played once from a place, its beat on the place and its lead-in before it:

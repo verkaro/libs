@@ -416,8 +416,12 @@ dependencies = [
 name = "dsp-crush"
 version = "0.1.0"
 dependencies = [
+ "analyze-probe",
  "analyze-testkit",
  "core-rng",
+ "core-units",
+ "dsp-control",
+ "dsp-resample",
  "libm",
 ]
 

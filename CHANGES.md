@@ -6,6 +6,15 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-crush`: `Crush`, the unit (`BRIEF-futz-crush.md`, step C2), with its `Settings`, `controls`, `Readouts` and
+  `LATENCY`, 6 samples. Beside `Stage`'s methods it has `seed`, for the dither, which the tool fills in from the recipe.
+  `law`'s positions are `off`, `linear`, `mu-law` and `a-law`. Bits typed with a part are rounded to whole ones. Added to; nothing
+  to do, but for futz at step C3 and lunchbox if it wants the unit.
+- `dsp-control`: `Stage::start_at(n)`, the file's sample the next one in is, for a unit that goes by a sample's number (Crush's
+  hold and dither; Modulation's LFOs to come). It does nothing unless a unit says so: `stage!(Crush, Settings, idle, start_at)`.
+  `Memory::Short` now means once it's told that. No unit there was has changed. **To do, for futz:** a part of a file is run by
+  calling it first; a whole file needs nothing.
+- `analyze-probe`: `facts_hold` calls `start_at` for the part it runs. Nothing to do.
 - `analyze-probe`: a print judged by the recipe it was made from (the prints brief's P5): `judge_recipe(recipe, print,
   against)`, and `PrintPlan::from_recipe` for the plan alone. The recipe's `expect` lines are the checks; a lunchbox print
   is held to the `print` pack too, a futz print isn't. The print is known by the tag in it (`patch=` or `chain=`, the last tag
