@@ -32,7 +32,7 @@ made here therefore shows up at once in every tool beside it that uses the crate
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-FAMILY_SLOW=1 cargo test                                  # also the slow tests, as CI does
+FAMILY_SLOW=1 cargo test                                  # also the slow tests, before a session's last push
 cargo test -p file-wav NAME                                 # one test in one crate
 BLESS=1 cargo test -p file-wav reference_files              # rewrites testdata/: on purpose only
 BLESS=1 cargo test -p db-serve --test server                # its golden files: with a protocol change only
@@ -46,6 +46,15 @@ Building needs JACK2's dev package (`libjack-jackd2-dev`) and a C compiler (`db-
 fonts (`console-setup-linux`; `xfonts-terminus` too for the PCF ones).
 
 ## Rules
+
+- **No GitHub workflows** (Warren, 2026-12-25). This repository has no `.github/workflows/`
+  folder and uses no GitHub Actions, and no session adds one: no workflow file, no Actions, no
+  Dependabot, no other GitHub-hosted check. Checks run here, on the machine: the commands above
+  before a push (`./family.sh check libs` from the family folder), and `FAMILY_SLOW=1 cargo test`
+  at the end of a session that changed code, before its last push, since nothing on GitHub runs
+  the slow tests any more. A pull request is merged once that check passes here. An older note
+  that asks for CI is out of date on this point: skip that step and say so. The family's
+  `CLAUDE.md` (dexter-family) has the whole rule.
 
 - **What gets in** (Warren, 2026-12-13): a crate is here when two tools use it, or when it is a
   file format or a protocol the family uses. A crate one tool uses stays here rather than going
