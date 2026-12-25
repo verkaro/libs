@@ -141,7 +141,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
 
 - `file-wav`: WAV written crash-safe (24-bit, 16-bit dithered, float; 64-bit float for measuring) and
   read, exactly into `f64` if asked, its other chunks kept and written back, BWF's `bext`.
-- `file-flac`: FLAC written, 24-bit, with no dependencies; and read, or its header alone, through `claxon`.
+- `file-flac`: FLAC written, 24-bit, with no dependencies, whole or a block at a time; and read, or its header alone, through `claxon`.
   `tags`: its Vorbis comments read, and rewritten without risking the audio (a new file, checked
   against the old, journalled, renamed over).
 - `file-sound`: a sound file for a tool that makes one from another: WAV or FLAC opened in one call and

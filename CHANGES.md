@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-24
 
+- `file-flac`: `Writer`, a 24-bit FLAC written a block at a time, for a sound too long to hold; closed, it's to the byte what
+  `encode` gives, and one a crash cut off reads back to its last whole frame. For like110's captures. `encode` hasn't changed
+  by a bit. Added to; nothing to do.
 - `dsp-gain`, new: a gain in dB as a chain's `Stage`, for futz (the family's effects survey, step 3). Nothing for a tool to do.
 - `dsp-tilt`: `stage::Tilt`, the tilt as a chain's `Stage`, in `f64`: its slope, through 1 kHz or only above it. What `Tilt::run`
   gives hasn't changed by a bit. Nothing for a tool to do; the crate depends on `dsp-control` and `libm` now, which a tool's

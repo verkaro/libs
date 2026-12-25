@@ -9,11 +9,13 @@
 //! Read with [`read::read`] (or exactly, as `f64`, with [`read::read_f64`]), through `claxon`;
 //! its header alone with [`read::info`]; a frame at a time, exactly, with [`read::Frames`].
 //!
-//! Its tags read, and rewritten without risking the audio, with [`tags`].
+//! One too long to hold is written a block at a time, with [`Writer`]. Its tags read, and rewritten without risking the audio, with [`tags`].
 
 pub mod read;
 pub mod tags;
+mod write;
 pub use read::{Flac, Flac64, Frames, Info, Mark, info, is_flac, read, read_f64};
+pub use write::Writer;
 
 /// Samples a frame.
 const BLOCK: usize = 4096;
@@ -354,73 +356,107 @@ fn utf8(w: &mut Bits, v: u64) {
     }
 }
 
-/// `channels` (each from −2²³ to 2²³ − 1, all one length) as a 24-bit FLAC stream at `rate`.
-pub fn encode(channels: &[Vec<i32>], rate: u32) -> Vec<u8> {
-    let ch = channels.len();
-    let frames = channels.first().map_or(0, Vec::len);
-    let mut body: Vec<u8> = vec![];
-    let (mut min_frame, mut max_frame) = (u32::MAX, 0u32);
-    for (number, from) in (0..frames).step_by(BLOCK).enumerate() {
-        let n = BLOCK.min(frames - from);
-        let mut w = Bits::new();
-        w.put(0b11_1111_1111_1110, 14);
-        w.put(0, 1);
-        w.put(0, 1); // fixed block size
-        let size_code = if n == BLOCK {
-            0b1100
-        } else if n <= 256 {
-            0b0110
-        } else {
-            0b0111
-        };
-        w.put(size_code, 4);
-        let (rc, rate_more) = rate_code(rate);
-        w.put(rc, 4);
-        w.put(ch as u64 - 1, 4);
-        w.put(0b110, 3); // 24 bits
-        w.put(0, 1);
-        utf8(&mut w, number as u64);
-        match size_code {
-            0b0110 => w.put(n as u64 - 1, 8),
-            0b0111 => w.put(n as u64 - 1, 16),
-            _ => {}
-        }
-        if let Some((v, bits)) = rate_more {
-            w.put(v, bits);
-        }
-        let crc = crc8(&w.out);
-        w.put(crc as u64, 8);
-        for c in channels {
-            let x: Vec<i64> = c[from..from + n].iter().map(|v| *v as i64).collect();
-            subframe(&mut w, &x);
-        }
-        w.align();
-        let crc = crc16(&w.out);
-        w.put(crc as u64, 16);
-        min_frame = min_frame.min(w.out.len() as u32);
-        max_frame = max_frame.max(w.out.len() as u32);
-        body.extend_from_slice(&w.out);
+/// The frame numbered `number`: at most [`BLOCK`] samples of each channel, all one length.
+fn frame(channels: &[&[i32]], rate: u32, number: u64) -> Vec<u8> {
+    let n = channels[0].len();
+    let mut w = Bits::new();
+    w.put(0b11_1111_1111_1110, 14);
+    w.put(0, 1);
+    w.put(0, 1); // fixed block size
+    let size_code = if n == BLOCK {
+        0b1100
+    } else if n <= 256 {
+        0b0110
+    } else {
+        0b0111
+    };
+    w.put(size_code, 4);
+    let (rc, rate_more) = rate_code(rate);
+    w.put(rc, 4);
+    w.put(channels.len() as u64 - 1, 4);
+    w.put(0b110, 3); // 24 bits
+    w.put(0, 1);
+    utf8(&mut w, number);
+    match size_code {
+        0b0110 => w.put(n as u64 - 1, 8),
+        0b0111 => w.put(n as u64 - 1, 16),
+        _ => {}
     }
+    if let Some((v, bits)) = rate_more {
+        w.put(v, bits);
+    }
+    let crc = crc8(&w.out);
+    w.put(crc as u64, 8);
+    for c in channels {
+        let x: Vec<i64> = c.iter().map(|v| *v as i64).collect();
+        subframe(&mut w, &x);
+    }
+    w.align();
+    let crc = crc16(&w.out);
+    w.put(crc as u64, 16);
+    w.out
+}
+
+/// What STREAMINFO says of a stream once it's known.
+#[derive(Default)]
+struct Totals {
+    /// Samples a channel, 0 while it isn't known.
+    frames: u64,
+    /// The smallest and largest frame, bytes, 0 while they aren't known.
+    smallest: u32,
+    largest: u32,
+    /// Zeros while it isn't known.
+    md5: [u8; 16],
+}
+
+impl Totals {
+    fn frame(&mut self, bytes: usize) {
+        let n = bytes as u32;
+        self.smallest = if self.largest == 0 { n } else { self.smallest.min(n) };
+        self.largest = self.largest.max(n);
+    }
+}
+
+/// `fLaC` and a STREAMINFO, the only metadata block.
+fn header(channels: usize, rate: u32, block: usize, t: &Totals) -> Vec<u8> {
     let mut w = Bits::new();
     w.out.extend_from_slice(b"fLaC");
-    // STREAMINFO, the last metadata block.
     w.put(1, 1);
     w.put(0, 7);
     w.put(34, 24);
-    let block = if frames <= BLOCK { frames.max(16) } else { BLOCK };
     w.put(block as u64, 16);
     w.put(block as u64, 16);
-    w.put(if max_frame == 0 { 0 } else { min_frame as u64 }, 24);
-    w.put(max_frame as u64, 24);
+    w.put(t.smallest as u64, 24);
+    w.put(t.largest as u64, 24);
     w.put(rate as u64, 20);
-    w.put(ch as u64 - 1, 3);
+    w.put(channels as u64 - 1, 3);
     w.put(BITS as u64 - 1, 5);
-    w.put((frames as u64) >> 32, 4);
-    w.put(frames as u64 & 0xFFFF_FFFF, 32);
-    for b in samples_md5(channels) {
+    w.put(t.frames >> 32, 4);
+    w.put(t.frames & 0xFFFF_FFFF, 32);
+    for b in t.md5 {
         w.put(b as u64, 8);
     }
-    let mut out = w.out;
+    w.out
+}
+
+/// The block size STREAMINFO gives a stream of this many frames: a stream of one short frame gives
+/// that frame's.
+fn block_of(frames: usize) -> usize {
+    if frames <= BLOCK { frames.max(16) } else { BLOCK }
+}
+
+/// `channels` (each from −2²³ to 2²³ − 1, all one length) as a 24-bit FLAC stream at `rate`.
+pub fn encode(channels: &[Vec<i32>], rate: u32) -> Vec<u8> {
+    let frames = channels.first().map_or(0, Vec::len);
+    let mut body: Vec<u8> = vec![];
+    let mut t = Totals { frames: frames as u64, md5: samples_md5(channels), ..Totals::default() };
+    for (number, from) in (0..frames).step_by(BLOCK).enumerate() {
+        let part: Vec<&[i32]> = channels.iter().map(|c| &c[from..(from + BLOCK).min(frames)]).collect();
+        let f = frame(&part, rate, number as u64);
+        t.frame(f.len());
+        body.extend_from_slice(&f);
+    }
+    let mut out = header(channels.len(), rate, block_of(frames), &t);
     out.extend_from_slice(&body);
     out
 }
