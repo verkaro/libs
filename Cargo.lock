@@ -473,6 +473,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-gain"
+version = "0.1.0"
+dependencies = [
+ "analyze-probe",
+ "analyze-testkit",
+ "core-units",
+ "dsp-control",
+]
+
+[[package]]
 name = "dsp-hit"
 version = "0.1.0"
 dependencies = [
@@ -531,6 +541,12 @@ dependencies = [
 [[package]]
 name = "dsp-tilt"
 version = "0.1.0"
+dependencies = [
+ "analyze-probe",
+ "analyze-testkit",
+ "dsp-control",
+ "libm",
+]
 
 [[package]]
 name = "encoding_rs"

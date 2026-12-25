@@ -155,6 +155,20 @@ pub fn find<'a>(list: &'a [Control], id: &str) -> Option<&'a Control> {
     list.iter().find(|c| c.id == id)
 }
 
+/// `list` with each control's `long` said in other words, given by id in the list's order: what it does to the
+/// sound, for a file written from the words alone, where a panel wants the name (2026-12-24, from `dsp-eq`). A
+/// unit's tests hold the ids to its list's.
+pub const fn in_words<const N: usize>(list: &[Control], words: &[(&str, &'static str); N]) -> [Control; N] {
+    assert!(list.len() == N, "words for every control, and no more");
+    let mut said = [list[0]; N];
+    let mut i = 0;
+    while i < N {
+        said[i] = Control { long: words[i].1, ..list[i] };
+        i += 1;
+    }
+    said
+}
+
 impl Control {
     /// `v` held to the control's range. A switch's is rounded to a position. Not a number gives
     /// the default.

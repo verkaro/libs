@@ -7,3 +7,9 @@ rust-version.workspace = true
 description = "TILT: one slope in dB an octave through 1 kHz, glided when moved"
 
 [dependencies]
+dsp-control.workspace = true
+libm.workspace = true
+
+[dev-dependencies]
+analyze-probe.workspace = true
+analyze-testkit.workspace = true

@@ -164,6 +164,36 @@ pub fn controls() -> &'static [Control] {
     RACK.controls
 }
 
+/// What each control does to the sound, in the list's order.
+const WORDS: [(&str, &str); RACK_CONTROLS.len()] = [
+    ("in", "The compressor in, or out and the sound left as it was"),
+    (
+        "input",
+        "How hard the sound is pushed into it: more is held down more, louder and with more grit. It holds what's over -18 dBFS after this",
+    ),
+    ("output", "How loud it comes out: down to make up for the push in, or up"),
+    (
+        "attack",
+        "How fast it takes hold (`126 us`): fast flattens the front of a sound, slow lets it through. Its dial runs backwards, 7 the fastest",
+    ),
+    (
+        "release",
+        "How fast it lets go (`235 ms`): fast is loud, dense and can pump, slow is smoother. Its dial runs backwards, 7 the fastest",
+    ),
+    (
+        "ratio",
+        "How firmly it holds what's over: 4:1 is a firm hand, 20:1 nearly a ceiling, and ALL is every button in at once, which grabs and lurches",
+    ),
+];
+
+const IN_WORDS: [Control; RACK_CONTROLS.len()] = dsp_control::in_words(RACK_CONTROLS, &WORDS);
+
+/// [`controls`], each `long` saying what the control does to the sound and not only its name, for a recipe
+/// written from the words alone (2026-12-24, for futz). A panel wants the names.
+pub fn controls_in_words() -> &'static [Control] {
+    &IN_WORDS
+}
+
 /// Which voicing is in. RACK is all that's built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Voicing {

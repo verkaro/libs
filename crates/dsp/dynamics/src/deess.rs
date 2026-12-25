@@ -135,6 +135,36 @@ pub fn controls() -> &'static [Control] {
     CONTROLS
 }
 
+/// What each control does to the sound, in the list's order.
+const WORDS: [(&str, &str); CONTROLS.len()] = [
+    ("in", "The de-esser in, or out and the sound left as it was"),
+    (
+        "freq",
+        "The middle of the band it listens to, an octave wide, and turns down: 5 to 7 kHz is most voices' s, higher for a lisp or a whistle",
+    ),
+    (
+        "thr",
+        "How much of the sound an s has to be before it's turned down, the band against the whole: lower acts on more. It goes by the balance and not by how loud the voice is",
+    ),
+    ("range", "The most an s is turned down: 3 to 6 dB is a trim, 12 dB starts to lisp"),
+    (
+        "mode",
+        "What's turned down: split, only the band, and the rest left as it is; wide, the whole sound for as long as the s lasts",
+    ),
+    (
+        "listen",
+        "What's heard: off, the voice de-essed; band, only what it listens to; taken, only what it took away. To find freq and thr by, and off in a finished recipe",
+    ),
+];
+
+const IN_WORDS: [Control; CONTROLS.len()] = dsp_control::in_words(CONTROLS, &WORDS);
+
+/// [`controls`], each `long` saying what the control does to the sound and not only its name, for a recipe
+/// written from the words alone (2026-12-24, for futz). A panel wants the names.
+pub fn controls_in_words() -> &'static [Control] {
+    &IN_WORDS
+}
+
 /// The de-esser's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {

@@ -6,6 +6,13 @@ the git log.
 
 ## 2026-12-24
 
+- `dsp-gain`, new: a gain in dB as a chain's `Stage`, for futz (the family's effects survey, step 3). Nothing for a tool to do.
+- `dsp-tilt`: `stage::Tilt`, the tilt as a chain's `Stage`, in `f64`: its slope, through 1 kHz or only above it. What `Tilt::run`
+  gives hasn't changed by a bit. Nothing for a tool to do; the crate depends on `dsp-control` and `libm` now, which a tool's
+  `Cargo.lock` will show.
+- `dsp-dynamics`: `controls_in_words` in `deess`, `opto` and `fet`, as `dsp-eq` has it: each `long` says what the control does to
+  the sound. `controls` keeps its names. **To do, for lunchbox when it has them:** take `controls_in_words()`.
+- `dsp-control`: `in_words`, which makes such a list. `dsp-eq` is on it, its words as they were. Added to; nothing to do.
 - `file-sound`, new: a sound file for a tool that makes one from another, out of Tape's `tape-stem` (the family's effects
   survey, step 2). `Reads { who, rates }` opens a WAV or a FLAC in one call: `Head`, what it is and what's kept of it, and
   `Source`, its samples as `f64` a block at a time, or from part way with `open_at`. `Out` writes a WAV back, `bext` first.

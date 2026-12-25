@@ -8,11 +8,14 @@
 //! slope, within a dB; it eases off towards the ends, and is flat beyond them. The level at 1 kHz is as it was. A tilt of zero is
 //! no filter at all: a layer that isn't tilted plays bit for bit as before.
 //!
+//! [`stage`] is it as a chain's stage, in `f64` (2026-12-24, for futz).
+//!
 //! Moved into the suite from scape's `crates/core/src/tilt.rs` (`VENDORED.md`); its glide is its
 //! own constant, where scape's was its player's DECLICK.
 
 use std::f64::consts::PI;
 
+pub mod stage;
 #[cfg(test)]
 mod tests;
 
@@ -122,40 +125,48 @@ impl Tilt {
         self.t = 0;
     }
 
+    /// At another slope at once, its state as it is: a step of a glide that's kept outside.
+    fn at(&mut self, db: f64) {
+        (self.now, self.from, self.to) = (db, db, db);
+        self.design();
+    }
+
     /// Tilts l and r, in place.
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32]) {
-        for k in 0..l.len() {
-            if self.t < GLIDE && self.t.is_multiple_of(STEP) {
-                let x = (self.t + STEP).min(GLIDE) as f64 / GLIDE as f64;
-                self.now =
-                    if self.t + STEP >= GLIDE { self.to } else { self.from + (self.to - self.from) * x };
-                self.design();
-            }
-            if self.t < GLIDE {
-                self.t += 1;
-            }
-            let (mut a, mut b) = (l[k] as f64, r[k] as f64);
-            if self.prime {
-                self.prime = false;
-                for s in &mut self.shelves {
-                    s.x1 = [a, b];
-                    s.y1 = [a, b];
-                }
-            }
-            for s in &mut self.shelves {
-                a = s.step(0, a);
-                b = s.step(1, b);
-            }
-            let (mut a, mut b) = (a * self.gain, b * self.gain);
-            if self.entering > 0 {
-                let x = 1.0 - self.entering as f64 / GLIDE as f64;
-                a = l[k] as f64 * (1.0 - x) + a * x;
-                b = r[k] as f64 * (1.0 - x) + b * x;
-                self.entering -= 1;
-            }
-            l[k] = a as f32;
-            r[k] = b as f32;
+        for (l, r) in l.iter_mut().zip(r) {
+            let [a, b] = self.tick([*l as f64, *r as f64]);
+            (*l, *r) = (a as f32, b as f32);
         }
+    }
+
+    /// The next frame, tilted.
+    #[inline]
+    fn tick(&mut self, x: [f64; 2]) -> [f64; 2] {
+        if self.t < GLIDE && self.t.is_multiple_of(STEP) {
+            let x = (self.t + STEP).min(GLIDE) as f64 / GLIDE as f64;
+            self.now = if self.t + STEP >= GLIDE { self.to } else { self.from + (self.to - self.from) * x };
+            self.design();
+        }
+        if self.t < GLIDE {
+            self.t += 1;
+        }
+        if self.prime {
+            self.prime = false;
+            for s in &mut self.shelves {
+                (s.x1, s.y1) = (x, x);
+            }
+        }
+        let mut y = x;
+        for s in &mut self.shelves {
+            y = [s.step(0, y[0]), s.step(1, y[1])];
+        }
+        y = y.map(|v| v * self.gain);
+        if self.entering > 0 {
+            let t = 1.0 - self.entering as f64 / GLIDE as f64;
+            y = [x[0] * (1.0 - t) + y[0] * t, x[1] * (1.0 - t) + y[1] * t];
+            self.entering -= 1;
+        }
+        y
     }
 
     /// The power it passes of white noise, at the slope now: its response squared, averaged

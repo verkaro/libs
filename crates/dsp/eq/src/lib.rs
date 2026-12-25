@@ -250,15 +250,8 @@ const CHANNEL_WORDS: [(&str, &str); CHANNEL_CONTROLS.len()] = [
     ("trim", "How loud it comes out, after every band: down to make up for what they've added, or up"),
 ];
 
-const CHANNEL_IN_WORDS: [Control; CHANNEL_CONTROLS.len()] = {
-    let mut list = [CHANNEL_CONTROLS[0]; CHANNEL_CONTROLS.len()];
-    let mut i = 0;
-    while i < list.len() {
-        list[i] = Control { long: CHANNEL_WORDS[i].1, ..CHANNEL_CONTROLS[i] };
-        i += 1;
-    }
-    list
-};
+const CHANNEL_IN_WORDS: [Control; CHANNEL_CONTROLS.len()] =
+    dsp_control::in_words(CHANNEL_CONTROLS, &CHANNEL_WORDS);
 
 /// [`controls`], each `long` saying what the control does to the sound and not only its name: for
 /// someone choosing from the words alone, as a recipe is written (2026-12-24, for lunchbox and futz). A

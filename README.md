@@ -193,6 +193,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   reduction, its RACK voicing on the 1176's figures as commonly published, not checked against a
   manual (attack 20 µs to 800 µs, release 50 ms to 1.1 s, 4, 8, 12, 20 and ALL). And `gate`, not a unit: a
   gate run once over a sound that's a file, with a look ahead, hold, release and depth (loot's noise floors).
+  Each unit has `controls_in_words`, as the EQ does.
 - `dsp-control`: a unit's controls as data: ranges, detents, fine and coarse steps on a grid
   anchored at the detent, values shown and read as text (`1.2k`, `1k2`, `+3 dB`, `330us` on a
   dial), and `check`, which a unit's tests run over its list. For a file, `read` is strict: the unit
@@ -203,7 +204,9 @@ command) is its words for a person, a `String`, or a type of its own that implem
   And `Stage`, what a chain runs, with its `Facts`:
   the channels it takes, how late it is, its tail, how much it remembers, whether a sync mark passes;
   and which of its controls are idle, how far one goes at a rate, and which sample of the file it starts at.
-- `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz.
+- `dsp-tilt`: TILT, one slope in dB an octave through 1 kHz. `stage` is it as an effect in a chain, in `f64`,
+  through 1 kHz or only above it.
+- `dsp-gain`: a sound turned up or down by so many dB, ramped so nothing clicks, as an effect in a chain.
 - `dsp-drive`: futz's Drive. `Drive`, a sound bent through a curve, soft, lopsided, hard or fold,
   its quiet parts left as they were: worked at eight times the rate and averaged between samples
   (ADAA), so little folds back; a drive, a bias, an output trim and a mix whose dry side stays in

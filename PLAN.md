@@ -234,8 +234,9 @@ move, never copied from one tool to another.
   and Drive, each held to them in its tests. sonorack's and loot's own traits go over it in their
   sessions. **Step 2 done 2026-12-24:** the file rules, out of Tape's batch: `core-keep`'s `Part` and
   `inputs_in`, and `file-sound`. Tape renders through them, its golden render (made first, at Tape's old pin)
-  the same to the byte. sonorack's `--render` can take them now (`HANDOFFS.md`, "For sonorack"). Next: step 3, futz's
-  skeleton, in futz.
+  the same to the byte. sonorack's `--render` can take them now (`HANDOFFS.md`, "For sonorack"). **Step 3's part here done
+  2026-12-24:** the two stages futz's skeleton wanted and libs hadn't, `dsp-gain` and `dsp-tilt`'s `stage`, and
+  the dynamics' controls in words. The skeleton itself is futz's.
 - **Drive,** futz's first new effect, as `dsp-drive` (`../dexter-family/BRIEF-futz-drive.md`,
   steps D1 to D6, one a session). **D1 done 2026-12-19:** the four curves
   and their antiderivatives, and `fet::stage` on `offset_tanh`. **D2 done 2026-12-19:** the `Drive`

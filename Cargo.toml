@@ -40,6 +40,7 @@ dsp-delay = { path = "crates/dsp/delay" }
 dsp-drive = { path = "crates/dsp/drive" }
 dsp-dynamics = { path = "crates/dsp/dynamics" }
 dsp-eq = { path = "crates/dsp/eq" }
+dsp-gain = { path = "crates/dsp/gain" }
 dsp-hit = { path = "crates/dsp/hit" }
 dsp-mod = { path = "crates/dsp/mod" }
 dsp-resample = { path = "crates/dsp/resample" }
@@ -179,6 +180,10 @@ opt-level = 3
 [profile.dev.package.dsp-stft]
 opt-level = 3
 [profile.dev.package.dsp-svf]
+opt-level = 3
+[profile.dev.package.dsp-tilt]
+opt-level = 3
+[profile.dev.package.dsp-gain]
 opt-level = 3
 # ui-text's layout is held to Prose's, pixel for pixel, on hundreds of made-up pages.
 [profile.dev.package.ui-text]

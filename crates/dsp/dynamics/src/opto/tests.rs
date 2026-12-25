@@ -488,3 +488,13 @@ fn its_facts_hold() {
         }
     }
 }
+
+/// The words are for the control they're beside, and nothing else about it is changed.
+#[test]
+fn the_controls_in_words() {
+    dsp_control::check(controls_in_words()).unwrap();
+    for ((c, w), (id, words)) in controls().iter().zip(controls_in_words()).zip(WORDS) {
+        assert_eq!((c.id, c.id, words), (id, w.id, w.long));
+        assert_eq!((c.short, c.default, c.detent), (w.short, w.default, w.detent), "{id}");
+    }
+}
