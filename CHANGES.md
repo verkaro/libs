@@ -4,6 +4,14 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-26
+
+- `ui-paint`: **a fourth skin, `Skin::R8`** (Warren, 2026-12-26, from Dexter's page): a black reel-to-reel, its colours alone, in
+  `Skin::ALL` after `BLUES2`, so muntin's button goes `DARK`, `70s`, `BLUES2`, `R8` and round. **To do:** a test that goes round
+  `Skin::ALL` meets it at the tool's next check; for Dexter, drop the panel's own `skin::R8` and its `named`. A panel built before
+  this draws dark when muntin says `r8`. And the test that holds `BLUES2` to Dexter's page had looked in the wrong folder since
+  the move of 2026-12-13, and passed without comparing: it compares again, both skins, and nothing had drifted.
+
 ## 2026-12-24
 
 - `file-flac`: `Writer`, a 24-bit FLAC written a block at a time, for a sound too long to hold; closed, it's to the byte what

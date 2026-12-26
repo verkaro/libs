@@ -1,8 +1,8 @@
 //! The family's skins on the console (`../STYLE.md`, "Skins"; P9, 2026-11-13): dark and 70s,
 //! the two that matter most (Warren, 2026-11-08), as `ui-page`'s `page-kit.js` has them
 //! (`SKINS.dark`, `SKINS.seventies`), by the same names, and a test holds them to it. And
-//! blues2 (Warren, 2026-12-03), Dexter's page's, which `page-kit.js` hasn't: a test holds it
-//! to that page.
+//! blues2 (Warren, 2026-12-03) and R8 (Warren, 2026-12-26), Dexter's page's, which
+//! `page-kit.js` hasn't: a test holds them to that page.
 //!
 //! The suite's parts draw in the skin this thread has ([`skin`]), dark until a panel says
 //! otherwise ([`set_skin`]). Nothing here reads the environment by itself: a panel that hasn't
@@ -176,8 +176,42 @@ impl Skin {
         key: None,
     };
 
+    /// A black 1980s reel-to-reel, red readouts: Dexter's page's `r8`, its colours alone. The
+    /// deck it brings there, and that deck's colours, are Dexter's.
+    pub const R8: Skin = Skin {
+        name: "r8",
+        title: "R8",
+        page: hex("#050506"),
+        bg: hex("#050506"),
+        panel: hex("#1a1a1d"),
+        column: hex("#0f0f11"),
+        rule: hex("#3a3a3f"),
+        btn: hex("#2b2b2f"),
+        btn_hi: hex("#3d3d42"),
+        btn_edge: hex("#55555b"),
+        text: hex("#ecebe6"),
+        dim: hex("#a8a7a1"),
+        faint: hex("#6a6964"),
+        green: hex("#3ddc57"),
+        amber: hex("#ff8c1a"),
+        red: hex("#ff2b1c"),
+        lamp_off: hex("#4a4a50"),
+        well: hex("#0b0303"),
+        readout: hex("#ff3324"),
+        ghost: hex("#2b2b2f"),
+        on_red: hex("#140605"),
+        arm_text: hex("#ff7a52"),
+        arm_idle: hex("#8c8b86"),
+        tape: hex("#3ddc57"),
+        overlay: hex("#070708"),
+        menu: hex("#232327"),
+        lit: [hex("#3ddc57"), hex("#ff8c1a"), hex("#ff2b1c")],
+        unlit: [hex("#0e2412"), hex("#2c1905"), hex("#300d09")],
+        key: None,
+    };
+
     /// The skins on the console, in the order a button goes round them.
-    pub const ALL: [&'static Skin; 3] = [&Skin::DARK, &Skin::SEVENTIES, &Skin::BLUES2];
+    pub const ALL: [&'static Skin; 4] = [&Skin::DARK, &Skin::SEVENTIES, &Skin::BLUES2, &Skin::R8];
 
     /// A skin by the page's name for it.
     pub fn named(name: &str) -> Option<&'static Skin> {
@@ -316,8 +350,8 @@ mod tests {
     }
 
     /// Each of `skins` against its block in `js`: every solid colour of the page's, the same;
-    /// the key colours; the meters' bands. `tile` and `menuHi` aren't on the console yet, and
-    /// `accent` and `send` are Dexter's deck's own.
+    /// the key colours; the meters' bands. `tile` and `menuHi` aren't on the console yet;
+    /// `accent` and `send`, and the colours in R8's `deck` block, are Dexter's deck's own.
     fn held_to(js: &str, skins: &[&Skin]) {
         for s in skins {
             let body = block(js, s.name);
@@ -328,6 +362,13 @@ mod tests {
                     (format!("{}{}", &body[..at], &body[end..]), Some(&body[at + 6..end - 1]))
                 }
                 None => (body.to_string(), None),
+            };
+            let outer = match outer.find("deck: {") {
+                Some(at) => {
+                    let end = at + outer[at..].find('}').expect("the deck's end") + 1;
+                    format!("{}{}", &outer[..at], &outer[end..])
+                }
+                None => outer,
             };
             let page: Vec<_> = pairs(&outer)
                 .into_iter()
@@ -356,12 +397,12 @@ mod tests {
         }
     }
 
-    /// A file beside this repository, in the family folder, if it's there.
+    /// A file in the audio family's folder, beside this repository, if it's there.
     fn beside(path: &str) -> Option<String> {
-        let at = format!("{}/../../../../{path}", env!("CARGO_MANIFEST_DIR"));
+        let at = format!("{}/../../../../dexter-family/{path}", env!("CARGO_MANIFEST_DIR"));
         let read = std::fs::read_to_string(at).ok();
         if read.is_none() {
-            eprintln!("no {path} beside this repository: not compared");
+            eprintln!("no {path} in dexter-family beside this repository: not compared");
         }
         read
     }
@@ -373,11 +414,11 @@ mod tests {
         held_to(&js, &[&Skin::DARK, &Skin::SEVENTIES]);
     }
 
-    /// blues2's one home is Dexter's page, until `page-kit.js` has it.
+    /// blues2's and R8's one home is Dexter's page, until `page-kit.js` has them.
     #[test]
-    fn blues2_as_dexters_page() {
+    fn blues2_and_r8_as_dexters_page() {
         if let Some(page) = beside("dexter/crates/server/page/index.html") {
-            held_to(&page, &[&Skin::BLUES2]);
+            held_to(&page, &[&Skin::BLUES2, &Skin::R8]);
         }
     }
 
@@ -397,7 +438,9 @@ mod tests {
         assert_eq!(Skin::named("studio"), None);
         assert_eq!(Skin::DARK.next(), &Skin::SEVENTIES);
         assert_eq!(Skin::SEVENTIES.next(), &Skin::BLUES2);
-        assert_eq!(Skin::BLUES2.next(), &Skin::DARK);
+        assert_eq!(Skin::BLUES2.next(), &Skin::R8);
+        assert_eq!(Skin::R8.next(), &Skin::DARK);
+        assert_eq!(Skin::named("r8"), Some(&Skin::R8));
         assert_eq!(Skin::named("blues2"), Some(&Skin::BLUES2));
         assert_eq!(Skin::BLUES2.on_key(Skin::BLUES2.text), Skin::BLUES2.text);
         let s = &Skin::SEVENTIES;
@@ -421,6 +464,7 @@ mod tests {
         assert_eq!(r(0xffffff, 0), 21.0);
         assert_eq!(d.ground(), d.panel);
         assert_eq!(Skin::BLUES2.ground(), Skin::BLUES2.panel);
+        assert_eq!(Skin::R8.ground(), Skin::R8.panel);
         assert_eq!(s.ground(), s.column);
         for k in Skin::ALL {
             assert!(contrast(k.amber, k.ground()) >= 4.5, "{}", k.name);
