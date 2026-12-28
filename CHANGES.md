@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-28
 
+- `ui-page`: **the page's command bar takes a whole line** too, `kitBar.line(options, done)`, for Dexter's page. It does as
+  `ui-panel`'s `Bar::line` does, both held to `testdata/bar-line.txt`: Enter gives `done(text)` the line as it stands, and the
+  bar waits for `close()`, `refuse(why)`, `ask(said, yes)` or `which(said, lines)`. An option gains `writes` and `more`. A text
+  box can do the typing, for a tablet (`typed`, `value`), and lines are remembered (`history`, `remember`). The uses it had act
+  and draw as they did. Nothing for a tool to do.
 - `ui-page`: the command bar is a script of its own, `ui_page::BAR` (`bar.js`), for a page that draws for itself: it says what
   with, once, by `kitBar.on({ ctx, C, rrect, text, key, hit, hits })`. For Dexter's page. `ui_page::JS` has the kit and the
   bar as it did, the bar already told, and it acts and draws as it did. Nothing for a tool on `JS` to do; one that reads

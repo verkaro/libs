@@ -179,6 +179,18 @@ fn options_that_come_late_keep_what_is_typed() {
 }
 
 #[test]
+fn of_two_whole_names_the_longest() {
+    let mut two = vec![Opt::new("ad", ""), Opt::level("ad 1", vec![Opt::new("kick", "")])];
+    for _ in 0..2 {
+        let mut b = Bar::new();
+        b.line(two.clone(), "line");
+        press(&mut b, "ad 1 ");
+        assert!(matches!(&b.s, Some(Use::Line(l)) if offers(l) == ["kick"]));
+        two.reverse();
+    }
+}
+
+#[test]
 fn an_answer_that_comes_after_esc_opens_nothing() {
     let mut b = Bar::new();
     b.line(some(), "line");

@@ -387,10 +387,10 @@ bar", ignoring a click just after a level opens and how many levels, are settled
 Both are still drafts, not yet Warren's decision: the first is in use on BRR, and the second is
 guidance only, not enforced by the kit.
 
-### Planned: a bar that takes a whole line (for Dexter; 2026-12-27)
+### Planned: a bar that takes a whole line (for Dexter; 2026-12-27; done 2026-12-28)
 
-**The panel's half is built, and `bar.js` split out (2026-12-28), commits 1 and 2 below. Start at commit 3, `line` in
-`bar.js`.** Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
+**Done 2026-12-28: both halves are built, and both families' checks passed with `--slow` before the push.** Nothing is
+left here; Dexter's own step 2, its pin, is next. Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
 section 8): the bar's part, on the panel and on the page. Dexter's own steps come after it.
 Settled by Warren that day: Dexter's server reads the line, not the bar, and "No short word is accepted with
 ENTER unless there is no ambiguity". The design below is Claude's, for him to change. Read against the code
@@ -459,8 +459,11 @@ remembered lines.
 - **`ui_page::JS` stays the whole kit,** the two files joined, with the `on` call at the end. BRR, ducky, like110, Tape
   and moldymike serve that and change nothing. **`ui_page::BAR`** is `bar.js` alone, for Dexter.
 - **A text box can do the typing,** for a tablet's keyboard, whose letters don't all come as key presses.
-  `kitBar.typed(text, caret)` takes what the box holds. `kitBar.value()` gives it back after a Tab, a click or an
-  earlier line. Making the box is the page's, as Dexter's FIND does it.
+  `kitBar.typed(text, caret)` takes what the box holds. `kitBar.value()` gives `{ text, caret }` back after a Tab, a
+  click or an earlier line, and null when no line is being typed. Making the box is the page's, as Dexter's FIND does it.
+  A question is answered by a key or a tap on its `y`, never from the box: the page takes the box away for it.
+- **The page's calls** (2026-12-28) are `kitBar.line(options, done)`, `options`, `refuse`, `which`, `isWaiting`, `history`
+  and `remember`, as the panel's are, but that `done(text)` is given the line where the panel gets an `Act`.
 
 **One table holds both halves,** as `wave-view.txt` does for the waveform: `crates/ui/page/testdata/bar-line.txt`,
 a set of options, then keys pressed, and after each the text, what's dim, and what was handed over. Its head says how it's written. A unit
@@ -473,7 +476,7 @@ test in `ui-panel` reads it, and Falkon runs the same lines on the page.
    narrow bar; and all the tests there are, unchanged.
 2. **Built 2026-12-28. `bar.js` split out,** with nothing changed in what it does. Tests: `JS` still has all it had; a page with `C`,
    `ctx` and `hit` of its own loads `BAR` alone with no error, in Falkon; BRR's, ducky's, like110's, Tape's and moldymike's tests.
-3. **`line` in `bar.js`,** and the text box. Tests: the table again, in Falkon (`SUITE_PAGE_TEST=1`), and the box.
+3. **Built 2026-12-28. `line` in `bar.js`,** and the text box. Tests: the table again, in Falkon (`SUITE_PAGE_TEST=1`), and the box.
 4. **The README's entries and `CHANGES.md`'s line** (with 1 and 3, as each lands): added to, nothing for a tool to do.
    Then both families' `family.sh check libs`, with `--slow`, and the push.
 
