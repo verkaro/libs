@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-28
 
+- `ui-page`: the command bar is a script of its own, `ui_page::BAR` (`bar.js`), for a page that draws for itself: it says what
+  with, once, by `kitBar.on({ ctx, C, rrect, text, key, hit, hits })`. For Dexter's page. `ui_page::JS` has the kit and the
+  bar as it did, the bar already told, and it acts and draws as it did. Nothing for a tool on `JS` to do; one that reads
+  `page-kit.js` from this folder finds no bar in it.
 - `ui-paint`: `Skin::R8`'s readouts are neon blue, not red, and their well goes with them, as Dexter's page has had them since
   2026-12-27 (red is for warnings). Every panel in R8 shows it at its next build. Nothing to do.
 - `ui-panel`: **the command bar takes a whole line,** `Bar::line`, for Dexter (`PLAN.md`, "Planned: a bar that takes a whole

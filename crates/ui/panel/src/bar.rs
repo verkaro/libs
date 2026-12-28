@@ -1,5 +1,5 @@
 //! The command bar (`../STYLE.md`, "The command bar"): vi's command line along a panel's
-//! footer, in place of a pop-up. The panel's half of `kitBar` in `ui-page`'s `page-kit.js`,
+//! footer, in place of a pop-up. The panel's half of `kitBar` in `ui-page`'s `bar.js`,
 //! and it acts as that does.
 //!
 //! Five uses:

@@ -1,15 +1,11 @@
 //! The page's waveform in a browser: its window held to the table the panel's is
 //! (`testdata/wave-view.txt`), and `kitWave` drawn and its pixels looked at. Only with
-//! `SUITE_PAGE_TEST=1`: Falkon offscreen, driven by `tools/cdp.py`, with its home and every
-//! `XDG_` folder in a scratch of the test's own, and no display, nor the session's bus.
-//! `WAVE_SHOTS=DIR` keeps the screenshots, to look at.
+//! `SUITE_PAGE_TEST=1`: Falkon offscreen (`browser`). `WAVE_SHOTS=DIR` keeps the screenshots, to look at.
 
-use std::fs;
-use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+mod browser;
+
+use browser::{asked, eval, json, run};
+use std::path::PathBuf;
 
 const CASES: &str = include_str!("../testdata/wave-view.txt");
 
@@ -121,130 +117,33 @@ function wave(cases) {
 }
 "##;
 
-/// Falkon, ended by its own pid however the test ends.
-struct Browser(Child);
-
-impl Drop for Browser {
-    fn drop(&mut self) {
-        // SAFETY: a signal to our own child, by its pid.
-        unsafe { libc::kill(self.0.id() as i32, libc::SIGTERM) };
-        let t = Instant::now();
-        while t.elapsed() < Duration::from_secs(10) {
-            if self.0.try_wait().ok().flatten().is_some() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-fn folder(root: &Path, name: &str) -> PathBuf {
-    let d = root.join(name);
-    fs::create_dir_all(&d).unwrap();
-    fs::set_permissions(&d, fs::Permissions::from_mode(0o700)).unwrap();
-    d
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
-
 #[test]
 fn the_pages_window_and_waveform() {
-    if std::env::var_os("SUITE_PAGE_TEST").is_none() {
-        eprintln!("skipped: set SUITE_PAGE_TEST=1 to run it in Falkon, offscreen");
+    if !asked() {
         return;
     }
-    let root = std::env::temp_dir().join(format!("as-page-kit-wave-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let home = folder(&root, "home");
-    let shots = std::env::var_os("WAVE_SHOTS").map_or_else(|| folder(&root, "shots"), PathBuf::from);
-    let page = root.join("wave.html");
     // The kit as its own file, as a tool's server gives it: its first lines name the tag that
     // loads it, which would end a script it was written into.
-    fs::write(root.join("page-kit.js"), ui_page::JS).unwrap();
     let html = format!(
         "<!doctype html><meta charset=utf-8><body style=margin:0><canvas id=c></canvas>\
          <script>window.errors=[];onerror=(m,f,l)=>errors.push(m+' line '+l)</script>\
          <script src=page-kit.js></script><script>{RUN}</script>"
     );
-    fs::write(&page, html).unwrap();
-    let url = format!("file://{}", page.display());
-    let port = free_port();
-    let falkon = Command::new("falkon")
-        .args(["--no-remote", "--private-browsing", &url])
-        .env_remove("DISPLAY")
-        .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DBUS_SESSION_BUS_ADDRESS")
-        .env("HOME", &home)
-        .env("XDG_CONFIG_HOME", folder(&root, "config"))
-        .env("XDG_CACHE_HOME", folder(&root, "cache"))
-        .env("XDG_DATA_HOME", folder(&root, "data"))
-        .env("XDG_STATE_HOME", folder(&root, "state"))
-        .env("XDG_RUNTIME_DIR", folder(&root, "run"))
-        .env("QT_QPA_PLATFORM", "offscreen")
-        .env("QTWEBENGINE_REMOTE_DEBUGGING", port.to_string())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("falkon is installed");
-    let _falkon = Browser(falkon);
-    let t = Instant::now();
-    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
-        assert!(t.elapsed() < Duration::from_secs(30), "Falkon didn't open its debugging port");
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    std::thread::sleep(Duration::from_secs(3));
-
     let cases = format!(
         "(() => {{ try {{ return wave({}); }} catch (e) {{ return 'threw ' + e + ' / ' + errors.join('; '); }} }})()",
         json(CASES)
     );
     let steps = [
-        format!("[\"nav\", {url:?}]"),
-        format!("[\"eval\", {}]", json(&cases)),
+        "[\"nav\", \"{root}/wave.html\"]".into(),
+        eval(&cases),
         "[\"size\", 840, 220]".into(),
-        "[\"eval\", \"shown('dark')\"]".into(),
+        eval("shown('dark')"),
         "[\"shot\", \"wave-dark\"]".into(),
-        "[\"eval\", \"shown('seventies')\"]".into(),
+        eval("shown('seventies')"),
         "[\"shot\", \"wave-seventies\"]".into(),
     ];
-    let script = root.join("steps.json");
-    fs::write(&script, format!("[{}]", steps.join(","))).unwrap();
-    let cdp = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tools/cdp.py");
-    let out = Command::new("timeout")
-        .args(["60", "python3", "-I", cdp, &port.to_string()])
-        .arg(&script)
-        .arg(&shots)
-        .output()
-        .expect("python3");
-    let said = String::from_utf8_lossy(&out.stdout);
+    let files = [("wave.html", html.as_str()), ("page-kit.js", ui_page::JS)];
+    let said = run("wave", &files, &steps, std::env::var_os("WAVE_SHOTS").map(PathBuf::from));
     let held = CASES.lines().filter(|l| l.starts_with("open ") || l.starts_with("follow ")).count();
-    assert!(
-        out.status.success() && said.contains(&format!("held {held}; wrong 0")),
-        "{said}\n{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(shots.join("wave-seventies.png").exists(), "{said}");
-    let _ = fs::remove_dir_all(&root);
-}
-
-/// A string as JSON writes it.
-fn json(s: &str) -> String {
-    let mut out = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 32 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+    assert!(said.contains(&format!("held {held}; wrong 0")), "{said}");
 }

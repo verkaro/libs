@@ -436,8 +436,9 @@ debi's engine, made the family's on 2026-12-14 (Warren) so that till's work on i
 ### ui: what a person sees: the page's kit and meters, and the front panel on the screen or in Wayland
 
 - `ui-meter`: the LED ladders' ballistics.
-- `ui-page`: the skins and drawing as one script the page loads, with the waveform among it
-  (`kitWave`, its window following a mark). `tools/cdp.py` drives a page in Falkon offscreen, for its tests.
+- `ui-page`: the skins and drawing as one script the page loads (`JS`), with the waveform among it
+  (`kitWave`, its window following a mark) and the command bar (`kitBar`), which is also a script of its own (`BAR`) for a page
+  that draws for itself and tells it what with (`kitBar.on`). `tools/cdp.py` drives a page in Falkon offscreen, for its tests.
 - `ui-keys`: every keyboard under `/dev/input`, read with evdev, optionally grabbed so the keys
   reach the panel alone. Press, repeat and release, the modifiers, and the character on a US
   layout. A keyboard is grabbed only once no key is down on it: grabbed between a press and its
@@ -534,7 +535,7 @@ SUITE_JACK_TEST=1 cargo test -p jack-play --test dummy   # on a dummy JACK of it
 SUITE_JACK_TEST=1 cargo test -p jack-transport --test dummy     # likewise
 SUITE_JACK_TEST=1 cargo test -p jack-record --test dummy    # likewise
 SUITE_JACK_TEST=1 cargo test -p analyze-bench --test dummy           # likewise
-SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave         # in Falkon offscreen, scratch HOME
+SUITE_PAGE_TEST=1 cargo test -p ui-page                      # in Falkon offscreen, scratch HOME
 ```
 
 Building needs JACK2's dev package, `libjack-jackd2-dev`, and a C compiler for the SQLite built

@@ -389,7 +389,8 @@ guidance only, not enforced by the kit.
 
 ### Planned: a bar that takes a whole line (for Dexter; 2026-12-27)
 
-**The panel's half is built (2026-12-28), commit 1 below. Start at commit 2, `bar.js`.** Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
+**The panel's half is built, and `bar.js` split out (2026-12-28), commits 1 and 2 below. Start at commit 3, `line` in
+`bar.js`.** Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
 section 8): the bar's part, on the panel and on the page. Dexter's own steps come after it.
 Settled by Warren that day: Dexter's server reads the line, not the bar, and "No short word is accepted with
 ENTER unless there is no ambiguity". The design below is Claude's, for him to change. Read against the code
@@ -453,7 +454,8 @@ remembered lines.
 - **It's told what to draw with,** once, by `kitBar.on({...})`: the canvas's context, the colours, `rrect`, `text`,
   `key`, `hit` and the hit list. Today it finds those seven by their names. Dexter's page has a `hit` of its own that
   does something else, and `C` and `ctx` already. The context is given as a function, `() => ctx` (2026-12-28): the
-  kit's is null until `kitCanvas`, after the script has loaded.
+  kit's is null until `kitCanvas`, after the script has loaded. So is the hit list, `hits: () => HITS`: Dexter's page
+  makes a new one each draw.
 - **`ui_page::JS` stays the whole kit,** the two files joined, with the `on` call at the end. BRR, ducky, like110, Tape
   and moldymike serve that and change nothing. **`ui_page::BAR`** is `bar.js` alone, for Dexter.
 - **A text box can do the typing,** for a tablet's keyboard, whose letters don't all come as key presses.
@@ -469,7 +471,7 @@ test in `ui-panel` reads it, and Falkon runs the same lines on the page.
 1. **Built 2026-12-28. The table, and `line` in `ui_panel::bar`,** with `which`, `refuse` in this use, and the drawing. Tests: the
    table; a short word that fits several, never finished; the wait, with keys taken and Esc leaving; the
    narrow bar; and all the tests there are, unchanged.
-2. **`bar.js` split out,** with nothing changed in what it does. Tests: `JS` still has all it had; a page with `C`,
+2. **Built 2026-12-28. `bar.js` split out,** with nothing changed in what it does. Tests: `JS` still has all it had; a page with `C`,
    `ctx` and `hit` of its own loads `BAR` alone with no error, in Falkon; BRR's, ducky's, like110's, Tape's and moldymike's tests.
 3. **`line` in `bar.js`,** and the text box. Tests: the table again, in Falkon (`SUITE_PAGE_TEST=1`), and the box.
 4. **The README's entries and `CHANGES.md`'s line** (with 1 and 3, as each lands): added to, nothing for a tool to do.

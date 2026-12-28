@@ -38,7 +38,7 @@ BLESS=1 cargo test -p file-wav reference_files              # rewrites testdata/
 BLESS=1 cargo test -p db-serve --test server                # its golden files: with a protocol change only
 SUITE_JACK_TEST=1 cargo test -p jack-play --test dummy   # also jack-transport, jack-record, jack-server, analyze-bench; jack-bay's is --test live
 python3 -I tools/cdp.py                                   # drives a page in Falkon offscreen (ui-page, tools' page tests)
-SUITE_PAGE_TEST=1 cargo test -p ui-page --test wave   # the page's waveform, in Falkon offscreen
+SUITE_PAGE_TEST=1 cargo test -p ui-page   # the page's waveform and command bar, in Falkon offscreen
 ```
 
 Building needs JACK2's dev package (`libjack-jackd2-dev`) and a C compiler (`db-core`'s SQLite);
