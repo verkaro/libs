@@ -176,7 +176,7 @@ impl Skin {
         key: None,
     };
 
-    /// A black 1980s reel-to-reel, red readouts: Dexter's page's `r8`, its colours alone. The
+    /// A black 1980s reel-to-reel, blue readouts: Dexter's page's `r8`, its colours alone. The
     /// deck it brings there, and that deck's colours, are Dexter's.
     pub const R8: Skin = Skin {
         name: "r8",
@@ -196,8 +196,8 @@ impl Skin {
         amber: hex("#ff8c1a"),
         red: hex("#ff2b1c"),
         lamp_off: hex("#4a4a50"),
-        well: hex("#0b0303"),
-        readout: hex("#ff3324"),
+        well: hex("#04090c"),
+        readout: hex("#2fd4ff"),
         ghost: hex("#2b2b2f"),
         on_red: hex("#140605"),
         arm_text: hex("#ff7a52"),

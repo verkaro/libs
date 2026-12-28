@@ -4,6 +4,11 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-28
+
+- `ui-paint`: `Skin::R8`'s readouts are neon blue, not red, and their well goes with them, as Dexter's page has had them since
+  2026-12-27 (red is for warnings). Every panel in R8 shows it at its next build. Nothing to do.
+
 ## 2026-12-26
 
 - `ui-paint`: **a fourth skin, `Skin::R8`** (Warren, 2026-12-26, from Dexter's page): a black reel-to-reel, its colours alone, in
