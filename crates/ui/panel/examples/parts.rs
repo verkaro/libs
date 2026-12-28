@@ -22,7 +22,7 @@ use ui_panel::snapshot::keys_of;
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let path = args.next().ok_or("parts PNG [WxH] [skin]")?;
-    let size = args.next().unwrap_or("1400x2190".into());
+    let size = args.next().unwrap_or("1400x2350".into());
     let (w, h) = size.split_once('x').ok_or("the size is WxH")?;
     let (w, h): (usize, usize) = (w.parse().map_err(|_| "W")?, h.parse().map_err(|_| "H")?);
     if let Some(name) = args.next() {
@@ -123,14 +123,14 @@ fn prose(pen: &mut Pen, hits: &mut Hits) {
     }
 }
 
-/// Every part, in the thread's skin, on a 1400 × 2190 canvas fitted to `sf`; the keys over them
+/// Every part, in the thread's skin, on a 1400 × 2350 canvas fitted to `sf`; the keys over them
 /// with `keys`.
 pub fn draw(sf: &mut Surface, fonts: &Fonts, keys: bool) -> Result<(), String> {
     sf.clear(skin().page);
-    let v = View::fit(1400, 2190, sf.w, sf.h);
+    let v = View::fit(1400, 2350, sf.w, sf.h);
     let mut pen = Pen { sf, fonts, v };
     let mut hits = Hits::new();
-    pen.fill(Rect::new(0, 0, 1400, 2190), skin().bg);
+    pen.fill(Rect::new(0, 0, 1400, 2350), skin().bg);
 
     // A list, the hand on it.
     pen.fill(Rect::new(10, 10, 560, 400), skin().panel);
@@ -285,6 +285,32 @@ pub fn draw(sf: &mut Surface, fonts: &Fonts, keys: bool) -> Result<(), String> {
             Rect::new(10, 670 + 31 * i as i32, 1380, 26),
             "?  the keys     :  what this screen does",
         );
+    }
+
+    // A whole line, along the bottom: nothing typed, one ending that fits, words of one's own to
+    // come, refused, and which of several, with Tab on the second.
+    let track = |n: &str, name: &str| Opt::level(name, vec![Opt::new("off", "")]).writes(n).more("dB");
+    let words = vec![
+        Opt::new("patch", "").faint(true),
+        Opt::level("level", vec![track("1", "1 kick in"), track("5", "5 lead vox")]),
+        Opt::new("rearm", ""),
+        Opt::new("remute", ""),
+    ];
+    let typed = ["", "lev", "level 5 ", "take 9{enter}", "level vox -6{enter}"];
+    let mut lines: [Bar; 5] = std::array::from_fn(|_| Bar::new());
+    for (bar, keys) in lines.iter_mut().zip(typed) {
+        bar.line(words.clone(), "line");
+        for k in keys_of(keys).map_err(|e| e.to_string())? {
+            bar.key(&k);
+        }
+    }
+    lines[3].refuse("no take 9");
+    lines[4].which("vox matches several", vec!["level lead vox -6".into(), "level vox dbl -6".into()]);
+    for k in keys_of("{tab}{tab}").map_err(|e| e.to_string())? {
+        lines[4].key(&k);
+    }
+    for (i, bar) in lines.iter().enumerate() {
+        bar.draw(&mut pen, &mut hits, Rect::new(10, 2190 + 31 * i as i32, 1380, 26), "");
     }
 
     // The sheet: a source picked, one destination fed, a line staged to a speaker.

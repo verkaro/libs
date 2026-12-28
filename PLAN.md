@@ -389,10 +389,11 @@ guidance only, not enforced by the kit.
 
 ### Planned: a bar that takes a whole line (for Dexter; 2026-12-27)
 
-**Not built. Start here.** Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
+**The panel's half is built (2026-12-28), commit 1 below. Start at commit 2, `bar.js`.** Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
 section 8): the bar's part, on the panel and on the page. Dexter's own steps come after it.
 Settled by Warren that day: Dexter's server reads the line, not the bar, and "No short word is accepted with
-ENTER unless there is no ambiguity". The design below is Claude's, for him to change.
+ENTER unless there is no ambiguity". The design below is Claude's, for him to change. Read against the code
+and gone over 2026-12-28 (Warren: "write the fixes into PLAN.md and build commit 1"); what that added says so.
 
 **What's wanted.** A new use beside the four the bar has, called `line`. `ask`, `offer`, `type_in`, `choose`
 and `choose_or` stay as they are, and so does every tool on them.
@@ -405,6 +406,15 @@ options show is worked out from the text each time, by walking down the options 
   the option `ad 3` writes `ad 3 >`, and `1 kick in` writes `1`. Empty means the name.
 - **A click, or Tab, writes the option in.** Tab goes through those that fit, and round.
 - **An option clicked with no level under it** sends the line. One with a level shows the level.
+- **Words that are in no list** (2026-12-28): `Opt` gains `more` too, a hint such as `dB` or `text`. Clicked, an
+  option with one writes itself in, shows the hint faint, and waits. Without it, clicking `level` and then `5` would
+  send `level 5` with no dB, and `note`, `3` would ask to take the note off.
+- **An option is whole** once what it writes is there, with a space after or nothing (2026-12-28). So `take` is whole
+  though `takes` begins with it, and `1` beside `10`.
+- **Tab goes round from the letters it began with** (2026-12-28), or once `patch` is written in only `patch` would
+  fit. Where one alone fits, it's written with its space, so the next Tab is at the next level.
+- **The options can come late** (2026-12-28): `options(...)` gives an open line others, keeping what's typed. Dexter
+  asks its server for them when `:` opens the bar.
 
 | Key | Does |
 |---|---|
@@ -417,7 +427,9 @@ options show is worked out from the text each time, by walking down the options 
 | Left, right, Home, End, Delete | Move and mend, since the line is a `Line` |
 
 - **The dim ending** shows only when one name fits. With several, nothing is shown dim: Tab says them.
-- **A faint option can be sent.** The tool refuses it with its reason, which says more than `not now`.
+- **A faint option can be sent,** a faint level too, which doesn't open. The tool refuses it with its reason, which
+  says more than `not now`.
+- **A click elsewhere leaves the line,** as it does one from `type_in` (2026-12-28).
 
 **After Enter the bar waits, still open,** for the tool's answer, taking the keys meanwhile. If it closed and
 opened again, a key pressed between would reach the recorder. Esc leaves without waiting. The tool then says one of:
@@ -426,10 +438,11 @@ opened again, a key pressed between would reach the recorder. Esc leaves without
 |---|---|
 | `close()` | Closes: it's done, or it went wrong in a way only the footer can say |
 | `refuse(why)` | Keeps the line, to mend, with why in red until the next key |
-| `ask(said, id)` | Asks, as now |
+| `ask(said, id)` | Asks, as now. After `y` it waits again with the line kept, since the tool may still say no, or ask again (2026-12-28). Anything else lets it go |
 | `which(said, lines)` | Says what it couldn't tell, and Tab goes through whole lines to send in place of it |
 
-How long to wait is the tool's: Dexter's clients close it with `no answer` after 3 s.
+How long to wait is the tool's: Dexter's clients close it with `no answer` after 3 s. `is_waiting()` says whether an
+answer is still wanted, so one that comes after Esc opens nothing.
 
 **No new `Act`.** Fourteen files in both families match on it. A line comes back as `Act::Typed`, with the id
 given to `line`.
@@ -439,24 +452,25 @@ remembered lines.
 
 - **It's told what to draw with,** once, by `kitBar.on({...})`: the canvas's context, the colours, `rrect`, `text`,
   `key`, `hit` and the hit list. Today it finds those seven by their names. Dexter's page has a `hit` of its own that
-  does something else, and `C` and `ctx` already.
-- **`ui_page::JS` stays the whole kit,** the two files joined, with the `on` call at the end. BRR, ducky and like110
-  serve that and change nothing. **`ui_page::BAR`** is `bar.js` alone, for Dexter.
+  does something else, and `C` and `ctx` already. The context is given as a function, `() => ctx` (2026-12-28): the
+  kit's is null until `kitCanvas`, after the script has loaded.
+- **`ui_page::JS` stays the whole kit,** the two files joined, with the `on` call at the end. BRR, ducky, like110, Tape
+  and moldymike serve that and change nothing. **`ui_page::BAR`** is `bar.js` alone, for Dexter.
 - **A text box can do the typing,** for a tablet's keyboard, whose letters don't all come as key presses.
   `kitBar.typed(text, caret)` takes what the box holds. `kitBar.value()` gives it back after a Tab, a click or an
   earlier line. Making the box is the page's, as Dexter's FIND does it.
 
 **One table holds both halves,** as `wave-view.txt` does for the waveform: `crates/ui/page/testdata/bar-line.txt`,
-a set of options, then keys pressed, and after each the text, what's dim, and what was handed over. A unit
+a set of options, then keys pressed, and after each the text, what's dim, and what was handed over. Its head says how it's written. A unit
 test in `ui-panel` reads it, and Falkon runs the same lines on the page.
 
 **In order, a commit each:**
 
-1. **The table, and `line` in `ui_panel::bar`,** with `which`, `refuse` in this use, and the drawing. Tests: the
+1. **Built 2026-12-28. The table, and `line` in `ui_panel::bar`,** with `which`, `refuse` in this use, and the drawing. Tests: the
    table; a short word that fits several, never finished; the wait, with keys taken and Esc leaving; the
    narrow bar; and all the tests there are, unchanged.
 2. **`bar.js` split out,** with nothing changed in what it does. Tests: `JS` still has all it had; a page with `C`,
-   `ctx` and `hit` of its own loads `BAR` alone with no error, in Falkon; BRR's, ducky's and like110's tests.
+   `ctx` and `hit` of its own loads `BAR` alone with no error, in Falkon; BRR's, ducky's, like110's, Tape's and moldymike's tests.
 3. **`line` in `bar.js`,** and the text box. Tests: the table again, in Falkon (`SUITE_PAGE_TEST=1`), and the box.
 4. **The README's entries and `CHANGES.md`'s line** (with 1 and 3, as each lands): added to, nothing for a tool to do.
    Then both families' `family.sh check libs`, with `--slow`, and the push.

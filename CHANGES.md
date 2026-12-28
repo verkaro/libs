@@ -8,6 +8,11 @@ the git log.
 
 - `ui-paint`: `Skin::R8`'s readouts are neon blue, not red, and their well goes with them, as Dexter's page has had them since
   2026-12-27 (red is for warnings). Every panel in R8 shows it at its next build. Nothing to do.
+- `ui-panel`: **the command bar takes a whole line,** `Bar::line`, for Dexter (`PLAN.md`, "Planned: a bar that takes a whole
+  line"). The options write themselves into one line of text; Enter gives it as it stands (`Act::Typed`), a short word never
+  finished, and the bar waits, open, for `close`, `refuse`, `ask` or `which`. `Bar::options` gives an open line others, and
+  `is_waiting` says whether an answer is still wanted. `Opt` gains `writes` and `more`, so one built field by field needs
+  `..Opt::default()`; none is. The other uses act and draw as they did. Added to; nothing to do. The page's half isn't built yet.
 
 ## 2026-12-26
 

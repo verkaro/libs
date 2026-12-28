@@ -1,0 +1,234 @@
+# The command bar's `line`, a whole line typed (PLAN.md, "Planned: a bar that takes a whole line"),
+# as a table both halves are held to: ui-panel's `Bar`, and `kitBar` when it has `line`.
+#
+# Under `options`, one a line, a level's own set in two spaces under it:
+#   NAME = WRITES : MORE !
+# `= WRITES` is what goes in the line when it isn't the name, `: MORE` the hint for words that are
+# in no list, and `!` one that's faint. Each may be left out.
+#
+# `case` opens a new bar on those options, with no lines remembered. Then a step a line: what's
+# done, and what the bar is after it.
+#   press "KEYS"             `{tab}` and so on, as `--keys` has them; `{back}` is Shift+Tab
+#   click "NAME"             a click on what's offered by that name
+#   elsewhere                a click off the bar
+#   refuse "WHY"             the tool's answers
+#   which "SAID" "LINE"...
+#   ask "SAID" "ID"
+# After it, what's so. `closed`, `asks` and `waits` are said when they are, and left out mean not;
+# so are `dim` and `sent`.
+#   line "TEXT"              the line, spaces and all
+#   dim "REST"               the ending shown after it
+#   sent "TEXT"              handed to the tool
+#   did "ID"                 a question answered `y`
+#   offers "NAME"...         what's shown to click, in order: checked only where it's said, and
+#                            `offers` with nothing after it is none
+#   hint "MORE"              checked where it's said
+#   at N                     the caret, checked where it's said
+
+options
+patch
+  ad 1 = ad 1 >
+    1 kick in = 1
+    2 snare = 2
+    10 vox = 10
+  ad 3 = ad 3 >
+    1 kick in = 1
+    2 snare = 2
+    10 vox = 10
+  ad 10 = ad 10 >
+    1 kick in = 1
+take
+  1
+  4
+takes
+rearm
+remute
+note
+  3 : text
+level
+  1 kick in = 1 : dB
+    off
+  2 snare = 2 : dB
+    off
+undo
+apply !
+scene !
+  3
+
+case a line typed whole is handed over as it stands, and the bar waits
+press "patch AD 3 > 1" line "patch AD 3 > 1"
+press "{enter}" line "patch AD 3 > 1" sent "patch AD 3 > 1" waits
+# The keys are taken meanwhile and do nothing.
+press "s {tab}{up}{enter}" line "patch AD 3 > 1" waits
+click "patch" line "patch AD 3 > 1" waits
+elsewhere line "patch AD 3 > 1" waits
+press "{esc}" closed
+
+case nothing typed, nothing done
+press "{enter}" line "" offers "patch" "take" "takes" "rearm" "remute" "note" "level" "undo" "apply" "scene"
+press "  {enter}" line "  "
+press "{backspace}{backspace}{backspace}" line ""
+press "{esc}" closed
+
+case the ending is dim only when one fits
+press "p" line "p" dim "atch" offers
+press "{backspace}re" line "re"
+press "m" line "rem" dim "ute"
+press "{backspace}{backspace}{backspace}ta" line "ta"
+press "ke" line "take"
+press "s" line "takes"
+press "x" line "takesx"
+press "{backspace}{backspace} 4" line "take 4"
+
+case what's dim is what the option writes, as it's typed
+press "patch AD 3" line "patch AD 3" dim " >"
+press "{backspace}1" line "patch AD 1"
+press "0" line "patch AD 10" dim " >"
+
+case only at the end of the line
+press "und" line "und" dim "o" at 3
+press "{left}" line "und" at 2
+press "{end}" line "und" dim "o" at 3
+
+case a short word is never finished by Enter, one fitting or several
+press "re{enter}" line "re" sent "re" waits
+which "re matches several" "rearm" "remute" line "re" offers "rearm" "remute"
+press "{tab}" line "rearm" offers "rearm" "remute"
+press "{tab}" line "remute"
+press "{tab}" line "rearm"
+press "{back}" line "remute"
+press "{enter}" line "remute" sent "remute" waits
+
+case one fitting isn't finished either
+press "und{enter}" line "und" sent "und" waits
+
+case a line from which, clicked, is sent
+press "level vox -6{enter}" line "level vox -6" sent "level vox -6" waits
+which "vox matches several" "level lead vox -6" "level vox dbl -6" line "level vox -6" offers "level lead vox -6" "level vox dbl -6"
+click "level vox dbl -6" line "level vox dbl -6" sent "level vox dbl -6" waits
+
+case a line from which goes as it is, a level's name too
+press "tak{enter}" line "tak" sent "tak" waits
+which "tak matches several" "take" "takes" line "tak"
+press "{tab}{enter}" line "take" sent "take" waits
+
+case typing on lets the lines go
+press "re{enter}" line "re" sent "re" waits
+which "re matches several" "rearm" "remute" line "re"
+press "a" line "rea" dim "rm" offers
+
+case Enter after a level's whole name opens it, and again hands it over
+press "patch" line "patch" offers
+press "{enter}" line "patch " offers "ad 1" "ad 3" "ad 10"
+press "ad 3{enter}" line "patch ad 3 > " offers "1 kick in" "2 snare" "10 vox"
+press "1{enter}" line "patch ad 3 > 1" sent "patch ad 3 > 1" waits
+
+case a whole name another begins with is whole
+press "take{enter}" line "take " offers "1" "4"
+press "{enter}" line "take " sent "take" waits
+
+case and what a level writes, typed to its end
+press "Patch Ad 1 >{enter}" line "Patch ad 1 > " offers "1 kick in" "2 snare" "10 vox"
+
+case a click writes it in, and the last one sends
+click "patch" line "patch " offers "ad 1" "ad 3" "ad 10"
+click "ad 3" line "patch ad 3 > " offers "1 kick in" "2 snare" "10 vox"
+click "1 kick in" line "patch ad 3 > 1" sent "patch ad 3 > 1" waits
+
+case a click where there's more to type waits for it
+click "note" line "note " offers "3" hint ""
+click "3" line "note 3 " offers hint "text"
+press "chorus 2" line "note 3 chorus 2" hint ""
+press "{enter}" line "note 3 chorus 2" sent "note 3 chorus 2" waits
+
+case the words and the options both
+click "level" line "level "
+click "1 kick in" line "level 1 " offers "off" hint "dB"
+press "-6{enter}" line "level 1 -6" sent "level 1 -6" waits
+
+case with more to type and no level, Enter still hands it over
+press "note 3{enter}" line "note 3" sent "note 3" waits
+
+case Tab goes through those that fit, and round
+press "re{tab}" line "rearm" offers "rearm" "remute"
+press "{tab}" line "remute" offers "rearm" "remute"
+press "{tab}" line "rearm"
+press "{back}{back}" line "rearm"
+press "{enter}" line "rearm" sent "rearm" waits
+
+case with nothing typed Tab goes through them all
+press "{tab}" line "patch"
+press "{tab}{tab}" line "takes"
+press "{back}" line "take"
+press "{enter}" line "take " offers "1" "4"
+press "{tab}" line "take 1"
+press "{tab}" line "take 4"
+press "{tab}" line "take 1"
+
+case where one fits it's written with its space, and Tab goes on
+press "pa{tab}" line "patch " offers "ad 1" "ad 3" "ad 10"
+press "{tab}{tab}" line "patch ad 3 >"
+press " {tab}" line "patch ad 3 > 1"
+press "{tab}" line "patch ad 3 > 2"
+
+case with nothing under it, no space
+press "und{tab}" line "undo"
+press "{enter}" line "undo" sent "undo" waits
+
+case Tab where nothing fits
+press "zz{tab}" line "zz"
+
+case typing after Tab goes on from what it wrote
+press "{tab} ad 3" line "patch ad 3" dim " >"
+
+case Esc takes back the letters, then an option at a time, then closes
+press "patch ad 3 > 1" line "patch ad 3 > 1"
+press "{esc}" line "patch ad 3 > "
+press "{esc}" line "patch "
+press "{esc}" line ""
+press "{esc}" closed
+
+case Esc after a click
+click "patch" line "patch "
+press "{esc}" line "" offers "patch" "take" "takes" "rearm" "remute" "note" "level" "undo" "apply" "scene"
+
+case refused, the line is kept to mend
+press "take 9{enter}" line "take 9" sent "take 9" waits
+refuse "no take 9" line "take 9"
+press "{backspace}4{enter}" line "take 4" sent "take 4" waits
+
+case what's faint is sent, and a faint level doesn't open
+press "apply{enter}" line "apply" sent "apply" waits
+refuse "nothing is staged" line "apply"
+press "{esc}" line ""
+click "scene" line "scene" sent "scene" waits
+refuse "no project is open" line "scene"
+press "{enter}" line "scene" sent "scene" waits
+
+case a question, answered, waits again with the line
+press "patch ad 3 > 1{enter}" line "patch ad 3 > 1" sent "patch ad 3 > 1" waits
+ask "AD 3 ONLY 1) Kick In · apply?" "7" asks
+press "y" did "7" line "patch ad 3 > 1" waits
+ask "changed since · apply?" "8" asks
+press "y" did "8" line "patch ad 3 > 1" waits
+refuse "SAFE is on" line "patch ad 3 > 1"
+
+case a question let go
+press "undo{enter}" line "undo" sent "undo" waits
+ask "undo?" "9" asks
+press "n" closed
+
+case mended in the middle
+press "take 14{left}{backspace}{home}" line "take 4" at 0
+press "{end}{left}{delete}1" line "take 1" at 6
+
+case earlier lines, with up and down
+press "take 1{enter}" line "take 1" sent "take 1" waits
+refuse "no" line "take 1"
+press "{backspace}4{enter}" line "take 4" sent "take 4" waits
+refuse "no" line "take 4"
+press "{esc}{esc}{up}" line "take 4"
+press "{up}" line "take 1"
+press "{up}" line "take 1"
+press "{down}" line "take 4"
+press "{down}" line ""

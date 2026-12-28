@@ -2,7 +2,7 @@
 //! footer, in place of a pop-up. The panel's half of `kitBar` in `ui-page`'s `page-kit.js`,
 //! and it acts as that does.
 //!
-//! Four uses:
+//! Five uses:
 //!
 //! - [`Bar::ask`]: a yes or no question. `y` does it, anything else lets it go.
 //! - [`Bar::offer`]: something the very next key can take up, with no timer. Its letter takes
@@ -11,6 +11,10 @@
 //!   itself.
 //! - [`Bar::choose`]: a choice or a command. Type to narrow, Tab to the next match, Enter to
 //!   do it. An option can open another level, and Esc goes back up one.
+//! - [`Bar::line`]: a whole line of text, `patch ad 3 > 1`, that the options write themselves
+//!   into. Enter hands it over as it stands, a short word never finished, and the bar waits, still
+//!   open, for the tool's answer (Dexter's, 2026-12-28; held with the page's to
+//!   `ui-page`'s `testdata/bar-line.txt`).
 //!
 //! Where the page's bar is given functions, this one gives back what was decided, as an
 //! [`Act`] naming the id the tool gave. A panel hands every key to [`Bar::key`] first, a click
@@ -20,7 +24,7 @@
 use std::time::{Duration, Instant};
 
 use ui_keys::{Key, State, code};
-use ui_paint::{Align, Hits, KeyLook, Pen, Rect, skin};
+use ui_paint::{Align, Hits, KeyLook, Pen, Rect, Rgb, skin};
 
 use crate::line::Line;
 
@@ -37,6 +41,11 @@ pub struct Opt {
     pub ask: String,
     /// The next level's options. Empty: it's a thing to do.
     pub level: Vec<Opt>,
+    /// In a [`line`](Bar::line), what goes in when it isn't the name: `ad 3 >` for `ad 3`.
+    pub writes: String,
+    /// In a [`line`](Bar::line), a hint for words to type after it that are in no list: `dB`.
+    /// A click on it then waits for them.
+    pub more: String,
 }
 
 impl Opt {
@@ -61,6 +70,28 @@ impl Opt {
         self.ask = said.into();
         self
     }
+
+    /// Written into a line as this.
+    pub fn writes(mut self, what: &str) -> Opt {
+        self.writes = what.into();
+        self
+    }
+
+    /// Followed in a line by words of one's own.
+    pub fn more(mut self, hint: &str) -> Opt {
+        self.more = hint.into();
+        self
+    }
+
+    /// What goes in a line for it.
+    fn written(&self) -> &str {
+        if self.writes.is_empty() { &self.name } else { &self.writes }
+    }
+
+    /// Whether a line goes on after it: not where it's faint, since the tool says why.
+    fn goes_on(&self) -> bool {
+        !self.faint && !(self.level.is_empty() && self.more.is_empty())
+    }
 }
 
 /// What the bar decided, for the tool to do.
@@ -69,7 +100,8 @@ pub enum Act {
     /// The thing with this id: a question answered `y`, an offer taken up, an option chosen.
     Do(String),
     /// A line typed and kept. The bar has closed. If the line won't do, open it again with
-    /// [`Bar::type_in`] and say why with [`Bar::refuse`].
+    /// [`Bar::type_in`] and say why with [`Bar::refuse`]. From [`Bar::line`] the bar is still
+    /// open, waiting to be told how it went.
     Typed { id: String, value: String },
 }
 
@@ -93,10 +125,26 @@ impl Took {
 
 #[derive(Clone, Debug)]
 enum Use {
-    Ask { said: String, id: String },
-    Offer { said: String, letter: char, word: String, id: String },
-    Type { said: String, line: Line, id: String, wrong: Option<String> },
+    /// With the line it's about, when it answers one: `y` goes back to waiting with it.
+    Ask {
+        said: String,
+        id: String,
+        line: Option<Box<Lining>>,
+    },
+    Offer {
+        said: String,
+        letter: char,
+        word: String,
+        id: String,
+    },
+    Type {
+        said: String,
+        line: Line,
+        id: String,
+        wrong: Option<String>,
+    },
     Choose(Choosing),
+    Line(Box<Lining>),
 }
 
 #[derive(Clone, Debug)]
@@ -136,6 +184,199 @@ impl Choosing {
     }
 }
 
+/// A whole line being typed. Which options show is worked out from its text each time.
+#[derive(Clone, Debug)]
+struct Lining {
+    options: Vec<Opt>,
+    id: String,
+    line: Line,
+    /// Handed over, and not answered yet.
+    waiting: bool,
+    wrong: Option<String>,
+    /// What the tool couldn't tell, and the whole lines to send in place of this one.
+    said: String,
+    which: Vec<String>,
+    /// The line Tab began from, while it goes round.
+    stem: Option<String>,
+    /// Which one Tab is on.
+    sel: Option<usize>,
+    recall: Option<usize>,
+    opened: Instant,
+}
+
+/// How far a line goes down the options.
+struct Walk<'a> {
+    /// Where each whole option begins, in characters.
+    whole: Vec<usize>,
+    /// Where what's after them begins, and what it is.
+    at: usize,
+    rest: Vec<char>,
+    /// The options it falls among.
+    level: &'a [Opt],
+    /// The last whole one's hint.
+    more: &'a str,
+}
+
+/// Whether `s` begins with `with`, capitals or not.
+fn begins(s: &[char], with: &str) -> bool {
+    let mut s = s.iter();
+    with.chars().all(|w| s.next().is_some_and(|c| c.to_lowercase().eq(w.to_lowercase())))
+}
+
+impl<'a> Walk<'a> {
+    /// An option is whole once what it writes is there with a space after: the longest, where
+    /// there are two.
+    fn down(options: &'a [Opt], text: &str) -> Walk<'a> {
+        let text: Vec<char> = text.chars().collect();
+        let mut w = Walk { whole: vec![], at: 0, rest: vec![], level: options, more: "" };
+        loop {
+            w.at += text[w.at..].iter().take_while(|c| c.is_whitespace()).count();
+            let rest = &text[w.at..];
+            let long = |o: &Opt| o.written().chars().count();
+            let whole =
+                |o: &&Opt| begins(rest, o.written()) && rest.get(long(o)).is_some_and(|c| c.is_whitespace());
+            let Some(o) = w.level.iter().filter(whole).max_by_key(|o| long(o)) else {
+                w.rest = rest.to_vec();
+                return w;
+            };
+            w.whole.push(w.at);
+            w.at += long(o);
+            (w.level, w.more) = (&o.level, &o.more);
+        }
+    }
+
+    /// The options what's typed is the start of, by what they write or by name: all of them
+    /// when nothing is.
+    fn fits(&self) -> Vec<&'a Opt> {
+        let rest: String = self.rest.iter().collect();
+        let starts = |s: &str| begins(&s.chars().collect::<Vec<_>>(), &rest);
+        self.level.iter().filter(|o| starts(o.written()) || starts(&o.name)).collect()
+    }
+
+    /// The option that's typed to its end and no more, there being one.
+    fn ended(&self) -> Option<&'a Opt> {
+        let rest: String = self.rest.iter().collect::<String>().trim_end().to_lowercase();
+        let is = |s: &str| s.to_lowercase() == rest;
+        let by = |f: &dyn Fn(&Opt) -> bool| self.level.iter().find(|o| f(o));
+        by(&|o| is(o.written())).or_else(|| by(&|o| is(&o.name)))
+    }
+}
+
+impl Lining {
+    fn walk(&self) -> Walk<'_> {
+        Walk::down(&self.options, &self.line.text())
+    }
+
+    /// The next key: what was said, and what Tab was going round, are done with.
+    fn fresh(&mut self) {
+        self.wrong = None;
+        self.said.clear();
+        self.which.clear();
+        self.stem = None;
+        self.sel = None;
+    }
+
+    /// `text` up to `at` characters, then `more`, the caret at its end.
+    fn put(&mut self, text: &str, at: usize, more: &str) {
+        self.line = Line::new(&(text.chars().take(at).collect::<String>() + more));
+    }
+
+    /// An option written in with a space, and what's under it shown.
+    fn open(&mut self, text: &str, at: usize, o: &Opt) {
+        self.put(text, at, &format!("{} ", o.written()));
+        self.fresh();
+        self.opened = Instant::now();
+    }
+
+    /// The options shown to click, and where one goes in the line it goes in: those at the end
+    /// of it, or the ones Tab is going round.
+    fn offered(&self) -> (String, usize, Vec<&Opt>) {
+        let text = self.stem.clone().unwrap_or_else(|| self.line.text());
+        let w = Walk::down(&self.options, &text);
+        let shown = !self.waiting && self.which.is_empty() && (self.stem.is_some() || w.rest.is_empty());
+        let all = if shown { w.fits() } else { vec![] };
+        (text, w.at, all)
+    }
+
+    /// The hint for what's typed next in words of one's own, or nothing.
+    fn hint(&self) -> &str {
+        let w = self.walk();
+        let shown = !self.waiting && self.which.is_empty() && self.stem.is_none() && w.rest.is_empty();
+        if shown { w.more } else { "" }
+    }
+
+    /// The rest of the one option that fits, shown dim after the caret. With several, nothing.
+    fn ending(&self) -> String {
+        let quiet = self.waiting || self.wrong.is_some() || !self.which.is_empty() || self.stem.is_some();
+        let w = self.walk();
+        let fits = w.fits();
+        if quiet
+            || w.rest.is_empty()
+            || fits.len() != 1
+            || self.line.caret() < self.line.text().chars().count()
+        {
+            return String::new();
+        }
+        let typed: String = w.rest.iter().collect();
+        let of = [fits[0].written(), &fits[0].name];
+        let from = of.into_iter().find(|s| begins(&s.chars().collect::<Vec<_>>(), &typed));
+        from.unwrap_or("").chars().skip(w.rest.len()).collect()
+    }
+
+    fn tab(&mut self, back: bool) {
+        let next = |sel: Option<usize>, n: usize| match (sel, back) {
+            (None, false) => 0,
+            (None, true) => n - 1,
+            (Some(i), false) => (i + 1) % n,
+            (Some(i), true) => (i + n - 1) % n,
+        };
+        if !self.which.is_empty() {
+            let i = next(self.sel, self.which.len());
+            self.line = Line::new(&self.which[i]);
+            self.sel = Some(i);
+            return;
+        }
+        let from = self.stem.clone().unwrap_or_else(|| self.line.text());
+        let w = Walk::down(&self.options, &from);
+        let (at, fits): (usize, Vec<Opt>) = (w.at, w.fits().into_iter().cloned().collect());
+        match fits.as_slice() {
+            [] => {}
+            [o] if o.goes_on() => self.open(&from, at, o),
+            _ => {
+                let i = next(self.sel, fits.len());
+                self.put(&from, at, fits[i].written());
+                (self.wrong, self.stem, self.sel) = (None, Some(from), Some(i));
+            }
+        }
+    }
+
+    /// Takes back the letters begun, or the last option. False when there was nothing to.
+    fn back(&mut self) -> bool {
+        let w = self.walk();
+        let at = if w.rest.is_empty() { w.whole.last().copied() } else { Some(w.at) };
+        let Some(at) = at else { return false };
+        let text = self.line.text();
+        self.put(&text, at, "");
+        self.fresh();
+        self.opened = Instant::now();
+        true
+    }
+}
+
+/// The line before (`up`) or after the one shown, among those remembered, and which it is,
+/// counting back from the last. Past the newest it's empty again.
+fn recalled(all: &[String], shown: Option<usize>, up: bool) -> Option<(Option<usize>, String)> {
+    match (up, shown) {
+        (true, r) => {
+            let i = r.map_or(0, |i| i + 1);
+            (i < all.len()).then(|| (Some(i), all[all.len() - 1 - i].clone()))
+        }
+        (false, Some(0)) => Some((None, String::new())),
+        (false, Some(i)) => Some((Some(i - 1), all[all.len() - i].clone())),
+        (false, None) => None,
+    }
+}
+
 /// How long after a level opens a click on an option is ignored, so the second half of a
 /// double-click doesn't land on what's appeared under the pointer.
 const SETTLE: Duration = Duration::from_millis(300);
@@ -144,7 +385,7 @@ const SETTLE: Duration = Duration::from_millis(300);
 #[derive(Clone, Debug, Default)]
 pub struct Bar {
     s: Option<Use>,
-    /// Lines typed as they are (`choose_or`), the oldest first.
+    /// Lines typed as they are (`choose_or`, `line`), the oldest first.
     history: Vec<String>,
 }
 
@@ -161,8 +402,8 @@ impl Bar {
     }
 
     /// The lines typed as they are and gone through, the oldest first: ↑ and ↓ bring them back
-    /// in a bar opened with [`choose_or`](Bar::choose_or). A tool that keeps them between runs
-    /// saves these and gives them back by [`remember`](Bar::remember).
+    /// in a bar opened with [`choose_or`](Bar::choose_or) or [`line`](Bar::line). A tool that
+    /// keeps them between runs saves these and gives them back by [`remember`](Bar::remember).
     pub fn history(&self) -> &[String] {
         &self.history
     }
@@ -176,16 +417,36 @@ impl Bar {
     /// Whether a line is being typed: the one use that a click elsewhere, or anything else,
     /// mustn't close.
     pub fn is_typing(&self) -> bool {
-        matches!(self.s, Some(Use::Type { .. }))
+        matches!(self.s, Some(Use::Type { .. } | Use::Line(_)))
+    }
+
+    /// Whether a [`line`](Bar::line) handed over is still waiting to be told how it went: not
+    /// once Esc has left it, when an answer that comes late is to open nothing.
+    pub fn is_waiting(&self) -> bool {
+        matches!(&self.s, Some(Use::Line(l)) if l.waiting)
     }
 
     pub fn close(&mut self) {
         self.s = None;
     }
 
-    /// A question: `y` gives [`Act::Do`] with `id`, anything else lets it go.
+    /// A question: `y` gives [`Act::Do`] with `id`, anything else lets it go. Asked of a
+    /// [`line`](Bar::line) that's waiting, `y` goes back to waiting with the line kept, since
+    /// the tool may yet refuse it or ask again.
     pub fn ask(&mut self, said: &str, id: &str) {
-        self.s = Some(Use::Ask { said: said.into(), id: id.into() });
+        let line = match self.s.take() {
+            Some(Use::Line(l)) if l.waiting => Some(l),
+            Some(Use::Ask { line, .. }) => line,
+            _ => None,
+        };
+        self.s = Some(Use::Ask { said: said.into(), id: id.into(), line });
+    }
+
+    /// A question answered `y`.
+    fn yes(&mut self) -> Option<Act> {
+        let Some(Use::Ask { id, line, .. }) = self.s.take() else { return None };
+        self.s = line.map(Use::Line);
+        Some(Act::Do(id))
     }
 
     /// An offer the very next key decides: `letter` takes it up ([`Act::Do`] with `id`), Esc
@@ -202,10 +463,17 @@ impl Bar {
         self.s = Some(Use::Type { said: said.into(), line, id: id.into(), wrong: None });
     }
 
-    /// What's wrong with the line being typed, said in red beside it until the next key.
+    /// What's wrong with the line being typed, said in red beside it until the next key. A
+    /// [`line`](Bar::line) that was waiting is there to mend.
     pub fn refuse(&mut self, why: &str) {
-        if let Some(Use::Type { wrong, .. }) = &mut self.s {
-            *wrong = Some(why.into());
+        match &mut self.s {
+            Some(Use::Type { wrong, .. }) => *wrong = Some(why.into()),
+            Some(Use::Line(l)) => {
+                l.fresh();
+                l.waiting = false;
+                l.wrong = Some(why.into());
+            }
+            _ => {}
         }
     }
 
@@ -240,6 +508,76 @@ impl Bar {
         if let Some(Use::Choose(c)) = &mut self.s {
             c.other = Some(id.to_string());
         }
+    }
+
+    /// A whole line of text, `patch ad 3 > 1`, which the options write themselves into: a click
+    /// or Tab writes one in, and one clicked with nothing to follow it sends the line. Enter
+    /// after a level's whole name opens it; otherwise it gives [`Act::Typed`] with `id` and the
+    /// line as it stands, without the spaces at its ends. A short word is never finished by it.
+    ///
+    /// Then the bar waits, open and taking every key, so none reaches the tool before its answer
+    /// does: [`close`](Bar::close), [`refuse`](Bar::refuse), [`ask`](Bar::ask) or
+    /// [`which`](Bar::which). How long to wait is the tool's. An option's `ask` isn't used here.
+    pub fn line(&mut self, options: Vec<Opt>, id: &str) {
+        self.s = Some(Use::Line(Box::new(Lining {
+            options,
+            id: id.into(),
+            line: Line::default(),
+            waiting: false,
+            wrong: None,
+            said: String::new(),
+            which: vec![],
+            stem: None,
+            sel: None,
+            recall: None,
+            opened: Instant::now(),
+        })));
+    }
+
+    /// Other options for an open [`line`](Bar::line), what's typed kept: for a tool that has to
+    /// ask for them, and opens the bar meanwhile.
+    pub fn options(&mut self, options: Vec<Opt>) {
+        if let Some(Use::Line(l) | Use::Ask { line: Some(l), .. }) = &mut self.s {
+            l.options = options;
+            l.opened = Instant::now();
+            if l.which.is_empty() {
+                (l.stem, l.sel) = (None, None);
+            }
+        }
+    }
+
+    /// The answer to a [`line`](Bar::line) that could be more than one: `said`, and the whole
+    /// lines to send in place of it, by Tab and Enter or a click. Typing lets them go.
+    pub fn which(&mut self, said: &str, lines: Vec<String>) {
+        if let Some(Use::Line(l)) = &mut self.s {
+            l.fresh();
+            l.waiting = false;
+            (l.said, l.which) = (said.into(), lines);
+            l.opened = Instant::now();
+        }
+    }
+
+    /// The line handed over, and waited on.
+    fn send(&mut self) -> Option<Act> {
+        let Some(Use::Line(l)) = &mut self.s else { return None };
+        let value = l.line.text().trim().to_string();
+        if value.is_empty() {
+            return None;
+        }
+        l.fresh();
+        l.recall = None;
+        l.waiting = true;
+        let id = l.id.clone();
+        self.keep(&value);
+        Some(Act::Typed { id, value })
+    }
+
+    /// A line remembered. Said again, it isn't another line: it's the last one.
+    fn keep(&mut self, value: &str) {
+        self.history.retain(|l| l != value);
+        self.history.push(value.into());
+        let over = self.history.len().saturating_sub(REMEMBERED);
+        self.history.drain(..over);
     }
 
     /// The screen's levels, from the keys drawn last: a section is a level and its keys the
@@ -300,11 +638,7 @@ impl Bar {
                 {
                     let value = c.typed.clone();
                     self.s = None;
-                    // Said again, it isn't another line: it's the last one.
-                    self.history.retain(|l| *l != value);
-                    self.history.push(value.clone());
-                    let over = self.history.len().saturating_sub(REMEMBERED);
-                    self.history.drain(..over);
+                    self.keep(&value);
                     return Some(Act::Typed { id, value });
                 }
                 if !c.typed.is_empty() && found.is_empty() {
@@ -317,12 +651,31 @@ impl Bar {
                 let o = found.get(c.sel.unwrap_or(0)).copied().cloned()?;
                 self.take(o)
             }
+            Some(Use::Line(l)) if !l.waiting => {
+                let text = l.line.text();
+                let w = l.walk();
+                let level = w.ended().filter(|o| !o.faint && !o.level.is_empty()).cloned();
+                // One of the lines `which` gave is whole, and goes as it is.
+                if let (Some(o), true) = (level, l.sel.is_none() || l.which.is_empty()) {
+                    let at = w.at;
+                    l.open(&text, at, &o);
+                    return None;
+                }
+                self.send()
+            }
             _ => None,
         }
     }
 
-    /// Esc: up a level, and closed from the top.
+    /// Esc: up a level, and closed from the top. In a line, the letters begun or the last option
+    /// taken back; one that's waiting is left.
     fn escape(&mut self) {
+        if let Some(Use::Line(l)) = &mut self.s
+            && !l.waiting
+            && l.back()
+        {
+            return;
+        }
         if let Some(Use::Choose(c)) = &mut self.s
             && !c.path.is_empty()
         {
@@ -349,14 +702,16 @@ impl Bar {
             return Took::taken();
         };
         match s {
-            Use::Ask { id, .. } => {
+            Use::Ask { .. } => {
                 // A held key's repeat isn't the next key: it would close what it just opened.
                 if k.state == State::Repeat {
                     return Took::taken();
                 }
-                let id = id.clone();
+                if name == "y" {
+                    return Took { taken: true, act: self.yes() };
+                }
                 self.s = None;
-                if name == "y" { Took::did(Act::Do(id)) } else { Took::taken() }
+                Took::taken()
             }
             Use::Offer { letter, id, .. } => {
                 if k.state == State::Repeat {
@@ -398,19 +753,8 @@ impl Bar {
                     }
                     // The lines typed before, where the bar takes a line as it's typed.
                     "ArrowUp" | "ArrowDown" if c.other.is_some() => {
-                        let all = &self.history;
-                        match (name == "ArrowUp", c.recall) {
-                            (true, r) => {
-                                let i = r.map_or(0, |i| i + 1);
-                                if i < all.len() {
-                                    (c.recall, c.typed) = (Some(i), all[all.len() - 1 - i].clone());
-                                }
-                            }
-                            (false, Some(0)) => (c.recall, c.typed) = (None, String::new()),
-                            (false, Some(i)) => {
-                                (c.recall, c.typed) = (Some(i - 1), all[all.len() - i].clone());
-                            }
-                            (false, None) => {}
+                        if let Some(r) = recalled(&self.history, c.recall, name == "ArrowUp") {
+                            (c.recall, c.typed) = r;
                         }
                         c.sel = None;
                         c.wrong = None;
@@ -432,6 +776,28 @@ impl Bar {
                 }
                 Took::taken()
             }
+            Use::Line(l) => {
+                match name.as_str() {
+                    "Escape" => self.escape(),
+                    _ if l.waiting => {}
+                    // A held Enter would open a level and then send it.
+                    "Enter" if k.state == State::Repeat => {}
+                    "Enter" => return Took { taken: true, act: self.enter() },
+                    "Tab" => l.tab(k.mods.shift),
+                    "ArrowUp" | "ArrowDown" => {
+                        if let Some((at, text)) = recalled(&self.history, l.recall, name == "ArrowUp") {
+                            l.recall = at;
+                            l.line = Line::new(&text);
+                        }
+                        l.fresh();
+                    }
+                    _ => {
+                        l.line.key(k);
+                        l.fresh();
+                    }
+                }
+                Took::taken()
+            }
         }
     }
 
@@ -440,7 +806,8 @@ impl Bar {
     pub fn tap(&mut self, id: &str) -> Option<Act> {
         let what = id.strip_prefix("bar:")?;
         match (what, &self.s) {
-            ("yes", Some(Use::Ask { id, .. })) | ("offer", Some(Use::Offer { id, .. })) => {
+            ("yes", Some(Use::Ask { .. })) => self.yes(),
+            ("offer", Some(Use::Offer { id, .. })) => {
                 let id = id.clone();
                 self.s = None;
                 Some(Act::Do(id))
@@ -458,8 +825,32 @@ impl Bar {
                 let o = c.level().get(i)?.clone();
                 self.take(o)
             }
+            (opt, Some(Use::Line(l))) => {
+                let i: usize = opt.strip_prefix("opt:")?.parse().ok()?;
+                if l.waiting || l.opened.elapsed() < SETTLE {
+                    return None;
+                }
+                self.pick(i)
+            }
             _ => None,
         }
+    }
+
+    /// A click on what a line offers: written in, and sent if nothing is to follow it.
+    fn pick(&mut self, i: usize) -> Option<Act> {
+        let Some(Use::Line(l)) = &mut self.s else { return None };
+        if !l.which.is_empty() {
+            l.line = Line::new(l.which.get(i)?);
+            return self.send();
+        }
+        let (text, at, all) = l.offered();
+        let o = (*all.get(i)?).clone();
+        if o.goes_on() {
+            l.open(&text, at, &o);
+            return None;
+        }
+        l.put(&text, at, o.written());
+        self.send()
     }
 
     /// A click anywhere else: a line being typed stays, anything else is let go.
@@ -471,8 +862,11 @@ impl Bar {
 
     /// Lets a click on an option through at once: for a test, which doesn't double-click.
     pub fn settled(&mut self) {
-        if let Some(Use::Choose(c)) = &mut self.s {
-            c.opened = Instant::now().checked_sub(SETTLE).unwrap_or(c.opened);
+        if let Some(Use::Choose(Choosing { opened, .. })) = &mut self.s {
+            *opened = Instant::now().checked_sub(SETTLE).unwrap_or(*opened);
+        }
+        if let Some(Use::Line(l)) = &mut self.s {
+            l.opened = Instant::now().checked_sub(SETTLE).unwrap_or(l.opened);
         }
     }
 
@@ -480,60 +874,34 @@ impl Bar {
     /// its edge is amber, and what can be clicked is put in `hits` as `bar:…`. Typing on a narrow
     /// bar, the line has all of it: DONE and CANCEL, which Enter and Esc do, give way.
     pub fn draw(&self, pen: &mut Pen, hits: &mut Hits, r: Rect, idle: &str) {
-        const SIZE: f32 = 13.0;
         pen.rrect(r, 3.0, skin().well, if self.s.is_some() { skin().amber } else { skin().rule });
         let Some(s) = &self.s else {
             pen.text(Rect::new(r.x + 10, r.y, r.w - 20, r.h), idle, 11.0, false, skin().faint, Align::Left);
             return;
         };
-        let end = (r.right() - 10) as f32;
-        let mut x = (r.x + 10) as f32;
-        // A piece of the line, from where the last ended; with an id, somewhere to click.
-        let say = |pen: &mut Pen, hits: &mut Hits, x: &mut f32, s: &str, c, id: &str| {
-            let from = *x;
-            *x = pen.run(from, r, s, SIZE, true, c);
-            if !id.is_empty() {
-                hits.add(Rect::new(from as i32 - 5, r.y, (*x - from) as i32 + 10, r.h), id);
-            }
-        };
+        let mut row = Row { r, x: (r.x + 10) as f32, end: (r.right() - 10) as f32 };
         match s {
             Use::Ask { said, .. } => {
-                say(pen, hits, &mut x, &format!("{said}  "), skin().text, "");
-                say(pen, hits, &mut x, "y", skin().amber, "bar:yes");
-                say(pen, hits, &mut x, "  anything else lets it go", skin().faint, "");
+                row.say(pen, hits, &format!("{said}  "), skin().text, "");
+                row.say(pen, hits, "y", skin().amber, "bar:yes");
+                row.say(pen, hits, "  anything else lets it go", skin().faint, "");
             }
             Use::Offer { said, letter, word, .. } => {
-                say(pen, hits, &mut x, &format!("{said}  "), skin().text, "");
-                say(pen, hits, &mut x, &format!("{letter} {word}"), skin().dim, "bar:offer");
+                row.say(pen, hits, &format!("{said}  "), skin().text, "");
+                row.say(pen, hits, &format!("{letter} {word}"), skin().dim, "bar:offer");
             }
             Use::Type { said, line, wrong, .. } => {
-                say(pen, hits, &mut x, &format!("{said}  "), skin().dim, "");
+                row.say(pen, hits, &format!("{said}  "), skin().dim, "");
                 // DONE and CANCEL, for a pointer, take the end of the bar, unless that would
                 // leave too little of it to type in.
                 const KEYS: f32 = 146.0;
-                const LEAST: f32 = 20.0; // characters
-                let each = pen.width("M", SIZE, true).max(1.0);
-                let keys = end - KEYS - x >= LEAST * each;
-                let room = if keys { end - KEYS - x } else { end - x };
-                let text: Vec<char> = line.text().chars().collect();
-                // As much as fits around the caret.
-                let fit = ((room / each) as usize).max(2);
-                let from = if line.caret() >= fit { line.caret() + 1 - fit } else { 0 };
-                let shown: String = text[from..].iter().take(fit).collect();
-                let start = x;
-                say(pen, hits, &mut x, &shown, skin().readout, "");
-                let at = start + (line.caret() - from) as f32 * each;
-                let caret = Rect::new(
-                    pen.v.x(at),
-                    pen.v.y(r.y as f32 + 4.0),
-                    pen.v.len(1.5),
-                    pen.v.len(r.h as f32 - 8.0),
-                );
-                pen.sf.fill(caret, skin().amber);
+                let room = row.end - row.x;
+                let keys = room - KEYS >= row.least(pen);
+                row.line(pen, hits, line, if keys { room - KEYS } else { room });
                 if let Some(why) = wrong {
-                    say(pen, hits, &mut x, &format!("   {why}"), skin().red, "");
+                    row.say(pen, hits, &format!("   {why}"), skin().red, "");
                 } else if line.full() {
-                    say(pen, hits, &mut x, "   no longer than this", skin().faint, "");
+                    row.say(pen, hits, "   no longer than this", skin().faint, "");
                 }
                 if keys {
                     let done = Rect::new(r.right() - 142, r.y + 2, 70, r.h - 4);
@@ -546,65 +914,149 @@ impl Bar {
             Use::Choose(c) => {
                 let path =
                     if c.path.is_empty() { ":".to_string() } else { format!(":{} ", c.path.join(" ")) };
-                say(pen, hits, &mut x, &path, skin().amber, "");
+                row.say(pen, hits, &path, skin().amber, "");
                 if !c.typed.is_empty() {
                     let found = c.matches();
-                    say(pen, hits, &mut x, &c.typed, skin().readout, "");
-                    let caret = Rect::new(
-                        pen.v.x(x),
-                        pen.v.y(r.y as f32 + 4.0),
-                        pen.v.len(1.5),
-                        pen.v.len(r.h as f32 - 8.0),
-                    );
-                    pen.sf.fill(caret, skin().amber);
+                    row.say(pen, hits, &c.typed, skin().readout, "");
+                    row.caret(pen, row.x);
                     // The first match, or the one Tab is on, finished after the caret: from the caret's own
                     // place, so the next letter typed lands where its ghost was.
                     if let Some(o) = found.get(c.sel.unwrap_or(0)) {
                         let rest: String = o.name.chars().skip(c.typed.chars().count()).collect();
-                        say(pen, hits, &mut x, &rest, skin().dim, "");
+                        row.say(pen, hits, &rest, skin().dim, "");
                     }
                     if let Some(why) = &c.wrong {
-                        say(pen, hits, &mut x, &format!("   {why}"), skin().red, "");
+                        row.say(pen, hits, &format!("   {why}"), skin().red, "");
                     }
                     return;
                 }
-                // The options, greyed and clickable, scrolled so the one Tab is on shows.
-                let level = c.level();
-                let gap = 18.0;
+                // The options, greyed and clickable.
                 if c.path.is_empty() {
-                    x += 8.0;
+                    row.x += 8.0;
                 }
-                let wide = |pen: &Pen, o: &Opt| pen.width(&o.name, SIZE, true);
-                let sel = c.sel.unwrap_or(0).min(level.len().saturating_sub(1));
-                let mut first = 0;
-                while first < sel
-                    && x + level[first..=sel].iter().map(|o| wide(pen, o) + gap).sum::<f32>() > end - 20.0
-                {
-                    first += 1;
-                }
-                for (i, o) in level.iter().enumerate().skip(first) {
-                    if x + wide(pen, o) > end - 20.0 {
-                        say(pen, hits, &mut x, "…", skin().faint, "");
-                        break;
-                    }
-                    let color = if c.sel == Some(i) {
-                        skin().text
-                    } else if o.faint {
-                        skin().faint
-                    } else {
-                        skin().dim
-                    };
-                    say(pen, hits, &mut x, &o.name, color, &format!("bar:opt:{i}"));
-                    x += gap;
-                }
+                let all: Vec<(&str, bool)> = c.level().iter().map(|o| (o.name.as_str(), o.faint)).collect();
+                row.list(pen, hits, &all, c.sel);
                 if let Some(why) = &c.wrong {
-                    x += 4.0;
-                    say(pen, hits, &mut x, why, skin().red, "");
+                    row.x += 4.0;
+                    row.say(pen, hits, why, skin().red, "");
+                }
+            }
+            Use::Line(l) => {
+                row.say(pen, hits, ":", skin().amber, "");
+                let (what, color) = match &l.wrong {
+                    Some(why) => (why.as_str(), skin().red),
+                    None if l.waiting => ("…", skin().faint),
+                    None => (l.said.as_str(), skin().text),
+                };
+                let what = if what.is_empty() { String::new() } else { format!("   {what}") };
+                // What's said of the line has its room first, so a long line can't hide it.
+                let room = row.end - row.x;
+                let least = row.least(pen).min(room);
+                row.line(pen, hits, &l.line, (room - pen.width(&what, SIZE, true)).max(least));
+                row.say(pen, hits, &l.ending(), skin().dim, "");
+                let what = row.cut(pen, &what);
+                row.say(pen, hits, &what, color, "");
+                row.x += if what.is_empty() { 8.0 } else { GAP };
+                if !l.hint().is_empty() {
+                    let hint = row.cut(pen, l.hint());
+                    row.say(pen, hits, &hint, skin().faint, "");
+                    row.x += GAP;
+                }
+                let (_, _, options) = l.offered();
+                let mut all: Vec<(&str, bool)> = options.iter().map(|o| (o.name.as_str(), o.faint)).collect();
+                all.extend(l.which.iter().map(|w| (w.as_str(), false)));
+                if row.x < row.end - 20.0 {
+                    row.list(pen, hits, &all, l.sel);
                 }
             }
         }
     }
 }
+
+/// The size of the bar's words, and between its options.
+const SIZE: f32 = 13.0;
+const GAP: f32 = 18.0;
+
+/// The bar as it's drawn, a piece at a time, each from where the last ended.
+struct Row {
+    r: Rect,
+    x: f32,
+    end: f32,
+}
+
+impl Row {
+    /// A piece of the line; with an id, somewhere to click.
+    fn say(&mut self, pen: &mut Pen, hits: &mut Hits, s: &str, c: Rgb, id: &str) {
+        let from = self.x;
+        self.x = pen.run(from, self.r, s, SIZE, true, c);
+        if !id.is_empty() {
+            hits.add(Rect::new(from as i32 - 5, self.r.y, (self.x - from) as i32 + 10, self.r.h), id);
+        }
+    }
+
+    /// The least of the bar worth typing in: 20 characters.
+    fn least(&self, pen: &Pen) -> f32 {
+        20.0 * pen.width("M", SIZE, true).max(1.0)
+    }
+
+    /// `s`, cut short with … to fit what's left.
+    fn cut(&self, pen: &Pen, s: &str) -> String {
+        let fit = ((self.end - self.x) / pen.width("M", SIZE, true).max(1.0)).max(0.0) as usize;
+        if s.chars().count() <= fit {
+            return s.into();
+        }
+        s.chars().take(fit.saturating_sub(1)).chain((fit > 0).then_some('…')).collect()
+    }
+
+    fn caret(&self, pen: &mut Pen, at: f32) {
+        let (y, h) = (self.r.y as f32, self.r.h as f32);
+        let caret = Rect::new(pen.v.x(at), pen.v.y(y + 4.0), pen.v.len(1.5), pen.v.len(h - 8.0));
+        pen.sf.fill(caret, skin().amber);
+    }
+
+    /// A line being typed, as much of it as fits in `room` around the caret.
+    fn line(&mut self, pen: &mut Pen, hits: &mut Hits, line: &Line, room: f32) {
+        let each = pen.width("M", SIZE, true).max(1.0);
+        let text: Vec<char> = line.text().chars().collect();
+        let fit = ((room / each) as usize).max(2);
+        let from = if line.caret() >= fit { line.caret() + 1 - fit } else { 0 };
+        let shown: String = text[from..].iter().take(fit).collect();
+        let start = self.x;
+        self.say(pen, hits, &shown, skin().readout, "");
+        self.caret(pen, start + (line.caret() - from) as f32 * each);
+    }
+
+    /// Names to click, greyed, a faint one fainter, scrolled so the one Tab is on shows.
+    fn list(&mut self, pen: &mut Pen, hits: &mut Hits, all: &[(&str, bool)], on: Option<usize>) {
+        let wide = |pen: &Pen, s: &str| pen.width(s, SIZE, true);
+        let sel = on.unwrap_or(0).min(all.len().saturating_sub(1));
+        let mut first = 0;
+        while first < sel
+            && self.x + all[first..=sel].iter().map(|(s, _)| wide(pen, s) + GAP).sum::<f32>()
+                > self.end - 20.0
+        {
+            first += 1;
+        }
+        for (i, &(name, faint)) in all.iter().enumerate().skip(first) {
+            if self.x + wide(pen, name) > self.end - 20.0 {
+                self.say(pen, hits, "…", skin().faint, "");
+                break;
+            }
+            let color = if on == Some(i) {
+                skin().text
+            } else if faint {
+                skin().faint
+            } else {
+                skin().dim
+            };
+            self.say(pen, hits, name, color, &format!("bar:opt:{i}"));
+            self.x += GAP;
+        }
+    }
+}
+
+#[cfg(test)]
+mod line_table;
 
 #[cfg(test)]
 mod tests {
