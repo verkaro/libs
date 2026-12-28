@@ -386,3 +386,85 @@ is built by the first tool that needs it.
 bar", ignoring a click just after a level opens and how many levels, are settled by trying them.
 Both are still drafts, not yet Warren's decision: the first is in use on BRR, and the second is
 guidance only, not enforced by the kit.
+
+### Planned: a bar that takes a whole line (for Dexter; 2026-12-27)
+
+**Not built. Start here.** Step 1 of Dexter's command bar (`../dexter-family/dexter/docs/dev/RFC-command-bar.md`,
+section 8): the bar's part, on the panel and on the page. Dexter's own steps come after it.
+Settled by Warren that day: Dexter's server reads the line, not the bar, and "No short word is accepted with
+ENTER unless there is no ambiguity". The design below is Claude's, for him to change.
+
+**What's wanted.** A new use beside the four the bar has, called `line`. `ask`, `offer`, `type_in`, `choose`
+and `choose_or` stay as they are, and so does every tool on them.
+
+**One line of text, and nothing else.** In `choose` the levels opened and the words typed are kept apart, and
+`choose_or` hands over the words without the levels. In `line` it's all one text, `patch ad 3 > 1`. Which
+options show is worked out from the text each time, by walking down the options as far as whole names go.
+
+- **An option writes itself into the line.** `Opt` gains `writes`, what goes in when it isn't the name:
+  the option `ad 3` writes `ad 3 >`, and `1 kick in` writes `1`. Empty means the name.
+- **A click, or Tab, writes the option in.** Tab goes through those that fit, and round.
+- **An option clicked with no level under it** sends the line. One with a level shows the level.
+
+| Key | Does |
+|---|---|
+| Enter, after the whole name of a level and no more | Opens the level, as choosing it does |
+| Enter, otherwise | Hands the line over **as it stands.** The bar never finishes a short word itself |
+| Enter, with nothing typed | Nothing |
+| Tab, Shift+Tab | The next that fits, the one before |
+| Esc | Takes back the last option or the letters begun; from an empty line, closes |
+| Up, down | Earlier lines, as `choose_or` has |
+| Left, right, Home, End, Delete | Move and mend, since the line is a `Line` |
+
+- **The dim ending** shows only when one name fits. With several, nothing is shown dim: Tab says them.
+- **A faint option can be sent.** The tool refuses it with its reason, which says more than `not now`.
+
+**After Enter the bar waits, still open,** for the tool's answer, taking the keys meanwhile. If it closed and
+opened again, a key pressed between would reach the recorder. Esc leaves without waiting. The tool then says one of:
+
+| Call | The bar |
+|---|---|
+| `close()` | Closes: it's done, or it went wrong in a way only the footer can say |
+| `refuse(why)` | Keeps the line, to mend, with why in red until the next key |
+| `ask(said, id)` | Asks, as now |
+| `which(said, lines)` | Says what it couldn't tell, and Tab goes through whole lines to send in place of it |
+
+How long to wait is the tool's: Dexter's clients close it with `no answer` after 3 s.
+
+**No new `Act`.** Fourteen files in both families match on it. A line comes back as `Act::Typed`, with the id
+given to `line`.
+
+**The page's half.** `kitBar` moves out of `page-kit.js` into `bar.js`, and gets `line`, `which`, `refuse` and the
+remembered lines.
+
+- **It's told what to draw with,** once, by `kitBar.on({...})`: the canvas's context, the colours, `rrect`, `text`,
+  `key`, `hit` and the hit list. Today it finds those seven by their names. Dexter's page has a `hit` of its own that
+  does something else, and `C` and `ctx` already.
+- **`ui_page::JS` stays the whole kit,** the two files joined, with the `on` call at the end. BRR, ducky and like110
+  serve that and change nothing. **`ui_page::BAR`** is `bar.js` alone, for Dexter.
+- **A text box can do the typing,** for a tablet's keyboard, whose letters don't all come as key presses.
+  `kitBar.typed(text, caret)` takes what the box holds. `kitBar.value()` gives it back after a Tab, a click or an
+  earlier line. Making the box is the page's, as Dexter's FIND does it.
+
+**One table holds both halves,** as `wave-view.txt` does for the waveform: `crates/ui/page/testdata/bar-line.txt`,
+a set of options, then keys pressed, and after each the text, what's dim, and what was handed over. A unit
+test in `ui-panel` reads it, and Falkon runs the same lines on the page.
+
+**In order, a commit each:**
+
+1. **The table, and `line` in `ui_panel::bar`,** with `which`, `refuse` in this use, and the drawing. Tests: the
+   table; a short word that fits several, never finished; the wait, with keys taken and Esc leaving; the
+   narrow bar; and all the tests there are, unchanged.
+2. **`bar.js` split out,** with nothing changed in what it does. Tests: `JS` still has all it had; a page with `C`,
+   `ctx` and `hit` of its own loads `BAR` alone with no error, in Falkon; BRR's, ducky's and like110's tests.
+3. **`line` in `bar.js`,** and the text box. Tests: the table again, in Falkon (`SUITE_PAGE_TEST=1`), and the box.
+4. **The README's entries and `CHANGES.md`'s line** (with 1 and 3, as each lands): added to, nothing for a tool to do.
+   Then both families' `family.sh check libs`, with `--slow`, and the push.
+
+**Done** when the table passes on both, both checks are green, and no other tool's file has changed. Nothing here
+wants Warren's hands: he tries it in Dexter.
+
+**Not in it:** the words, or finding a name, which are Dexter's (`core-resolve`); the terminal's half (item 6);
+Dexter's pin, which is its own next step; `STYLE.md`, which goes on saying Enter takes the first match, for the
+bars that do. `../dexter-family/BRIEF-core-resolve.md`, step 6, wants `choose_or` to hand over its levels: this leaves
+that to it.
