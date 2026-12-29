@@ -5,7 +5,16 @@ and FF tape pulled away from the heads". It's his note of 2026-11-11 (`../dexter
 sound of a wind"), made the suite's on 2026-11-27. The other half of what he asked the same day, the
 meters showing the tape go by, is built in Dexter (`docs/screen.md`, "The meters on REW and FF").
 
-**For Warren to settle:** the four questions at the end. Nothing is built.
+**Settled 2026-12-28** (Warren): all four as suggested.
+
+**Step 1 built the same day:** `synth-spool`, its tests, and `cargo run -p synth-spool --example winds -- OUT` for the
+five files. **It waits on his ears.** He's away from the speakers and said to carry on (2026-12-28), so step 2, Dexter's
+half, is built before he has heard it, off until it's turned on; the figures may still move. Found while building:
+
+- A jump across a whole reel goes much faster than the table does: 55 minutes in 7.8 s peaks near 640x, where the
+  rule gives a tone of 2.4 kHz and a band round 9.5 kHz. It's left to the rule, and is the fifth file. If it whistles,
+  the rise wants a ceiling.
+- It fades to nothing between 1/32x and 1/64x, so that being silent under 1/64x isn't a tick.
 
 **Read for it:** libs at `a845c9e` (`synth-osc`, `dsp-svf`, `core-rng`), Dexter at `9c43b33` (its deck, its
 JACK callback), and vkro's `docs/commands.md` only, not its code. The figures below are **starting
@@ -61,16 +70,17 @@ to the bit, since a tool's speeds arrive when they arrive. Silent, it costs a co
 ## What says it's done
 
 Figures from the rules above, never read off the output. The steady tone, by assay, `air` at 0 and the speed
-held at 8:
+held at 9.61, where the rule gives 445 Hz. (As written first, it asked for 8x and 413.5 Hz, which has no whole
+number of cycles for assay to read; put right 2026-12-28.)
 
 ```toml
 schema = 1
-name = "a wind at 8x, its tone alone"
+name = "a wind at 9.61x, its tone alone"
 rate = 48000
 pack = "synth"
 
 [stated]
-hz = 413.5
+hz = 445
 level_dbfs = -36
 thd_db = -100
 aliasing_db = -100
@@ -120,7 +130,7 @@ The pack leaves a source's own promises to its crate's tests:
   later, if he misses them.
 - A choice of machines.
 
-## For Warren
+## For Warren (settled, all as suggested)
 
 1. **The control room only?** *Suggested:* yes. The performers would hear it in their headphones between
    takes otherwise.

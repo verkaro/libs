@@ -273,6 +273,8 @@ and gives the same bits on every machine.
 - `synth-lpg`: the low-pass gate: a vactrol's light and slow fade, closing a low-pass and a gain
   together; `stage`, it as an effect in a chain, its light held. Its example `sketches` renders lunchbox's five sign-off sounds from these parts,
   and holds each to a spec beside it, which `assay judge` takes too.
+- `synth-spool`: the sound of tape winding, a whir made from the tape's speed alone, for REW and FF
+  (`RFC-spool.md`). Its example `winds` writes five to listen to.
 - `synth-out`: what's between an instrument's sound and its outputs: so far a soft ceiling,
   which leaves what's short of it alone and keeps the rest under full scale.
 - `synth-sampler`: SFZ instruments played one-shot: the regions a note picks (keys, velocity,

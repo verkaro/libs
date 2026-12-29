@@ -81,6 +81,7 @@ synth-lpg = { path = "crates/synth/lpg" }
 synth-osc = { path = "crates/synth/osc" }
 synth-random = { path = "crates/synth/random" }
 synth-sampler = { path = "crates/synth/sampler" }
+synth-spool = { path = "crates/synth/spool" }
 synth-out = { path = "crates/synth/out" }
 ui-keys = { path = "crates/ui/keys" }
 ui-kms = { path = "crates/ui/kms" }
@@ -218,6 +219,8 @@ opt-level = 3
 [profile.dev.package.synth-lpg]
 opt-level = 3
 [profile.dev.package.synth-random]
+opt-level = 3
+[profile.dev.package.synth-spool]
 opt-level = 3
 [profile.dev.package.core-rng]
 opt-level = 3

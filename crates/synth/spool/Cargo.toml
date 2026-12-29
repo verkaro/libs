@@ -1,0 +1,23 @@
+[package]
+name = "synth-spool"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The sound of tape winding: a whir made from the tape's speed alone, for REW and FF"
+
+[dependencies]
+dsp-control.workspace = true
+dsp-svf.workspace = true
+libm.workspace = true
+synth-osc.workspace = true
+
+[dev-dependencies]
+analyze-probe.workspace = true
+analyze-testkit.workspace = true
+file-wav.workspace = true
+
+# Its checks run with the crate's.
+[[example]]
+name = "winds"
+test = true

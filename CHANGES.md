@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-28
 
+- `synth-spool`: **new: the sound of tape winding** (`RFC-spool.md`), for Dexter's REW and FF, then vkro's. It's told the tape's
+  speed and gives samples; `cut` ends it in 20 ms, for PLAY and REC. Its figures wait on Warren's ears, so they may move.
+  Nothing to do.
 - `ui-meter`: **five scales, by the bottom of each:** `SCALES` has 48, 60, 72, 80 and 96 dB below full scale, `scale(60)` one's
   thresholds, and `Ladder::on(ballistics, thresholds)` a ladder on it. For Dexter's `:vu`. 48 and 80 are `THRESHOLDS` and
   `THRESHOLDS_DEEP` as they were, and `Ballistics` and `Ladder::new` go by `deep` as they did. Nothing to do.
