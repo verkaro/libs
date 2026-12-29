@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-28
 
+- `ui-meter`: **five scales, by the bottom of each:** `SCALES` has 48, 60, 72, 80 and 96 dB below full scale, `scale(60)` one's
+  thresholds, and `Ladder::on(ballistics, thresholds)` a ladder on it. For Dexter's `:vu`. 48 and 80 are `THRESHOLDS` and
+  `THRESHOLDS_DEEP` as they were, and `Ballistics` and `Ladder::new` go by `deep` as they did. Nothing to do.
 - `ui-paint`: `Skin::R8` is called **15ips** (its `title`; Warren). Its `name` is `r8` still, in `MUNTIN_SKIN` and in what a tool
   keeps, so a skin already chosen is found. muntin's button says it at its next build. Nothing to do.
 - `ui-page`: **the page's typed line, `kitBar.type`, is typed as the panel's is:** it has a caret (← →, Home, End, Delete), may be

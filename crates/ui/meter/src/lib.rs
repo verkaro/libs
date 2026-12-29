@@ -18,6 +18,40 @@ pub const THRESHOLDS_DEEP: [f64; LEDS] = [
     -80.0, -72.0, -64.0, -56.0, -48.0, -42.0, -36.0, -30.0, -24.0, -18.0, -12.0, -9.0, -6.0, -3.0, -2.0, -1.0,
 ];
 
+/// The scales a tool may offer, by the bottom of each in dB below full scale (Warren, 2026-12-28).
+/// Every one is as [`THRESHOLDS`] from −6 up, or near it, and has −9 and below on its first eleven
+/// LEDs but for 80's, so the colours by LED serve them all.
+pub static SCALES: [(u32, [f64; LEDS]); 5] = [
+    (48, THRESHOLDS),
+    (
+        60,
+        [
+            -60.0, -54.0, -48.0, -42.0, -36.0, -30.0, -24.0, -18.0, -15.0, -12.0, -9.0, -6.0, -4.5, -3.0,
+            -2.0, -1.0,
+        ],
+    ),
+    (
+        72,
+        [
+            -72.0, -64.0, -56.0, -48.0, -40.0, -32.0, -24.0, -18.0, -15.0, -12.0, -9.0, -6.0, -4.5, -3.0,
+            -2.0, -1.0,
+        ],
+    ),
+    (80, THRESHOLDS_DEEP),
+    (
+        96,
+        [
+            -96.0, -84.0, -72.0, -60.0, -48.0, -40.0, -32.0, -24.0, -18.0, -12.0, -9.0, -6.0, -4.5, -3.0,
+            -2.0, -1.0,
+        ],
+    ),
+];
+
+/// The thresholds of the scale with this bottom: `scale(60)`.
+pub fn scale(bottom: u32) -> Option<&'static [f64; LEDS]> {
+    SCALES.iter().find(|(b, _)| *b == bottom).map(|(_, t)| t)
+}
+
 /// The scale's thresholds: deep, or normal.
 pub fn thresholds(deep: bool) -> &'static [f64; LEDS] {
     if deep { &THRESHOLDS_DEEP } else { &THRESHOLDS }
@@ -45,6 +79,7 @@ pub const DEFAULT: Ballistics = Ballistics { release: 40.0, hold: 1.5, peak_fall
 #[derive(Clone, Copy, Debug)]
 pub struct Ladder {
     b: Ballistics,
+    scale: &'static [f64; LEDS],
     level: f64,
     peak: f64,
     hold: f64,
@@ -53,7 +88,12 @@ pub struct Ladder {
 impl Ladder {
     /// A ladder at rest.
     pub fn new(b: Ballistics) -> Ladder {
-        Ladder { b, level: FLOOR_DB, peak: FLOOR_DB, hold: 0.0 }
+        Ladder::on(b, thresholds(b.deep))
+    }
+
+    /// A ladder at rest on a scale of [`SCALES`], whatever `b.deep` says.
+    pub fn on(b: Ballistics, scale: &'static [f64; LEDS]) -> Ladder {
+        Ladder { b, scale, level: FLOOR_DB, peak: FLOOR_DB, hold: 0.0 }
     }
 
     /// Feeds the peak since the last update, dt seconds ago. The attack is instant; the release
@@ -94,17 +134,17 @@ impl Ladder {
 
     /// The LEDs lit from the bottom, 0–16.
     pub fn lit(&self) -> i32 {
-        count(self.level, self.b.deep)
+        count(self.level, self.scale)
     }
 
     /// The peak-hold LED (0–15), or −1 for none.
     pub fn peak_led(&self) -> i32 {
-        count(self.peak, self.b.deep) - 1
+        count(self.peak, self.scale) - 1
     }
 }
 
-fn count(db: f64, deep: bool) -> i32 {
-    thresholds(deep).iter().filter(|&&t| db >= t).count() as i32
+fn count(db: f64, scale: &[f64; LEDS]) -> i32 {
+    scale.iter().filter(|&&t| db >= t).count() as i32
 }
 
 #[cfg(test)]
@@ -169,6 +209,25 @@ mod tests {
         let mut n = Ladder::new(DEFAULT);
         n.update(-60.0, 0.01);
         assert_eq!(n.lit(), 0, "below the normal scale");
+    }
+
+    #[test]
+    fn the_scales() {
+        assert_eq!((scale(48), scale(80)), (Some(&THRESHOLDS), Some(&THRESHOLDS_DEEP)));
+        assert_eq!(scale(50), None);
+        for (bottom, t) in &SCALES {
+            assert_eq!(t[0], -f64::from(*bottom));
+            assert!(t.is_sorted_by(|a, b| a < b), "{bottom}: {t:?}");
+            assert_eq!(t[13..], [-3.0, -2.0, -1.0], "{bottom}: the top");
+            if *bottom != 80 {
+                assert_eq!(t[10..], THRESHOLDS[10..], "{bottom}: -9 is green, -6 amber");
+            }
+            let mut l = Ladder::on(DEFAULT, scale(*bottom).unwrap());
+            l.update(t[0] - 0.1, 0.01);
+            assert_eq!((l.lit(), l.peak_led()), (0, -1), "{bottom}: under it");
+            l.update(t[0], 0.01);
+            assert_eq!((l.lit(), l.peak_led()), (1, 0), "{bottom}: its bottom");
+        }
     }
 
     #[test]
