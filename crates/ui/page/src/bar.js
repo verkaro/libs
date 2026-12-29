@@ -38,9 +38,11 @@ const kitBar = {
   // The very next key decides, with no timer: `letter` takes it up, Esc only closes it, and any
   // other key goes on and does what it does. `said` may be a function, for what's still coming.
   offer(said, letter, word, take) { this.s = { use: "offer", said, letter, word, take }; },
-  // A line typed. check(value) is what's wrong with it, or null; while wrong the bar stays open.
-  // It never closes by itself.
-  type(said, value, done, check) { this.s = { use: "type", said, value, done, check, wrong: null }; },
+  // A line typed, of at most `most` characters (left out: any number). check(value) is what's
+  // wrong with it, or null; while wrong the bar stays open. It never closes by itself.
+  type(said, value, done, check, most) {
+    this.s = { use: "type", said, text: value, caret: value.length, done, check, most: most || 0, wrong: null };
+  },
   // A choice or a command: type to narrow, Tab the next, Enter does it, Esc up a level.
   choose(options) { this.s = { use: "choose", levels: [options], path: [], typed: "", sel: -1, wrong: null, opened: performance.now() }; },
   // A whole line of text, `patch ad 3 > 1`, which the options write themselves into: a click or Tab
@@ -63,8 +65,9 @@ const kitBar = {
   // Whether a line handed over still wants its answer: not once Esc has left it, when one that
   // comes late is to open nothing.
   isWaiting() { return this.s !== null && this.s.use === "line" && this.s.waiting; },
-  // The line won't do: it's kept to mend, with why in red until the next key.
+  // The line won't do: it's kept to mend, with why in red until the next key. So is one of `type`'s.
   refuse(why) {
+    if (this.use() === "type") { this.s.wrong = why; return; }
     if (this.use() !== "line") return;
     this.fresh();
     this.s.waiting = false; this.s.wrong = why;
@@ -75,20 +78,28 @@ const kitBar = {
     this.fresh();
     Object.assign(this.s, { waiting: false, said, which: lines, opened: performance.now() });
   },
-  // A text box may do the typing, for a tablet's keyboard, whose letters don't all come as key
+  // A text box may do the typing, of `line`'s and of `type`'s, for a tablet's keyboard, whose letters don't all come as key
   // presses. The box is the page's. On its `input` it calls typed() with what the box holds and
   // where its caret is; Enter, Esc, Tab and the up and down arrows it gives to key(). After either,
   // and after a tap, it puts value() back in the box: null when no line is being typed.
   typed(text, caret) {
     const b = this.s;
-    if (this.use() !== "line" || b.waiting) return;
+    if (!this.typing() || b.waiting) return;
+    if (b.most) text = [...text].slice(0, b.most).join("");
     const at = Math.max(0, Math.min(text.length, caret == null ? text.length : caret));
     // Told what it holds already, Tab goes on round.
     if (text === b.text && at === b.caret) return;
     b.text = text; b.caret = at;
-    this.fresh();
+    if (b.use === "line") this.fresh(); else b.wrong = null;
   },
-  value() { return this.use() === "line" ? { text: this.s.text, caret: this.s.caret } : null; },
+  // Whether there's a line being typed, `line`'s or `type`'s.
+  typing() { return this.use() === "line" || this.use() === "type"; },
+  value() { return this.typing() ? { text: this.s.text, caret: this.s.caret } : null; },
+  // What a line of `type`'s says of its length, once it's near the most it takes: as the panel's.
+  room() {
+    const { most, text } = this.s, left = most - [...text].length;
+    return !most || (left > 0 && (most < 30 || left * 6 > most)) ? "" : left > 0 ? left + " left" : "no longer than this";
+  },
   // The screen's levels, as the keys drawn last time: a section is a level and its keys the options
   // in it; a key in no section is an option at the top. `extra`: levels of the tool's own, after.
   // Called between draws, so the list is the screen as it stands.
@@ -241,6 +252,12 @@ const kitBar = {
     if (k === "Enter") { if (!e.repeat) this.enter(); return; }
     if (k === "Tab") { this.tab(e.shiftKey); return; }
     if (k === "ArrowUp" || k === "ArrowDown") { this.recall(k === "ArrowUp"); return; }
+    this.edit(k);
+    this.fresh();
+  },
+  // A key typed at the caret, or that moves it.
+  edit(k) {
+    const b = this.s;
     // A whole character each side of the caret: some are two of JavaScript's.
     const left = b.text.slice(0, b.caret), right = b.text.slice(b.caret);
     const before = ([...left].pop() || "").length, after = ([...right][0] || "").length;
@@ -250,8 +267,7 @@ const kitBar = {
     else if (k === "ArrowRight") b.caret += after;
     else if (k === "Home") b.caret = 0;
     else if (k === "End") b.caret = b.text.length;
-    else if ([...k].length === 1) { b.text = left + k + right; b.caret += k.length; }
-    this.fresh();
+    else if ([...k].length === 1 && (!b.most || [...b.text].length < b.most)) { b.text = left + k + right; b.caret += k.length; }
   },
   enter() {
     const b = this.s;
@@ -265,10 +281,10 @@ const kitBar = {
       return;
     }
     if (b.use === "type") {
-      const why = b.check ? b.check(b.value) : null;
+      const why = b.check ? b.check(b.text) : null;
       if (why) { b.wrong = why; return; }
       this.s = null;
-      b.done(b.value);
+      b.done(b.text);
       return;
     }
     const m = this.matches();
@@ -301,8 +317,7 @@ const kitBar = {
     if (k === "Escape") { this.escape(); return true; }
     if (k === "Enter") { this.enter(); return true; }
     if (b.use === "type") {
-      if (k === "Backspace") b.value = b.value.slice(0, -1);
-      else if (k.length === 1) b.value += k;
+      this.edit(k);
       b.wrong = null;
       return true;
     }
@@ -350,9 +365,19 @@ const kitBar = {
     const said = typeof b.said === "function" ? b.said() : b.said;
     if (b.use === "ask") { say(said + "  ", C.text); say("y", C.amber, "bar:yes"); say("  anything else lets it go", C.faint); return; }
     if (b.use === "offer") { say(said + "  ", C.text); say(b.letter + " " + b.word, C.dim, "bar:offer"); return; }
+    const each = Math.max(1, width("M"));
+    // As much of the line as `fit` characters show around the caret, and the caret.
+    const line = (fit) => {
+      const chars = [...b.text], at = [...b.text.slice(0, b.caret)].length, from = at >= fit ? at + 1 - fit : 0;
+      const caret = x + width(chars.slice(from, at).join(""));
+      say(chars.slice(from, from + fit).join(""), C.readout);
+      ctx.fillStyle = C.amber; ctx.fillRect(caret, r.y + 4, 1.5, r.h - 8);
+    };
     if (b.use === "type") {
-      say(said + "  ", C.dim); say(b.value + "▌", C.readout);
-      if (b.wrong) say("   " + b.wrong, C.red);
+      say(said + "  ", C.dim);
+      line(Math.max(2, Math.floor((end - 146 - x) / each)));
+      const why = b.wrong || this.room();
+      if (why) say("   " + why, b.wrong ? C.red : C.faint);
       key({ x: r.x + r.w - 142, y: r.y + 2, w: 70, h: r.h - 4 }, "DONE", "bar:done", { bar: false });
       key({ x: r.x + r.w - 68, y: r.y + 2, w: 64, h: r.h - 4 }, "CANCEL", "bar:esc", { bar: false });
       return;
@@ -371,7 +396,7 @@ const kitBar = {
     };
     if (b.use === "line") {
       say(":", C.amber);
-      const each = Math.max(1, width("M")), room = end - x;
+      const room = end - x;
       const cut = (str) => {
         const all = [...str], fit = Math.max(0, Math.floor((end - x) / each));
         return all.length <= fit ? str : fit ? all.slice(0, fit - 1).join("") + "…" : "";
@@ -380,11 +405,7 @@ const kitBar = {
       if (what) what = "   " + what;
       // What's said of the line has its room first, so a long line can't hide it. The line shows
       // as much as fits around the caret.
-      const fit = Math.max(2, Math.floor(Math.max(room - width(what), Math.min(20 * each, room)) / each));
-      const chars = [...b.text], at = [...b.text.slice(0, b.caret)].length, from = at >= fit ? at + 1 - fit : 0;
-      const caret = x + width(chars.slice(from, at).join(""));
-      say(chars.slice(from, from + fit).join(""), C.readout);
-      ctx.fillStyle = C.amber; ctx.fillRect(caret, r.y + 4, 1.5, r.h - 8);
+      line(Math.max(2, Math.floor(Math.max(room - width(what), Math.min(20 * each, room)) / each)));
       say(this.ending(), C.dim);
       what = cut(what);
       say(what, color);

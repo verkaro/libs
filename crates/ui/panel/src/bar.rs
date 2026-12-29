@@ -902,6 +902,8 @@ impl Bar {
                     row.say(pen, hits, &format!("   {why}"), skin().red, "");
                 } else if line.full() {
                     row.say(pen, hits, "   no longer than this", skin().faint, "");
+                } else if let Some(left) = line.left() {
+                    row.say(pen, hits, &format!("   {left} left"), skin().faint, "");
                 }
                 if keys {
                     let done = Rect::new(r.right() - 142, r.y + 2, 70, r.h - 4);

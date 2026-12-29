@@ -95,7 +95,25 @@ function bar() {
   is("refused, in red", [kitBar.isOpen(), has(C.red)], [true, true]);
   kitBar.letGo();
   press("Backspace", "3");
+  // It has a caret, and a text box may do its typing.
+  press("Home", "x");
+  is("the caret", kitBar.value(), { text: "xm3", caret: 1 });
+  press("Backspace", "ArrowUp", "Tab");
+  kitBar.typed("m🎸3", 3);
+  is("a box's", kitBar.value(), { text: "m🎸3", caret: 3 });
+  press("Backspace");
+  is("a whole character", kitBar.value(), { text: "m3", caret: 1 });
+  kitBar.refuse("not yet"); draw();
+  is("refused from outside", has(C.red), true);
   kitBar.tap("bar:done");
+  // The most it takes, and what's said near it: a long line's only.
+  kitBar.type("note", "n".repeat(49), () => {}, null, 60);
+  is("room", kitBar.room(), "");
+  press("n"); is("nearly", kitBar.room(), "10 left"); draw();
+  kitBar.typed("é".repeat(70)); is("no more", [[...kitBar.value().text].length, kitBar.room()], [60, "no longer than this"]);
+  press("x"); is("nor by a key", kitBar.value().text.length, 60); draw();
+  kitBar.type("bars", "12", () => {}, null, 3); is("short", kitBar.room(), "");
+  press("Escape"); is("dropped", kitBar.isOpen(), false);
   kitBar.choose(options());
   is("a choice", draw(), ["bar:opt:0", "bar:opt:1", "bar:opt:2"]);
   press("e", "x", "Enter");

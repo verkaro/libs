@@ -44,6 +44,12 @@ impl Line {
         self.most > 0 && self.text.len() >= self.most
     }
 
+    /// How many more it takes, once that's few of a long line's: a sixth of 30 or more.
+    pub fn left(&self) -> Option<usize> {
+        let left = self.most.checked_sub(self.text.len())?;
+        (self.most >= 30 && left * 6 <= self.most).then_some(left)
+    }
+
     /// A key pressed or repeating: a character typed at the caret, Backspace and Delete, ← →,
     /// Home and End. Whether it was one of those. Enter, Esc and Tab are the caller's.
     pub fn key(&mut self, k: &Key) -> bool {
@@ -113,6 +119,10 @@ mod tests {
         typed(&mut l, "cd");
         assert_eq!(l.text(), "abc");
         assert!(l.full() && !l.is_empty());
+        assert_eq!(l.left(), None, "a short line doesn't count down");
+        let left = |n: usize, most: usize| Line::at_most(&"n".repeat(n), most).left();
+        assert_eq!((left(49, 60), left(50, 60), left(60, 60)), (None, Some(10), Some(0)));
+        assert_eq!((left(9, 0), left(70, 60)), (None, None));
         typed(&mut l, "{backspace}z");
         assert_eq!(l.text(), "abz");
     }

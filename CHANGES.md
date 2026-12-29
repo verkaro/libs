@@ -6,6 +6,12 @@ the git log.
 
 ## 2026-12-28
 
+- `ui-page`: **the page's typed line, `kitBar.type`, is typed as the panel's is:** it has a caret (← →, Home, End, Delete), may be
+  given the most characters it takes (a fifth argument, `most`), and a text box can do its typing, for a tablet (`typed`,
+  `value`, as `line` has them). `refuse(why)` works on it too. For a note on a mark, on Dexter's page. BRR's page has the caret
+  at its next build, in place of the block at the line's end. Nothing to do.
+- `ui-panel`, `ui-page`: a typed line that takes 30 characters or more says how many are left over its last sixth (`10 left`), as
+  `STYLE.md`'s note on a mark asks. `Line::left`. belinda's kit name shows it. Nothing to do.
 - `ui-page`: **the page's command bar takes a whole line** too, `kitBar.line(options, done)`, for Dexter's page. It does as
   `ui-panel`'s `Bar::line` does, both held to `testdata/bar-line.txt`: Enter gives `done(text)` the line as it stands, and the
   bar waits for `close()`, `refuse(why)`, `ask(said, yes)` or `which(said, lines)`. An option gains `writes` and `more`. A text
