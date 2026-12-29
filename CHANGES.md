@@ -6,6 +6,8 @@ the git log.
 
 ## 2026-12-28
 
+- `ui-paint`: `Skin::R8` is called **15ips** (its `title`; Warren). Its `name` is `r8` still, in `MUNTIN_SKIN` and in what a tool
+  keeps, so a skin already chosen is found. muntin's button says it at its next build. Nothing to do.
 - `ui-page`: **the page's typed line, `kitBar.type`, is typed as the panel's is:** it has a caret (← →, Home, End, Delete), may be
   given the most characters it takes (a fifth argument, `most`), and a text box can do its typing, for a tablet (`typed`,
   `value`, as `line` has them). `refuse(why)` works on it too. For a note on a mark, on Dexter's page. BRR's page has the caret

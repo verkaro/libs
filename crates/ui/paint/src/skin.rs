@@ -176,11 +176,12 @@ impl Skin {
         key: None,
     };
 
-    /// A black 1980s reel-to-reel, blue readouts: Dexter's page's `r8`, its colours alone. The
+    /// A black 1980s reel-to-reel, blue readouts: Dexter's page's `r8`, its colours alone. 15ips on a button
+    /// (Warren, 2026-12-28); the name it's kept by stays, so one already chosen is found. The
     /// deck it brings there, and that deck's colours, are Dexter's.
     pub const R8: Skin = Skin {
         name: "r8",
-        title: "R8",
+        title: "15ips",
         page: hex("#050506"),
         bg: hex("#050506"),
         panel: hex("#1a1a1d"),
@@ -441,6 +442,7 @@ mod tests {
         assert_eq!(Skin::BLUES2.next(), &Skin::R8);
         assert_eq!(Skin::R8.next(), &Skin::DARK);
         assert_eq!(Skin::named("r8"), Some(&Skin::R8));
+        assert_eq!(Skin::R8.title, "15ips");
         assert_eq!(Skin::named("blues2"), Some(&Skin::BLUES2));
         assert_eq!(Skin::BLUES2.on_key(Skin::BLUES2.text), Skin::BLUES2.text);
         let s = &Skin::SEVENTIES;
