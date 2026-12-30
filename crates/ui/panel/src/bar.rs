@@ -420,6 +420,15 @@ impl Bar {
         matches!(self.s, Some(Use::Type { .. } | Use::Line(_)))
     }
 
+    /// The line being typed as it stands, with its id: for one that acts as it's typed, as a find
+    /// does. Not [`line`](Bar::line)'s.
+    pub fn typing(&self) -> Option<(&str, String)> {
+        match &self.s {
+            Some(Use::Type { id, line, .. }) => Some((id, line.text())),
+            _ => None,
+        }
+    }
+
     /// Whether a [`line`](Bar::line) handed over is still waiting to be told how it went: not
     /// once Esc has left it, when an answer that comes late is to open nothing.
     pub fn is_waiting(&self) -> bool {

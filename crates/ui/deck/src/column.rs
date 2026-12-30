@@ -5,8 +5,8 @@ use std::f32::consts::PI;
 use ui_paint::{Align, Pen, Rect, Rgb, skin};
 
 /// A dial's sweep: from its left foot round to its right.
-const A0: f32 = 0.75 * PI;
-const SWEEP: f32 = 1.5 * PI;
+pub(crate) const A0: f32 = 0.75 * PI;
+pub(crate) const SWEEP: f32 = 1.5 * PI;
 
 /// How a key looks: plain unless said.
 #[derive(Clone, Copy, Debug, Default)]
@@ -88,6 +88,38 @@ pub struct MarkLine {
     pub pinned: bool,
 }
 
+/// Which of a list's lines are in sight, by their place, and the row each is on.
+pub(crate) struct Window {
+    pub rows: Vec<(usize, usize)>,
+    /// The row for the words that say there are none but the pinned.
+    pub none: Option<usize>,
+    /// The first and last row of the window, where there are more before and after.
+    pub above: Option<usize>,
+    pub below: Option<usize>,
+}
+
+/// `rows` of `lines`: the pinned ones at each end always, and the rest a window kept round `about`.
+pub(crate) fn window(lines: &[MarkLine], about: usize, rows: usize) -> Window {
+    let head = lines.iter().take_while(|l| l.pinned).count();
+    let foot = lines[head..].iter().rev().take_while(|l| l.pinned).count();
+    let (first, last) = (head, lines.len() - foot);
+    let between = rows.saturating_sub(head + foot);
+    let most = (last - first).saturating_sub(between);
+    let from = first + about.saturating_sub(first + between / 2).min(most);
+    let to = (from + between).min(last);
+    let shown = (0..first)
+        .map(|i| (i, i))
+        .chain((from..to).map(|i| (i, head + i - from)))
+        .chain((last..lines.len()).map(|i| (i, rows.saturating_sub(lines.len() - i))))
+        .collect();
+    Window {
+        rows: shown,
+        none: (first == last).then_some(head),
+        above: (from > first).then_some(head),
+        below: (to < last).then(|| (head + to - from).saturating_sub(1)),
+    }
+}
+
 /// The marks' list in `r`, its well included: `lines` in order, those that are pinned always
 /// there and the rest a window of them kept round `about`, a place in `lines`; `none` said where
 /// nothing but pinned lines are. `off`: they can't be gone to now. The lines drawn, by their
@@ -103,23 +135,13 @@ pub fn marks(
     p.rrect(r, 3.0, skin().well, skin().rule);
     let ml = Rect::new(r.x + 2, r.y + 2, r.w - 4, r.h - 2);
     let rows = (ml.h / MARK_LINE).max(0) as usize;
-    let head = lines.iter().take_while(|l| l.pinned).count();
-    let foot = lines[head..].iter().rev().take_while(|l| l.pinned).count();
-    let (first, last) = (head, lines.len() - foot);
-    let between = rows.saturating_sub(head + foot);
-    if first == last {
-        let at = Rect::new(ml.x + 4, ml.y + head as i32 * MARK_LINE, ml.w - 8, MARK_LINE);
+    let shown = window(lines, about, rows);
+    if let Some(row) = shown.none {
+        let at = Rect::new(ml.x + 4, ml.y + row as i32 * MARK_LINE, ml.w - 8, MARK_LINE);
         p.text(at, none, 10.0, false, skin().faint, Align::Left);
     }
-    let most = (last - first).saturating_sub(between);
-    let from = first + about.saturating_sub(first + between / 2).min(most);
-    let to = (from + between).min(last);
     let mut drawn = Vec::new();
-    let shown = (0..first)
-        .map(|i| (i, i))
-        .chain((from..to).map(|i| (i, head + i - from)))
-        .chain((last..lines.len()).map(|i| (i, rows.saturating_sub(lines.len() - i))));
-    for (i, row) in shown {
+    for &(i, row) in &shown.rows {
         let line = &lines[i];
         let y = ml.y + row as i32 * MARK_LINE;
         let at = |x: i32, w: i32| Rect::new(ml.x + x, y, w, MARK_LINE);
@@ -149,15 +171,16 @@ pub fn marks(
         drawn.push((i, at(0, ml.w)));
     }
     // Marks out of sight, before and after.
-    let mut arrow = |words: &[&'static str], y: i32| {
+    let mut arrow = |words: &[&'static str], row: usize| {
         let word = p.first_of(words);
-        p.text(Rect::new(ml.right() - 10, y, 8, 12), word, 8.0, false, skin().faint, Align::Centre);
+        let at = Rect::new(ml.right() - 10, ml.y + row as i32 * MARK_LINE, 8, 12);
+        p.text(at, word, 8.0, false, skin().faint, Align::Centre);
     };
-    if from > first {
-        arrow(&["▲", "^"], ml.y + head as i32 * MARK_LINE);
+    if let Some(row) = shown.above {
+        arrow(&["▲", "^"], row);
     }
-    if to < last {
-        arrow(&["▼", "v"], ml.y + (head + to - from) as i32 * MARK_LINE - 12);
+    if let Some(row) = shown.below {
+        arrow(&["▼", "v"], row);
     }
     drawn
 }
@@ -174,8 +197,13 @@ pub struct TrimKnob {
 
 /// The level at (x, y) on TRIM's knob in `r`: the detent nearest it, by its angle. `None` off it.
 pub fn trim_level_at(r: Rect, x: f32, y: f32) -> Option<usize> {
+    trim_detent(r, x, y, 27.0)
+}
+
+/// As [`trim_level_at`], on a knob that's pressed within `reach` of the middle of `r`.
+pub(crate) fn trim_detent(r: Rect, x: f32, y: f32, reach: f32) -> Option<usize> {
     let (dx, dy) = (x - r.x as f32 - r.w as f32 / 2.0, y - r.y as f32 - r.h as f32 / 2.0);
-    if dx.hypot(dy) > 27.0 {
+    if dx.hypot(dy) > reach {
         return None;
     }
     let turn = std::f32::consts::TAU;
@@ -189,9 +217,8 @@ pub fn trim_level_at(r: Rect, x: f32, y: f32) -> Option<usize> {
     Some((9.0 * t / SWEEP).round() as usize)
 }
 
-/// Draws TRIM's knob in `r`, a square, and its words at its right.
-pub fn trim_knob(p: &mut Pen, r: Rect, k: TrimKnob) {
-    let (cx, cy, rad) = (r.x as f32 + r.w as f32 / 2.0, r.y as f32 + r.h as f32 / 2.0, 13.0);
+/// TRIM's knob without its words: its middle, and its radius.
+pub(crate) fn trim_dial(p: &mut Pen, (cx, cy, rad): (f32, f32, f32), k: TrimKnob) {
     let s = p.v.scale;
     let (dx, dy) = (p.v.x(cx) as f32, p.v.y(cy) as f32);
     for v in 0..=9 {
@@ -206,6 +233,12 @@ pub fn trim_knob(p: &mut Pen, r: Rect, k: TrimKnob) {
     let (r0, r1) = ((rad - 6.0) * s, (rad - 1.0) * s);
     let (x, y) = (a.cos(), a.sin());
     p.sf.line(dx + x * r0, dy + y * r0, dx + x * r1, dy + y * r1, 2.0 * s, skin().on_key(skin().amber));
+}
+
+/// Draws TRIM's knob in `r`, a square, and its words at its right.
+pub fn trim_knob(p: &mut Pen, r: Rect, k: TrimKnob) {
+    let (cx, cy) = (r.x as f32 + r.w as f32 / 2.0, r.y as f32 + r.h as f32 / 2.0);
+    trim_dial(p, (cx, cy, 13.0), k);
     let c = skin().on_key(if k.on { skin().amber } else { skin().text });
     let middle = Rect::new(cx as i32 - 10, cy as i32 - 7, 20, 14);
     p.text(middle, &k.step_ms.to_string(), 10.0, true, c, Align::Centre);

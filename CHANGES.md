@@ -4,6 +4,15 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-30
+
+- `ui-deck`: **new: 15ips's deck and MIX,** for vkro's panel and Dexter's. `reels` is the reel-to-reel: its rectangles, the plate
+  with the turning reels (`Turn`, `Machine`), a strip of the eight, the marks' list, TRIM's larger knob, a scene's key, a
+  lamp's key and the foot. `mix` is MIX's 24 strips (fader, meter, pan, Ø, SOLO, MUTE), its boxes and its tabs. As the rest of
+  the crate: values in, drawing and hits out, a part not given not drawn. Moved in from Dexter's panel, which keeps its own
+  until its session takes this up (`HANDOFFS.md`, "For Dexter"). Blues2's parts draw as they did. Nothing to do.
+- `ui-panel`: `Bar::typing` gives the line being typed and its id, for a find that goes as it's typed. Nothing to do.
+
 ## 2026-12-29
 
 - `ui-deck`: **new: the deck's parts, blues2's,** for vkro's TRACKS and Dexter's panel: a strip (name, tape bar, number, IN or

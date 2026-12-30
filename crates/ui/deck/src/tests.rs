@@ -122,7 +122,7 @@ fn it_draws_in_every_skin() {
     let Some(fonts) = fonts() else { return };
     let _turn = SKIN.lock().unwrap_or_else(|e| e.into_inner());
     let was = skin();
-    for s in [&Skin::DARK, &Skin::SEVENTIES, &Skin::BLUES2] {
+    for s in Skin::ALL {
         set_skin(s);
         let img = drawn(&fonts, deck);
         if let Some(dir) = std::env::var_os("UI_DECK_SHOTS") {
@@ -239,4 +239,155 @@ fn the_faders_travel_goes_there_and_back() {
     }
     let words = [-80.0, -8.9, -0.01, 0.0, 3.0].map(db_text);
     assert_eq!(words, ["OFF", "-8.9", "0.0", "0.0", "+3.0"]);
+}
+
+/// 15ips's deck: every part, a wind going.
+fn reel_deck(p: &mut Pen) {
+    use reels::At;
+    let mut turn = reels::Turn::default();
+    let t0 = std::time::Instant::now();
+    for k in 0..40u32 {
+        let now = t0 + std::time::Duration::from_millis(u64::from(k) * 33);
+        turn.moved(60_000 + k * 33 * 6, 0.3, true, now);
+    }
+    reels::plate(p, reels::Machine { gone: 0.3, way: reels::Way::On, turn: &turn });
+    reels::caption(p, At::TAPE_TIME, "TAPE TIME");
+    counter(p, At::COUNTER, "00:01:20.0");
+    for (r, words) in [(At::PUNCH_RULE, "AUTO-PUNCH"), (At::TRIM_RULE, "TRIM"), (At::MEMORY_RULE, "MEMORY")] {
+        reels::caption(p, r, words);
+    }
+    checkbox(p, At::REHEARSE, "rehearse", true, skin().column);
+    key(p, At::PRE, "5s", Key::default());
+    point(p, At::PUNCH_IN, "IN", "002", true);
+    key(p, At::PUNCH, "PUNCH", Key::default());
+    point(p, At::PUNCH_OUT, "OUT", "END", true);
+    reels::trim_knob(p, TrimKnob { level: 4, step_ms: 30, hear_ms: 350, on: true });
+    for slot in 0..7 {
+        let s = Strip {
+            name: "Lead Vox",
+            number: "01",
+            meter: Some((slot * 2, slot * 2 + 1)),
+            clip: slot == 4,
+            chip: slot == 5,
+            tape: Some(slot == 0),
+            armed: slot < 2,
+            arm_lit: slot == 0,
+            mute: (slot != 6).then_some(slot == 2),
+            solo: Some(Solo { label: "S", on: slot == 6 }),
+            ..Strip::default()
+        };
+        reels::strip(p, slot, &s);
+    }
+    reels::empty(p, 7);
+    reels::outline(p, 5);
+    key(p, At::TAKE, "TAKE 002", Key::default());
+    let mark = |n: u32| MarkLine {
+        number: format!("{n:03}"),
+        at: "00:00:10.0".into(),
+        note: "Chorus, the second one".into(),
+        sign: (n == 3).then_some(Sign::Here),
+        pinned: false,
+    };
+    let lines: Vec<MarkLine> = (1..=20).map(mark).collect();
+    reels::marks(p, &lines, 2, "no marks", false);
+    for i in 0..6 {
+        let s = reels::Scene { stored: i < 3, last: i == 1 || i == 2, moved: i == 2 };
+        reels::scene_key(p, At::scene(i), &(i + 1).to_string(), s);
+        key(p, At::transport(i), "PLAY", Key::default());
+    }
+    key(p, At::TALK, "TALK", Key::default());
+    for i in 0..4 {
+        reels::talk_lamp(p, At::talk_to(i), "A1", i == 1, i == 1);
+    }
+    reels::level_knob(p, 0.6, "-12 dB", false);
+    reels::lamp_key(p, At::SAFE, "SAFE", true);
+    key(p, At::FIND, "FIND", Key::default());
+    key(p, At::half(0), "PATCH", Key::default());
+    key(p, At::half(1), "STATIONS", Key::default());
+    reels::foot(p);
+}
+
+/// MIX: a page of strips and the column's frame.
+fn mix_page(p: &mut Pen) {
+    mix::boxes(p, "MIX A·B");
+    let r = mix::tab(p, mix::AREA.x, "TAPE", true);
+    mix::tab(p, r.right() + 4, "MIX A·B", false);
+    for slot in 0..23 {
+        let s = mix::Strip {
+            number: "01",
+            name: "Lead Vox",
+            live: slot == 1,
+            db: [0.0, 6.0, -80.0, -12.5][slot % 4],
+            pan: (slot % 5 != 4).then_some(-0.4),
+            side: (slot % 5 == 4).then_some("LEFT"),
+            meter: Some((slot % 16, slot % 16 + 1)),
+            tape: (slot < 8).then_some(slot == 0),
+            flipped: Some(slot == 3),
+            solo: Some(slot == 4),
+            mute: (slot < 16).then_some(slot == 5),
+            ..mix::Strip::default()
+        };
+        mix::strip(p, slot, &s);
+    }
+    mix::empty(p, 23);
+    mix::outline(p, 6);
+}
+
+#[test]
+fn the_reels_and_the_mix_draw_in_every_skin() {
+    let Some(fonts) = fonts() else { return };
+    let _turn = SKIN.lock().unwrap_or_else(|e| e.into_inner());
+    let was = skin();
+    for s in Skin::ALL {
+        set_skin(s);
+        let img = drawn(&fonts, reel_deck);
+        // An armed and lit ARM, a mute, a solo with no MUTE, the clip and the cursor's edge.
+        assert!(count(&img, reels::StripAt::new(0).arm, s.red) > 200, "{}", s.name);
+        assert!(count(&img, reels::StripAt::new(2).mute, s.amber) > 200, "{}", s.name);
+        assert!(count(&img, reels::StripAt::new(6).mute, s.green) > 200, "{}", s.name);
+        assert!(count(&img, reels::StripAt::new(4).number, s.red) > 50, "{}", s.name);
+        let o = reels::StripAt::new(5).outline;
+        assert_eq!(count(&img, Rect::new(o.x, o.y, o.w, 1), s.amber), o.w as usize, "{}", s.name);
+        let mixed = drawn(&fonts, mix_page);
+        assert!(count(&mixed, mix::StripAt::new(4).solo, s.green) > 100, "{}", s.name);
+        assert!(count(&mixed, mix::StripAt::new(5).mute, s.amber) > 100, "{}", s.name);
+        if let Some(dir) = std::env::var_os("UI_DECK_SHOTS") {
+            for (name, f) in [("reels", reel_deck as fn(&mut Pen)), ("mix", mix_page)] {
+                let path = Path::new(&dir).join(format!("{name}-{}.png", s.name));
+                ui_paint::write_png(&path, &drawn_at(&fonts, 2, f).surface()).unwrap();
+            }
+        }
+    }
+    set_skin(was);
+}
+
+/// The kept picture of a reel is drawn again where the tape has moved, and nowhere else.
+#[test]
+fn a_reel_kept_is_the_reel_drawn() {
+    let Some(fonts) = fonts() else { return };
+    let _turn = SKIN.lock().unwrap_or_else(|e| e.into_inner());
+    let turn = reels::Turn::default();
+    let at = |gone: f32| {
+        drawn(&fonts, |p| reels::plate(p, reels::Machine { gone, way: reels::Way::Still, turn: &turn })).px
+    };
+    let first = at(0.2);
+    assert!(first == at(0.2), "the second from the kept picture");
+    assert!(first != at(0.8));
+    assert!(first == at(0.2));
+}
+
+#[test]
+fn a_mix_strip_has_the_parts_it_was_given() {
+    let Some(fonts) = fonts() else { return };
+    let _turn = SKIN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut parts = Vec::new();
+    drawn(&fonts, |p| {
+        parts.push(mix::strip(p, 0, &mix::Strip { solo: Some(false), pan: Some(0.0), ..Default::default() }));
+        parts.push(mix::strip(p, 1, &mix::Strip { side: Some("LEFT"), ..Default::default() }));
+    });
+    let has = |k: usize, w: mix::Part| parts[k].iter().find(|(p, _)| *p == w).map(|(_, r)| *r);
+    let g = mix::StripAt::new(0);
+    assert_eq!(has(0, mix::Part::Solo).map(|r| r.right()), Some(g.mute.right()), "MUTE's room too");
+    assert!(has(0, mix::Part::Pan).is_some() && has(0, mix::Part::Mute).is_none());
+    assert!(has(1, mix::Part::Fader).is_some() && has(1, mix::Part::Pan).is_none());
 }

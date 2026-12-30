@@ -348,6 +348,8 @@ Moved for vkro's TRACKS, 2026-12-29 (Warren: TRACKS drawn as Dexter's deck):
   points and the cursor's outline from `crates/panel/src/draw.rs`; the faders' law from its `mix.rs`;
   and the rectangles of `sends()` and `deck()` from `crates/layout`. Dexter's state and its JSON
   layout are out: values are given. Dexter has its own drawing still, until its session moves.
+- Its `reels` and `mix`, 2026-12-30 (Warren: 15ips to be takeup's default look), from Dexter at `fdbdc5e`: `crates/panel/src/reels.rs`,
+  `mix.rs`, and the rectangles of `reels()` and the classic deck in `crates/layout`. The same is left out.
 
 Written for mogi, 2026-12-14, not moved:
 

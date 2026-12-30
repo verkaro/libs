@@ -13,6 +13,9 @@
 //! - **The column:** [`key`], [`counter`], [`checkbox`], [`tab`], [`marks`], [`trim_knob`],
 //!   [`point`] and [`level_knob`], each in a rectangle given.
 //!
+//! **15ips's deck,** a reel-to-reel of eight tracks, is [`reels`], and **MIX,** for any skin, is [`mix`]
+//! (2026-12-30). Both take the parts here too.
+//!
 //! Colours are the skin's ([`ui_paint::skin`]). A part's clicks are the caller's to act on; where
 //! two overlap, the later in the list is on top, as [`ui_paint::Hits`] has them.
 
@@ -20,6 +23,8 @@ use ui_paint::Rect;
 
 mod column;
 mod fader;
+pub mod mix;
+pub mod reels;
 mod strip;
 
 pub use column::{
