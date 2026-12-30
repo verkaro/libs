@@ -87,6 +87,7 @@ ui-keys = { path = "crates/ui/keys" }
 ui-kms = { path = "crates/ui/kms" }
 ui-meter = { path = "crates/ui/meter" }
 ui-page = { path = "crates/ui/page" }
+ui-deck = { path = "crates/ui/deck" }
 ui-paint = { path = "crates/ui/paint" }
 ui-panel = { path = "crates/ui/panel" }
 ui-term = { path = "crates/ui/term" }

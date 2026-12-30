@@ -341,6 +341,14 @@ a library):
   (with a scale, for the first two). `src/reading.rs` is `Prose`'s setting of its blocks, on
   `ui-text`.
 
+Moved for vkro's TRACKS, 2026-12-29 (Warren: TRACKS drawn as Dexter's deck):
+
+- `crates/ui/deck` (`ui-deck`): from Dexter at `fb0e60b`: the strips, tabs and marks' list from
+  `crates/panel/src/sends.rs`; the keys, counter, checkbox, TRIM's knob, TALKBACK's knob, a punch's
+  points and the cursor's outline from `crates/panel/src/draw.rs`; the faders' law from its `mix.rs`;
+  and the rectangles of `sends()` and `deck()` from `crates/layout`. Dexter's state and its JSON
+  layout are out: values are given. Dexter has its own drawing still, until its session moves.
+
 Written for mogi, 2026-12-14, not moved:
 
 - `crates/synth/osc` (`synth-osc`): the oscillators (polyBLEP and polyBLAMP in Välimäki and

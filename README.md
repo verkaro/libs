@@ -481,6 +481,9 @@ debi's engine, made the family's on 2026-12-14 (Warren) so that till's work on i
   - `disc_led`: one LED a track, white brighter as it's louder, then yellow, then red, held with
     the peak, ringed when armed, recording or clipped (Dexter's remote). For a small screen, or
     many tracks: 64 fit on 800 × 480.
+- `ui-deck`: a multitrack recorder's deck as Dexter's blues2 has it, on `ui-paint`: 16 strips in two banks, and the column's
+  parts (keys, counter, tabs, the marks' list, TRIM's knob), with their rectangles on 960 × 540. Values in, drawing and
+  where each part is out; a strip has the parts it's given. No protocol, no commands. For Dexter's panel and vkro's.
 - `ui-panel`: the loop a panel runs on `ui-kms`, `ui-keys` and `ui-paint`. A tool's panel is a `Panel` (what it
   takes from its own threads, its keys, the pointer, a tick, its drawing), and `run` does the
   rest: the console in graphics mode, the screen, the keys and pointers grabbed, VTs switched

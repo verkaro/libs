@@ -4,6 +4,13 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-29
+
+- `ui-deck`: **new: the deck's parts, blues2's,** for vkro's TRACKS and Dexter's panel: a strip (name, tape bar, number, IN or
+  TAPE, ladder, sends, route, pan, ARM, MUTE, SOLO), the column's keys, counter, tabs, marks' list, TRIM's knob and a punch's
+  points, and their rectangles. Values in, drawing and hits out; a part not given isn't drawn. Moved in from Dexter's panel,
+  which keeps its own until its session takes this up (`HANDOFFS.md`, "For Dexter"). Nothing to do.
+
 ## 2026-12-28
 
 - `synth-spool`: **new: the sound of tape winding** (`RFC-spool.md`), for Dexter's REW and FF, then vkro's. It's told the tape's
