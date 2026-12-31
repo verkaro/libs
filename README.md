@@ -366,6 +366,9 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
 - `rec-protocol`: the engine's protocol, version 5: its types, decoded strictly, a refusal and its code, `Engine` (what
   a socket serves) and `Console` (an engine as one client sees it), `InProcess` for both in one program, and the words
   screens share for what a track records.
+- `rec-deck`: the deck's transport and all its rules (arming, punching, marks, reels, winding, takes, TRIM, REVERT, the
+  mixes' levels), over a backend's `Audio`, which does the sound, and a `Store`, which keeps the marks. No sound, disk or
+  thread of its own: a backend calls `advance`, or `advance_at` by its own clock. It's an `Engine`, for `rec-remote` to serve.
 - `rec-log`: what happened, for the engine's output, `dexter.log` in the project, and the clients, who read on from
   where each got to. It locks and writes, so never on JACK's thread.
 - `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,

@@ -498,3 +498,5 @@ step 1). Their history up to then is Dexter's:
   simulation, so they're in Dexter until that moves (`crates/sim/tests/remote`); those here are new, on a stand-in engine.
 - `crates/rec/conformance` (`rec-conformance`, was `crates/conformance`, and `conformance/scripts`), with its tests: renamed,
   `scripts`, `src/args.rs` in place of clap, and `Engine::spawn`'s errors. The scripts are as they were.
+- `crates/rec/deck` (`rec-deck`, was `crates/deck`), step 2, from Dexter's `8831401` the same day, with its tests:
+  renamed, its first comment, `Config::client` and a test of it.

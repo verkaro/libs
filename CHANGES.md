@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-deck`: **new: the deck,** Dexter's transport and its rules, moved in for vkro's recorder. It was `dexter-deck`, and
+  what's in it is named as it was. One thing is new: `Config::client`, whose ports the first mix's are, `dexter` unless
+  said; a `Config` written out field by field needs it. The rules are the same. Nothing to do but for Dexter and vkro.
 - `rec-protocol`, `rec-log`, `rec-remote`, `rec-conformance`: **new, and a new group, `rec`** (Warren): Dexter's engine
   protocol, its log, its socket's two ends, and the conformance runner with its 43 scripts, moved in for vkro's recorder.
   They were `dexter-protocol`, `dexter-eventlog`, `dexter-remote` and `dexter-conformance`; what's in them is named as it was, and what

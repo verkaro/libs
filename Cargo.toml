@@ -69,6 +69,7 @@ jack-record = { path = "crates/jack/record" }
 jack-server = { path = "crates/jack/server" }
 jack-transport = { path = "crates/jack/transport" }
 rec-conformance = { path = "crates/rec/conformance" }
+rec-deck = { path = "crates/rec/deck" }
 rec-log = { path = "crates/rec/log" }
 rec-protocol = { path = "crates/rec/protocol" }
 rec-remote = { path = "crates/rec/remote" }
