@@ -1,0 +1,9 @@
+# import and import_stop: the simulation's takes are in memory, so there's no project to import into.
+connect a
+a <= {"protocol":5}
+a => {"op":"import","files":["upload-1-a.wav"],"track":1}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"import_stop"}
+a <== {"err":{"code":"not_importing","text":"no import is under way"}}
+a => {"op":"state"}
+a <= {"state":{"import":"$absent"}}

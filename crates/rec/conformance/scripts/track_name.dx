@@ -1,0 +1,10 @@
+# track_name: a name is kept in the project, which takes in memory don't have; the track is
+# checked first.
+connect a
+a <= {"protocol":5}
+a => {"op":"track_name","track":0,"name":"Kick"}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"track_name","track":40,"name":"Kick"}
+a <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"state"}
+a <= {"state":{"names":0}}

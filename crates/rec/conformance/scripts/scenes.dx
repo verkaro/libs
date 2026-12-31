@@ -1,0 +1,41 @@
+# Scenes (docs/screen.md, "Scenes"): the mixes stored under a number, 1 to 5, and recalled
+# through the commands a hand would send; the state's scenes say which are stored, which was
+# last stored or recalled, and whether the mixes have moved since.
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"scenes":"$absent"}}
+a => {"op":"scene_recall","n":1}
+a <= {"err":{"code":"other"}}
+a => {"op":"scene_store","n":6}
+a <= {"err":{"code":"other"}}
+a => {"op":"scene_store","n":1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"scenes":{"stored":[1],"recalled":1,"moved":false}}}
+# A level moved: the scene's dot says so.
+a => {"op":"mix_set","mix":0,"track":0,"db":-12}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"scenes":{"recalled":1,"moved":true}}}
+# Recalled: the level as stored.
+a => {"op":"scene_recall","n":1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"scenes":{"recalled":1,"moved":false}}}
+a => {"op":"mixes"}
+a <= {"mixes":{"0":{"tracks":{"0":{"db":0.0}}}}}
+# Not during REC: the performer would hear the cue change.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"scene_recall","n":1}
+a <= {"err":{"code":"recording"}}
+a => {"op":"scene_store","n":2}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# Erased.
+a => {"op":"scene_erase","n":2}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"scenes":{"stored":[1],"recalled":0}}}

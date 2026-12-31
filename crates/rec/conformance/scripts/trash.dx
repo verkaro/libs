@@ -1,0 +1,18 @@
+# the takes on disk, keepers and the trash: the simulation's takes are in memory, so every one
+# is refused for the project it hasn't got, and a bad request is still a bad request.
+connect a
+a <= {"protocol":5}
+a => {"op":"take_files"}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"keep","take":1,"on":true}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"trash","takes":[2]}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"restore","takes":[2]}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"empty_trash"}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"trash","take":2}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"state"}
+a <= {"state":{"take":1,"take_count":3}}

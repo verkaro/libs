@@ -1,0 +1,60 @@
+# REC, punching in and out, and what's refused during REC.
+connect a
+a <= {"protocol":5}
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 300
+a => {"op":"state"}
+a <= {"state":{"mode":"rec","position":"$pos","tracks":{"0":{"armed":true,"recording":true,"recorded":true},"4":{"armed":false,"recording":false}}}}
+# Refused during REC.
+a => {"op":"rtz"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"locate","dir":-1}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"arm_all","on":true}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"transport","mode":"ff"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"transport","mode":"rew"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"safe","on":true}
+a <== {"err":{"code":"safe_in_rec","text":"SAFE can't interrupt a recording"}}
+a => {"op":"new_take"}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+a => {"op":"load_take","take":1}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+# Accepted during REC: ARM punches a track in or out; SAFE off; MARK; clips.
+a => {"op":"arm","track":4,"on":true}
+a <== {"ok":true}
+a => {"op":"arm","track":0,"on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"rec","tracks":{"0":{"armed":false,"recording":false},"4":{"armed":true,"recording":true}}}}
+a => {"op":"safe","on":false}
+a <== {"ok":true}
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"clear_clips"}
+a <== {"ok":true}
+# REC again punches out and keeps rolling; REC from PLAY punches in; PLAY from REC punches out.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","tracks":{"4":{"armed":true,"recording":false}}}}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"rec","tracks":{"4":{"recording":true}}}}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","marks":{"$len":1},"tracks":{"0":{"recorded":true},"4":{"recording":false}}}}
+# The take now has a length.
+a => {"op":"takes"}
+a <= {"takes":{"3":{"id":4,"length":"$pos","marks":1}}}

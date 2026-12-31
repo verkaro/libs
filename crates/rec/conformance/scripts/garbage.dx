@@ -1,0 +1,9 @@
+# A line that isn't a request is answered bad_request; the connection stays.
+connect a
+a <= {"protocol":5}
+a => "not an object"
+a <= {"err":{"code":"bad_request","text":"$string"}}
+a => [1,2]
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop"}}

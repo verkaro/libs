@@ -1,0 +1,28 @@
+# The reel's end stops a recording (docs/reel.md): over take 1 on a full reel, where the take ends.
+# PLAY and FF are refused there, and FF goes over blank tape.
+connect a
+a <= {"protocol":5}
+a => {"op":"go","to":"end","then":"stop"}
+a <== {"ok":true}
+a => {"op":"nudge","by_ms":-300}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 900
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":5172480,"take_length":5172480}}
+a => {"op":"transport","mode":"rec"}
+a <== {"err":{"code":"reel_full","text":"no tape left here: put on a new reel"}}
+a => {"op":"transport","mode":"play"}
+a <== {"err":{"code":"tape_end","text":"the end of the reel"}}
+a => {"op":"transport","mode":"ff"}
+a <== {"err":{"code":"tape_end","text":"the end of the reel"}}
+a => {"op":"new_reel"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"ff"}
+a <== {"ok":true}
+sleep 300
+a => {"op":"state"}
+a <= {"state":{"mode":"ff","take_length":0}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}

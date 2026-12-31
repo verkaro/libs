@@ -1,0 +1,93 @@
+# A control surface (dexter-surface, the FaderPort): its role, and the track it's on, which the
+# state carries for the page to mark; and the track a page's cursor went to, for the surface.
+connect a
+a <= {"protocol":5}
+a => {"op":"hello","role":"deck"}
+a <== {"ok":true}
+connect s
+s <= {"protocol":5}
+s => {"op":"hello","role":"surface"}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"clients":["deck","surface"],"surface_track":"$absent"}}
+s => {"op":"surface_track","track":2}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_track":2}}
+s => {"op":"surface_track","track":24}
+s <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"state"}
+a <= {"state":{"surface_track":2}}
+s => {"op":"surface_track","track":null}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_track":"$absent"}}
+s => {"op":"surface_track","track":-1}
+s <= {"err":{"code":"bad_request"}}
+# Any client may say it; the last said stands until the client that said it goes.
+s => {"op":"surface_track","track":5}
+s <== {"ok":true}
+a => {"op":"surface_track","track":7}
+a <== {"ok":true}
+s => {"op":"state"}
+s <= {"state":{"surface_track":7}}
+connect b
+b <= {"protocol":5}
+b => {"op":"surface_track","track":3}
+b <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_track":3}}
+close b
+sleep 100
+a => {"op":"state"}
+a <= {"state":{"surface_track":"$absent"}}
+# The mix the surface's fader plays (docs/monitor.md): said with the track, and gone with it.
+s => {"op":"surface_track","track":1,"mix":0}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_track":1,"surface_mix":0,"surface_input":"$absent"}}
+s => {"op":"surface_track","track":1,"mix":1}
+s <== {"err":{"code":"no_mix","text":"no such mix"}}
+a => {"op":"state"}
+a <= {"state":{"surface_track":1,"surface_mix":0}}
+s => {"op":"surface_track","track":1}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_track":1,"surface_mix":"$absent"}}
+# An interface's input in place of a track is a Focusrite's: with none, refused.
+s => {"op":"surface_track","mix":0,"input":"Analogue 9"}
+s <== {"err":{"code":"other","text":"there's no interface mixer here"}}
+s => {"op":"surface_track","track":1,"mix":0}
+s <== {"ok":true}
+# The surface itself open (plugged in, its port held), for the page's FP light; left out, not.
+a => {"op":"state"}
+a <= {"state":{"surface_open":"$absent"}}
+s => {"op":"surface_track","open":true}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_open":true,"surface_track":"$absent"}}
+s => {"op":"surface_track","track":1,"mix":0}
+s <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"surface_open":"$absent"}}
+s => {"op":"surface_track","track":1,"mix":0,"open":true}
+s <== {"ok":true}
+close s
+sleep 100
+a => {"op":"state"}
+a <= {"state":{"clients":["deck"],"surface_track":"$absent","surface_mix":"$absent","surface_open":"$absent"}}
+# A page's cursor (select_track): the state carries it, counted, for the surface to follow.
+a => {"op":"state"}
+a <= {"state":{"selected":"$absent"}}
+a => {"op":"select_track","track":4}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"selected":{"track":4,"n":1}}}
+a => {"op":"select_track","track":4}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"selected":{"track":4,"n":2}}}
+a => {"op":"select_track","track":24}
+a <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"state"}
+a <= {"state":{"selected":{"track":4,"n":2}}}

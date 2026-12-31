@@ -1,0 +1,21 @@
+# revert: only while stopped, and only a recording kept on disk. The simulation's takes are in
+# memory, so there's never one to take back, and the state never says `revert`.
+connect a
+a <= {"protocol":5}
+a => {"op":"revert"}
+a <== {"err":{"code":"nothing_to_revert","text":"no recording to revert"}}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"revert"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"revert"}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","revert":"$absent"}}
+a => {"op":"revert"}
+a <== {"err":{"code":"nothing_to_revert","text":"no recording to revert"}}

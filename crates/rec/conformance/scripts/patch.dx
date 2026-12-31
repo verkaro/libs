@@ -1,0 +1,140 @@
+# The patch bay (docs/patchbay.md). Under --sim it's bay's fake graph: the simulated interface
+# (sim:capture_N into dexter:in_NN, dexter:monitor_L and _R into sim:playback_1 and _2), a metronome
+# (metro, with a MIDI out) and a reverb. Each client has its own view and staged edits; undo is
+# shared. Tracks 1-4 (0-based 0-3) are armed.
+connect a
+a <= {"protocol":5}
+connect b
+b <= {"protocol":5}
+
+# Dexter's view: the interface and Dexter. Mono (the user, 2026-09-27): every port is a row or
+# a column of its own. Tracks are named bundles after their numbers, `1)` without a name
+# (`docs/remote-patch.md`, "The names"), and so are their direct outs (`1) out`), every track's.
+a => {"op":"patch"}
+a <= {"patch":{"all":false,"zoom":null,"hidden":6,"can_undo":false,"staged":"$empty","problems":"$empty","rows":{"$len":50,"0":{"client":"dexter","label":"CONTROL ROOM L","first":"dexter:monitor_L","size":1},"1":{"client":"dexter","label":"CONTROL ROOM R","size":1},"2":{"client":"dexter","label":"1) out","first":"dexter:out_01","size":1},"25":{"client":"dexter","label":"24) out","first":"dexter:out_24"},"26":{"client":"sim","label":"capture_1","first":"sim:capture_1","size":1}},"cols":{"$len":26,"0":{"client":"dexter","label":"1)","track":true,"first":"dexter:in_01","size":1},"24":{"client":"sim","label":"playback_1","track":false,"size":1},"25":{"client":"sim","label":"playback_2","size":1}},"cells":{"$len":50,"26":"$starts ##=s..=s"}}}
+a => {"op":"patch_view","all":true,"zoom":null}
+a <= {"patch":{"all":true,"hidden":0,"rows":{"$len":54,"50":{"client":"metro","label":"click"},"51":{"client":"reverb","label":"out_L"},"53":{"client":"metro","midi":true}}}}
+
+# A tap stages; the other client doesn't see it.
+a => {"op":"patch_toggle","cell":["metro:click",1,"dexter:in_02",1]}
+a <= {"patch":{"staged":[{"mark":"add","text":"$starts metro >"}]}}
+b => {"op":"patch_view","all":true,"zoom":null}
+b <= {"patch":{"staged":"$empty"}}
+a => {"op":"state"}
+a <= {"state":{"patch":0}}
+
+# APPLY makes it, and the count in the state moves.
+a => {"op":"patch_apply"}
+a <= {"patch":{"staged":"$empty","can_undo":true}}
+b => {"op":"state"}
+b <= {"state":{"patch":"$pos"}}
+b => {"op":"patch"}
+b <= {"patch":{"can_undo":true}}
+
+# During REC, no change into an armed track's input; elsewhere they go ahead.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"patch_toggle","cell":["metro:click",1,"dexter:in_02",1]}
+a <= {"patch":{"staged":[{"mark":"remove"}]}}
+a => {"op":"patch_apply"}
+a <== {"err":{"code":"armed_input","text":"not into an armed track while recording"}}
+a => {"op":"patch_undo"}
+a <== {"err":{"code":"armed_input","text":"not into an armed track while recording"}}
+a => {"op":"patch_drop"}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"patch_toggle","cell":["metro:click",1,"dexter:in_05",1]}
+a <= {"patch":{"staged":{"$len":1}}}
+a => {"op":"patch_apply"}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+
+# Undo is shared, latest first.
+b => {"op":"patch_undo"}
+b <= {"patch":{"can_undo":true}}
+b => {"op":"patch_undo"}
+b <= {"patch":{"can_undo":false}}
+b => {"op":"patch_undo"}
+b <== {"err":{"code":"other","text":"nothing to undo"}}
+
+# What bay can't do is refused with bay's kind.
+a => {"op":"patch_toggle","cell":["metro:midi_out",1,"dexter:in_01",1]}
+a <= {"err":{"code":"patch","kind":"type_mismatch","text":"$string"}}
+a => {"op":"patch_toggle","cell":["nobody:1",1,"dexter:in_01",1]}
+a <= {"err":{"code":"other"}}
+a => {"op":"patch_toggle","cell":["metro:click",1]}
+a <= {"err":{"code":"bad_request"}}
+
+# Zoom: a cell, port by port (in a mono patch bay, one port each way).
+a => {"op":"patch_view","all":false,"zoom":["dexter:monitor_L",1,"sim:playback_1",1]}
+a <= {"patch":{"all":false,"zoom":["dexter:monitor_L",1,"sim:playback_1",1],"rows":{"$len":1,"0":{"first":"dexter:monitor_L"}},"cols":{"$len":1,"0":{"first":"sim:playback_1"}},"cells":["##=s"]}}
+
+# A loop (docs/repatch.md): the monitor into the reverb, its output into track 1. Named in the
+# matrix, refused at APPLY, made with anyway; then taken back.
+a => {"op":"patch_view","all":true,"zoom":null}
+a <= {"patch":{"loops":[]}}
+a => {"op":"patch_toggle","cell":["dexter:monitor_L",1,"reverb:in_L",1]}
+a <= {"patch":{"loops":[]}}
+a => {"op":"patch_toggle","cell":["reverb:out_L",1,"dexter:in_01",1]}
+a <= {"patch":{"loops":["track 1 records reverb:out_L, which carries Dexter's monitor_L"]}}
+a => {"op":"patch_apply"}
+a <== {"err":{"code":"other","text":"it would make a loop: track 1 records reverb:out_L, which carries Dexter's monitor_L"}}
+a => {"op":"patch_apply","anyway":true}
+a <= {"patch":{"staged":[],"loops":[]}}
+a => {"op":"patch_undo"}
+a <= {"patch":{"loops":[]}}
+
+# Sentences (docs/remote-patch.md): a cell's row, a verb (to, cut, only), its column, staged as
+# one line that reads as a tap's would, and in the lists' words. ONLY cuts whatever else feeds the
+# column with the staged edits made, clients the view hides too. A sentence that changes nothing
+# is refused.
+a => {"op":"patch_stage","cell":["metro:click",1,"dexter:in_06",1],"verb":"to"}
+a <= {"patch":{"staged":[{"mark":"add","text":"metro > 6)","words":"metro click TO 6)"}]}}
+a => {"op":"patch_apply"}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"patch_view","all":false,"zoom":null}
+a <= {"patch":{"all":false,"hidden":6}}
+a => {"op":"patch_stage","cell":["sim:capture_1",1,"dexter:in_06",1],"verb":"only"}
+a <= {"patch":{"staged":[{"mark":"mixed","text":"sim[6] !> 6); metro !> 6); sim[1] > 6)","words":"capture_1 ONLY 6) · cuts capture_6, metro click"}]}}
+a => {"op":"patch_stage","cell":["sim:capture_1",1,"dexter:in_06",1],"verb":"only"}
+a <== {"err":{"code":"other","text":"already only that"}}
+a => {"op":"patch_stage","cell":["sim:capture_7",1,"dexter:in_07",1],"verb":"to"}
+a <== {"err":{"code":"other","text":"already connected"}}
+a => {"op":"patch_stage","cell":["sim:capture_7",1,"dexter:in_08",1],"verb":"cut"}
+a <== {"err":{"code":"other","text":"not connected"}}
+a => {"op":"patch_stage","cell":["sim:capture_7",1,"dexter:in_07",1],"verb":"cut"}
+a <= {"patch":{"staged":{"$len":2,"1":{"mark":"remove","text":"sim[7] !> 7)","words":"capture_7 CUT 7)"}}}}
+
+# A staged line unstages by its index in `staged`.
+a => {"op":"patch_unstage","index":1}
+a <= {"patch":{"staged":{"$len":1,"0":{"mark":"mixed"}}}}
+a => {"op":"patch_unstage","index":1}
+a <== {"err":{"code":"other","text":"there's no staged line 1"}}
+
+# Refused as a tap is: a cell that isn't shown (the metronome is hidden here), MIDI into a track.
+a => {"op":"patch_stage","cell":["metro:click",1,"dexter:in_09",1],"verb":"to"}
+a <== {"err":{"code":"other","text":"that cell isn't on the screen any more"}}
+a => {"op":"patch_stage","cell":["sim:capture_1",1,"dexter:in_09",1],"verb":"sideways"}
+a <= {"err":{"code":"bad_request"}}
+
+# APPLY makes the sentence, and UNDO takes it back whole.
+a => {"op":"patch_apply"}
+a <= {"patch":{"staged":"$empty","can_undo":true}}
+a => {"op":"patch_view","all":true,"zoom":["sim:capture_1",1,"dexter:in_06",1]}
+a <= {"patch":{"cells":["##=s"]}}
+a => {"op":"patch_view","all":true,"zoom":["metro:click",1,"dexter:in_06",1]}
+a <= {"patch":{"cells":["..=s"]}}
+a => {"op":"patch_stage","cell":["metro:midi_out",1,"dexter:in_06",1],"verb":"to"}
+a <= {"err":{"code":"other","text":"that cell isn't on the screen any more"}}
+a => {"op":"patch_view","all":true,"zoom":null}
+a <= {"patch":{"zoom":null}}
+a => {"op":"patch_stage","cell":["metro:midi_out",1,"dexter:in_06",1],"verb":"to"}
+a <== {"err":{"code":"patch","kind":"type_mismatch","text":"different port types"}}
+a => {"op":"patch_undo"}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"patch_view","all":true,"zoom":["metro:click",1,"dexter:in_06",1]}
+a <= {"patch":{"cells":["##=s"]}}
+a => {"op":"patch_view","all":true,"zoom":["sim:capture_6",1,"dexter:in_06",1]}
+a <= {"patch":{"cells":["##=s"]}}
+a => {"op":"patch_view","all":true,"zoom":["sim:capture_1",1,"dexter:in_06",1]}
+a <= {"patch":{"cells":["..=s"]}}

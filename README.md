@@ -35,7 +35,7 @@ the tool, so the family's code is in one place.
 
 Every crate is named for its group and its folder: `crates/GROUP/NAME` is the crate
 `GROUP-NAME`, used in Rust as `GROUP_NAME`. The groups are `core`, `file`, `dsp`, `synth`, `room`,
-`hw`, `jack`, `analyze`, `web`, `db`, `ui` and `aes67`. A crate depends only on crates in its own
+`hw`, `jack`, `rec`, `analyze`, `web`, `db`, `ui` and `aes67`. A crate depends only on crates in its own
 group, in `core`, or in a group listed before it below.
 
 What each crate used to be called:
@@ -356,6 +356,22 @@ and gives the same bits on every machine.
   With the `jack` feature (on by default), `jack_bay::jack` is its JACK backend: the graph read
   from any `jack::Client`, a plan run through one, a counter of graph notices, and a backend on a
   client of its own (`bay`, or the tool's name).
+
+### rec: a multitrack recorder's core: its protocol, its socket, its log, and the scripts an engine is held to
+
+Dexter's recording core, moving in a step at a time from 2026-12-31 (the group is Warren's, that day), so that vkro's
+recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the protocol's document is Dexter's
+`docs/engine-protocol.md`.
+
+- `rec-protocol`: the engine's protocol, version 5: its types, decoded strictly, a refusal and its code, `Engine` (what
+  a socket serves) and `Console` (an engine as one client sees it), `InProcess` for both in one program, and the words
+  screens share for what a track records.
+- `rec-log`: what happened, for the engine's output, `dexter.log` in the project, and the clients, who read on from
+  where each got to. It locks and writes, so never on JACK's thread.
+- `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,
+  up to 16 clients, pushed to if they subscribe; and `Client`, a `Console` that redials by itself.
+- `rec-conformance`: the 43 scripts an engine passes (`scripts()` is their folder), the language they're in, and an engine
+  started afresh for each, for an engine's own tests. The program `rec-conformance` runs them by hand, or taps a live connection.
 
 ### analyze: measuring a sound: loudness, pitch, bands, speech, defects, test signals, hardware against a model
 

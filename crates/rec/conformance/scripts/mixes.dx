@@ -1,0 +1,48 @@
+# The monitor mixes (docs/monitor.md): takes in memory have one, CONTROL ROOM, on the monitor's
+# ports, every track at 0 dB in the middle.
+connect a
+a <= {"protocol":5}
+a => {"op":"mixes"}
+a <= {"mixes":{"$len":1,"0":{"name":"CONTROL ROOM","control":true,"ports":["dexter:monitor_L","dexter:monitor_R"],"tracks":{"$len":24,"$each":{"db":0,"pan":0}}}}}
+a => {"op":"state"}
+a <= {"state":{"mixes":"$int","tracks":{"0":{"soloed":"$absent"}}}}
+# A level, a pan, or both; held to −80 (off) to +6 dB and −1 to 1.
+a => {"op":"mix_set","mix":0,"track":2,"db":-6.5}
+a <== {"ok":true}
+a => {"op":"mix_set","mix":0,"track":3,"pan":-0.25}
+a <== {"ok":true}
+a => {"op":"mix_set","mix":0,"track":4,"db":20,"pan":-3}
+a <== {"ok":true}
+a => {"op":"mix_set","mix":0,"track":5,"db":-200}
+a <== {"ok":true}
+a => {"op":"mixes"}
+a <= {"mixes":{"0":{"tracks":{"2":{"db":-6.5,"pan":0},"3":{"db":0,"pan":-0.25},"4":{"db":6,"pan":-1},"5":{"db":-80}}}}}
+a => {"op":"mix_set","mix":1,"track":0,"db":0}
+a <== {"err":{"code":"no_mix","text":"no such mix"}}
+a => {"op":"mix_set","mix":0,"track":24,"db":0}
+a <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"mix_set","mix":0,"track":0,"db":"loud"}
+a <= {"err":{"code":"bad_request"}}
+# SOLO, at any time; the state says which.
+a => {"op":"solo","track":1,"on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"0":{"soloed":"$absent"},"1":{"soloed":true}}}}
+# During REC too: they're only what's heard.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"mix_set","mix":0,"track":0,"db":-3}
+a <== {"ok":true}
+a => {"op":"solo","track":1,"on":false}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"1":{"soloed":"$absent"}}}}
+# An interface's own inputs (not tracks) are a Focusrite's: with none, refused.
+a => {"op":"input_set","mix":0,"input":"Analogue 9","db":-6}
+a <== {"err":{"code":"other","text":"there's no interface mixer here"}}
+a => {"op":"input_mute","input":"Analogue 9","on":true}
+a <== {"err":{"code":"other","text":"there's no interface mixer here"}}
+a => {"op":"input_set","mix":0,"db":-6}
+a <= {"err":{"code":"bad_request"}}

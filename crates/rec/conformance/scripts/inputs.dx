@@ -1,0 +1,45 @@
+# What each track records, as its strip says it (docs/repatch.md, "On the strips"): the first
+# line, and a second only when there's something to say. Under --sim, track n records
+# sim:capture_n; the demo's mixes and a metronome give other things to patch.
+connect a
+a <= {"protocol":5}
+a => {"op":"inputs"}
+a <= {"inputs":{"$len":24,"0":{"track":1,"from":"← capture_1","under":"$absent"},"23":{"track":24,"from":"← capture_24","under":"$absent"}}}
+
+# Another port beside it: both are recorded, and that isn't as saved. Staged, nothing's changed.
+a => {"op":"patch_view","all":true,"zoom":null}
+a <= {"patch":{}}
+a => {"op":"patch_toggle","cell":["metro:click",1,"dexter:in_02",1]}
+a <= {"patch":{}}
+a => {"op":"inputs"}
+a <= {"inputs":{"$len":24,"1":{"from":"← capture_2","under":"$absent"}}}
+a => {"op":"patch_apply"}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"inputs"}
+a <= {"inputs":{"$len":24,"0":{"under":"$absent"},"1":{"from":"← metro click +1","under":"session"}}}
+
+# Only the control room's left: the mix by its short name.
+a => {"op":"patch_stage","verb":"only","cell":["dexter:monitor_L",1,"dexter:in_02",1]}
+a <= {"patch":{}}
+a => {"op":"patch_apply","anyway":true}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"inputs"}
+a <= {"inputs":{"$len":24,"1":{"from":"← CR L","under":"session"}}}
+
+# Nothing at all.
+a => {"op":"patch_toggle","cell":["sim:capture_3",1,"dexter:in_03",1]}
+a <= {"patch":{}}
+a => {"op":"patch_apply"}
+a <= {"patch":{"staged":"$empty"}}
+a => {"op":"inputs"}
+a <= {"inputs":{"$len":24,"2":{"from":"no input","under":"session"}}}
+
+# Undone, each is as it was.
+a => {"op":"patch_undo"}
+a <= {"patch":{}}
+a => {"op":"patch_undo"}
+a <= {"patch":{}}
+a => {"op":"patch_undo"}
+a <= {"patch":{"can_undo":false}}
+a => {"op":"inputs"}
+a <= {"inputs":{"$len":24,"1":{"from":"← capture_2","under":"$absent"},"2":{"from":"← capture_3","under":"$absent"}}}

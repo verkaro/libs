@@ -1,0 +1,64 @@
+# nudge: the counter by a few milliseconds (a control surface's knob), not before zero nor past
+# the end of the recording. 48 kHz: 100 ms is 4800 frames.
+connect a
+a <= {"protocol":5}
+a => {"op":"nudge","by_ms":100}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":4800}}
+a => {"op":"nudge","by_ms":-50}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":2400}}
+a => {"op":"nudge","by_ms":-1000}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0}}
+# At the end of the recording it stays there, stopped.
+a => {"op":"go","to":"end","then":"stop"}
+a <== {"ok":true}
+a => {"op":"nudge","by_ms":100}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":5172480}}
+a => {"op":"nudge","by_ms":-100}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":5167680}}
+# Rolling, it plays on from there; going past the end, it stops there, as locate does.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"nudge","by_ms":-10}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+a => {"op":"nudge","by_ms":1000000}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":5172480}}
+# Winding, it stops there.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"ff"}
+a <== {"ok":true}
+a => {"op":"nudge","by_ms":100}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop"}}
+a => {"op":"nudge"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"nudge","by_ms":0.5}
+a <= {"err":{"code":"bad_request"}}
+# During REC it's refused, and REC goes on.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"nudge","by_ms":-100}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"state"}
+a <= {"state":{"mode":"rec"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}

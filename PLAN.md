@@ -162,6 +162,8 @@ when it's ready, reading `CHANGES.md` on the way. What `pins` can't say (and `fa
   `meter` alone. On the branch it takes `suite-light-panel` too: `dexter-kms` is in it, as
   `crates/panel`. Its own JACK client, its server and its page stay its own (the run's R9 has
   proposals for the last two, in Dexter's `docs/dev/`).
+  Its recording core is moving here as the `rec` group, a step at a time, for vkro's recorder: the protocol, the log, the
+  socket and the conformance scripts since 2026-12-31 (`../dexter-family/vkro/Dexter.md` has the steps).
 - **dexter-place** holds `wav`, `flac`, `ws`, `meter`, `jack` (the keeper), its server's `http.rs`,
   and in `core` `conv.rs`, `opening.rs`, `tilt.rs`, `convert.rs` (a resampler of its own); in
   `library` `ir.rs`, the onset in `numbers.rs`, its save-and-rename (`as-keep`), and, since

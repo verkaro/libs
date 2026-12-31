@@ -1,0 +1,32 @@
+# How requests are decoded: exact names, every field required, nothing unknown. A request that
+# doesn't decode is answered bad_request, and the connection stays.
+connect a
+a <= {"protocol":5}
+# The id comes back as re; without one, there's none.
+a => {"id":7,"op":"rtz"}
+a <== {"re":7,"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"id":8,"op":"bogus"}
+a <= {"re":8,"err":{"code":"bad_request","text":"$string"}}
+a => {"op":"Arm","track":0,"on":true}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"arm","Track":0,"on":true}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"arm","track":0}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"arm","track":0,"on":true,"colour":"red"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"arm","track":-1,"on":true}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"transport","mode":2}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"transport","mode":"warp"}
+a <= {"err":{"code":"bad_request"}}
+a => {"id":-1,"op":"rtz"}
+a <= {"err":{"code":"bad_request"}}
+a => {}
+a <= {"err":{"code":"bad_request"}}
+# Still connected after all of that, and nothing was carried out.
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","tracks":{"0":{"armed":true}}}}

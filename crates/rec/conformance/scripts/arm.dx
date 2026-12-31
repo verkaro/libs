@@ -1,0 +1,49 @@
+# ARM, ARM ALL, clips and SAFE. Tracks are 0-based.
+connect a
+a <= {"protocol":5}
+a => {"op":"arm_all","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"$len":24,"$each":{"armed":false}}}}
+a => {"op":"arm","track":23,"on":true}
+a <== {"ok":true}
+a => {"op":"arm","track":2,"on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"1":{"armed":false},"2":{"armed":true},"23":{"armed":true}}}}
+a => {"op":"arm","track":2,"on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"2":{"armed":false}}}}
+a => {"op":"arm","track":24,"on":true}
+a <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"arm_all","on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"$each":{"armed":true}}}}
+# Clips.
+a => {"op":"clear_clip","track":0}
+a <== {"ok":true}
+a => {"op":"clear_clip","track":24}
+a <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"clear_clips"}
+a <== {"ok":true}
+# SAFE refuses ARM changes and REC. The track is checked before SAFE.
+a => {"op":"safe","on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"safe":true}}
+a => {"op":"arm","track":5,"on":false}
+a <== {"err":{"code":"safe_on","text":"SAFE is on"}}
+a => {"op":"arm","track":99,"on":false}
+a <== {"err":{"code":"no_track","text":"no such track"}}
+a => {"op":"arm_all","on":false}
+a <== {"err":{"code":"safe_on","text":"SAFE is on"}}
+a => {"op":"transport","mode":"rec"}
+a <== {"err":{"code":"safe_on","text":"SAFE is on"}}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","tracks":{"5":{"armed":true}}}}
+a => {"op":"safe","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"safe":false}}

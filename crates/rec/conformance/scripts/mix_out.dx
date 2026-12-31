@@ -1,0 +1,37 @@
+# The mixes' output levels (docs/monitor-page.md): each mix's, by its name, off (−80 and below)
+# to 0 dB, as the mix plays without one; at any time.
+connect a
+a <= {"protocol":5}
+a => {"op":"mixes"}
+a <= {"mixes":{"0":{"name":"CONTROL ROOM","outs":{"$len":1,"0":{"name":"CONTROL ROOM","db":0,"knob":"$absent"}},"tape_only":"$absent"}}}
+a => {"op":"state"}
+a <= {"state":{"mixes":"$int"}}
+a => {"op":"mix_out","name":"CONTROL ROOM","db":-6.5}
+a <== {"ok":true}
+a => {"op":"mixes"}
+a <= {"mixes":{"0":{"outs":{"0":{"name":"CONTROL ROOM","db":-6.5}}}}}
+# Held to off and 0 dB: never louder than the mix plays without one.
+a => {"op":"mix_out","name":"CONTROL ROOM","db":6}
+a <== {"ok":true}
+a => {"op":"mixes"}
+a <= {"mixes":{"0":{"outs":{"0":{"db":0}}}}}
+a => {"op":"mix_out","name":"CONTROL ROOM","db":-200}
+a <== {"ok":true}
+a => {"op":"mixes"}
+a <= {"mixes":{"0":{"outs":{"0":{"db":-80}}}}}
+# During REC too: it's only what's heard.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"mix_out","name":"CONTROL ROOM","db":-3}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# By a mix's name as it is, exactly.
+a => {"op":"mix_out","name":"AUX 9","db":0}
+a <== {"err":{"code":"no_mix","text":"no such mix"}}
+a => {"op":"mix_out","name":"control room","db":0}
+a <== {"err":{"code":"no_mix","text":"no such mix"}}
+a => {"op":"mix_out","name":"CONTROL ROOM"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"mix_out","name":"CONTROL ROOM","db":"loud"}
+a <= {"err":{"code":"bad_request"}}

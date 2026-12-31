@@ -1,0 +1,16 @@
+# project and project_set need a project on disk; set_wind changes how REW and FF gather speed,
+# refusing figures that make no sense, and how loud the whir is as the tape winds.
+connect a
+a <= {"protocol":5}
+a => {"op":"project"}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"project_set","set":{"crossfade_ms":10}}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"set_wind","wind":{"start_speed":2,"start_seconds":0,"ramp_seconds":1,"top_speed":20}}
+a <== {"ok":true}
+a => {"op":"set_wind","wind":{"start_speed":4,"start_seconds":0,"ramp_seconds":1,"top_speed":2}}
+a <= {"err":{"code":"other","text":"$string"}}
+a => {"op":"set_wind","wind":{"start_speed":1,"start_seconds":2,"ramp_seconds":5,"top_speed":8,"sound":-36}}
+a <== {"ok":true}
+a => {"op":"set_wind","wind":{"start_speed":1,"start_seconds":2,"ramp_seconds":5,"top_speed":8,"sound":-10}}
+a <= {"err":{"code":"other","text":"$string"}}

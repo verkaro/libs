@@ -1,0 +1,13 @@
+[package]
+name = "rec-protocol"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The recorder protocol (version 5) between an engine and its clients"
+
+[dependencies]
+serde.workspace = true
+# Its own line, not the workspace's: that one keeps an object's fields in the file's order
+# (preserve_order), and a tool taking this crate would get that everywhere, Dexter's answers with it.
+serde_json = "1"

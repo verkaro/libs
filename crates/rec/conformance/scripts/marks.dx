@@ -1,0 +1,82 @@
+# Removing a mark: the one within 0.1 s of the counter, only while stopped.
+connect a
+a <= {"protocol":5}
+connect b
+b <= {"protocol":5}
+b => {"id":1,"op":"subscribe","hz":20}
+b <~ {"re":1,"ok":true}
+b <~ {"takes":{"0":{"id":1,"marks":8}}}
+# Take 1 has a mark at zero, where the counter starts.
+a => {"op":"unmark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"marks":{"$len":7}}}
+a => {"op":"unmark"}
+a <== {"err":{"code":"not_on_mark","text":"no mark here"}}
+# Subscribers see the take list and the state change.
+b <~ {"takes":{"0":{"id":1,"marks":7}}}
+b <~ {"state":{"marks":{"$len":7}}}
+# MARK puts it back.
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"marks":{"$len":8,"0":0}}}
+# The next mark, by locate: the counter lands on it.
+a => {"op":"locate","dir":1}
+a <== {"ok":true}
+a => {"op":"unmark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"marks":{"$len":7,"0":0}}}
+# Not while rolling, nor during REC.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"unmark"}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"unmark"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"unmark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"marks":"$empty"}}
+# With no mark ahead, next goes to the end of the recording; at the end, it's refused.
+a => {"op":"locate","dir":1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"position":"$pos","take_length":"$pos"}}
+a => {"op":"locate","dir":1}
+a <== {"err":{"code":"no_mark","text":"no next mark"}}
+# During PLAY, next to the end stops there.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"locate","dir":1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":"$pos"}}
+# At the end, still on audio: MARK works. Rolling on into blank tape: refused.
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"mark"}
+a <== {"err":{"code":"past_end","text":"nothing recorded here to mark"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}

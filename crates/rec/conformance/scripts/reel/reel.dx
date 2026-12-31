@@ -1,0 +1,48 @@
+# Reels (docs/reel.md): the engine runs with --reel 1, a minute. The three takes to start with
+# come to 167.76 s, so reel 1 is full.
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"take":1,"reel":{"number":1,"length":2880000,"left":-5172480}}}
+a => {"op":"takes"}
+a <= {"takes":{"0":{"id":1,"reel":1}}}
+# Fresh tape is refused: a new take, or on from the end of one.
+a => {"op":"go","to":"end","then":"stop"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"err":{"code":"reel_full","text":"no tape left here: put on a new reel"}}
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"err":{"code":"reel_full","text":"no tape left here: put on a new reel"}}
+# Over what's recorded, a full reel records.
+a => {"op":"load_take","take":1}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 200
+# Not while rolling.
+a => {"op":"new_reel"}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"reel":{"number":1,"left":-5172480}}}
+# A new reel has a take on it, and all its tape.
+a => {"op":"new_reel"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"position":0,"take_length":0,"reel":{"number":2,"length":2880000,"left":2880000}}}
+# Another waits until something is on this one.
+a => {"op":"new_reel"}
+a <== {"err":{"code":"reel_blank","text":"this reel is blank: there's nothing on it yet"}}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# A take brings its reel with it.
+a => {"op":"load_take","take":1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"take":1,"reel":{"number":1}}}

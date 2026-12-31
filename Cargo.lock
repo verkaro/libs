@@ -1121,6 +1121,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "rec-conformance"
+version = "0.1.0"
+dependencies = [
+ "rec-protocol",
+ "serde_json",
+]
+
+[[package]]
+name = "rec-log"
+version = "0.1.0"
+dependencies = [
+ "core-time",
+]
+
+[[package]]
+name = "rec-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rec-remote"
+version = "0.1.0"
+dependencies = [
+ "core-scratch",
+ "core-time",
+ "libc",
+ "rec-protocol",
+ "serde_json",
+]
+
+[[package]]
 name = "room-array"
 version = "0.1.0"
 dependencies = [

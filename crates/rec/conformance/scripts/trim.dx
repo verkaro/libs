@@ -1,0 +1,52 @@
+# trim: TRIM's one command (docs/trim.md). Moves a mark by milliseconds, goes to it, and plays
+# an audition from it that comes back to it, stopped.
+connect a
+a <= {"protocol":5}
+# Take 1 has a mark at zero, where the counter starts. 50 ms later, at 48 kHz: 2400.
+a => {"op":"trim","mark":1,"by_ms":50,"ms":0}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":2400,"marks":{"$len":8,"0":2400}}}
+# Not before zero.
+a => {"op":"trim","mark":1,"by_ms":-100,"ms":0}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0,"marks":{"$len":8,"0":0}}}
+# The audition: 200 ms from the mark, then back on it, stopped.
+a => {"op":"trim","mark":1,"by_ms":0,"ms":200}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+sleep 600
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0}}
+# before: 200 ms up to the mark (300 ms in: 14400), stopping on it.
+a => {"op":"trim","mark":1,"by_ms":300,"ms":0}
+a <== {"ok":true}
+a => {"op":"trim","mark":1,"by_ms":0,"ms":200,"before":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+sleep 600
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":14400,"marks":{"0":14400}}}
+a => {"op":"trim","mark":1,"by_ms":-300,"ms":0}
+a <== {"ok":true}
+# quiet: into the quiet near it first (docs/trim.md); where that is depends on the take.
+a => {"op":"trim","mark":2,"by_ms":0,"ms":0,"quiet":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":"$pos"}}
+a => {"op":"trim","mark":99,"by_ms":0,"ms":0}
+a <== {"err":{"code":"not_on_mark","text":"no mark here"}}
+# Not during REC.
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"trim","mark":1,"by_ms":0,"ms":0}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}

@@ -488,3 +488,13 @@ Written here for futz, 2026-12-24, not moved:
 
 - `crates/dsp/gain` (`dsp-gain`): a gain in dB, one multiply, as a chain's stage.
 - `crates/dsp/tilt/src/stage.rs`: the tilt as a chain's stage, over the crate's own arithmetic.
+
+From `dexter-family/dexter` at `a56d8c0` (2026-12-31), with `git archive`, for vkro's recorder (`dexter-family/vkro/Dexter.md`,
+step 1). Their history up to then is Dexter's:
+
+- `crates/rec/protocol` (`rec-protocol`, was `crates/protocol`), with its tests: renamed, its first comment, and `by_name`.
+- `crates/rec/log` (`rec-log`, was `crates/eventlog`), with its tests: renamed, its first comment.
+- `crates/rec/remote` (`rec-remote`, was `crates/remote`): renamed, its first comment. Its tests play on Dexter's
+  simulation, so they're in Dexter until that moves (`crates/sim/tests/remote`); those here are new, on a stand-in engine.
+- `crates/rec/conformance` (`rec-conformance`, was `crates/conformance`, and `conformance/scripts`), with its tests: renamed,
+  `scripts`, `src/args.rs` in place of clap, and `Engine::spawn`'s errors. The scripts are as they were.

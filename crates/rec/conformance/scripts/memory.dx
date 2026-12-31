@@ -1,0 +1,35 @@
+# arm_all off remembers the armed tracks, rearm brings exactly those back; mute_all off and
+# remute likewise; nothing remembered is refused; auto_input is in the state, on to begin with
+# (step 16; on by default since 2026-10-20).
+connect a
+a <= {"protocol":5}
+a => {"op":"rearm"}
+a <== {"err":{"code":"nothing_remembered","text":"nothing to bring back"}}
+a => {"op":"arm_all","on":false}
+a <== {"ok":true}
+a => {"op":"arm","track":1,"on":true}
+a <== {"ok":true}
+a => {"op":"arm","track":3,"on":true}
+a <== {"ok":true}
+a => {"op":"arm_all","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"arm_memory":2,"auto_input":true,"tracks":{"1":{"armed":false},"3":{"armed":false}}}}
+a => {"op":"rearm"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"arm_memory":0,"tracks":{"0":{"armed":false},"1":{"armed":true},"2":{"armed":false},"3":{"armed":true}}}}
+a => {"op":"remute"}
+a <== {"err":{"code":"nothing_remembered","text":"nothing to bring back"}}
+a => {"op":"mute","track":5,"on":true}
+a <== {"ok":true}
+a => {"op":"mute_all","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mute_memory":1,"tracks":{"5":{"muted":false}}}}
+a => {"op":"remute"}
+a <== {"ok":true}
+a => {"op":"auto_input","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"auto_input":false,"tracks":{"5":{"muted":true}}}}

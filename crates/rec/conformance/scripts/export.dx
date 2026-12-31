@@ -1,0 +1,9 @@
+# export and export_stop: the simulation's takes are in memory, so there's nothing on disk to export.
+connect a
+a <= {"protocol":5}
+a => {"op":"export","take":1}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"export_stop"}
+a <== {"err":{"code":"not_exporting","text":"no export is under way"}}
+a => {"op":"state"}
+a <= {"state":{"export":"$absent"}}

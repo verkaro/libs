@@ -1,0 +1,19 @@
+# A subscribed client is pushed the log's latest lines, the take list and the state; responses
+# are told from pushes by their re.
+connect a
+a <= {"protocol":5}
+a => {"id":1,"op":"subscribe","hz":20}
+a <~ {"re":1,"ok":true}
+a <~ {"takes":{"$len":3}}
+a <~ {"state":{"mode":"stop","take":1}}
+a => {"id":2,"op":"new_take"}
+a <~ {"re":2,"ok":true}
+a <~ {"log":{"warn":false,"text":"take04: new take","time":"$string"}}
+a <~ {"takes":{"$len":4}}
+a <~ {"state":{"take":4}}
+# hz 0 stops the pushes; the requests go on.
+a => {"id":3,"op":"subscribe","hz":0}
+a <~ {"re":3,"ok":true}
+sleep 200
+a => {"id":4,"op":"rtz"}
+a <~ {"re":4,"ok":true}

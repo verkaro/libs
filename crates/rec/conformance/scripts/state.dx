@@ -1,0 +1,16 @@
+# The state at start, and the shape of every field. Positions are frames.
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0,"safe":false,"take":1,"take_count":3,"take_length":5172480,"disk_left_s":"$pos","clients":["script"]}}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"$len":24,"$each":{"armed":"$bool","recording":false,"peak_db":"$number","clipped":"$bool"}}}}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"0":{"armed":true},"3":{"armed":true},"4":{"armed":false},"23":{"armed":false}}}}
+a => {"op":"state"}
+a <= {"state":{"marks":{"$len":8,"$each":"$int","0":0}}}
+a => {"op":"state"}
+a <= {"state":{"health":{"write_error":"","dropped":0,"xruns":0,"dsp_load":"$number","buffer_fill":"$number","underruns":0}}}
+# Nothing but the state in the response.
+a => {"op":"state"}
+a <= {"state":"$any","takes":"$absent","err":"$absent","ok":"$absent","re":"$absent"}

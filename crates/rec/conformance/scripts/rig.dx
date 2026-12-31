@@ -1,0 +1,5 @@
+# rig: the rig as the engine found it at its start. The simulation has no latency.
+connect a
+a <= {"protocol":5}
+a => {"op":"rig"}
+a <= {"rig":{"backend":"sim","rate":48000,"period":0,"loopback":{"setting":"off","extra":0,"note":"$string"},"tracks":{"$len":24,"0":{"input":"sim:capture_1","round_trip":0}}}}

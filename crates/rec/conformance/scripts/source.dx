@@ -1,0 +1,106 @@
+# What the deck plays each track from (a track's "source"): input, tape or silent. Track 0 is
+# armed throughout, track 1 isn't.
+connect a
+a <= {"protocol":5}
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"arm_all","on":false}
+a <== {"ok":true}
+a => {"op":"arm","track":0,"on":true}
+a <== {"ok":true}
+a => {"op":"auto_input","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","tracks":{"$len":24,"0":{"source":"input"},"1":{"source":"silent"}}}}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 3000
+a => {"op":"state"}
+a <= {"state":{"mode":"rec","tracks":{"$len":24,"0":{"source":"input"},"1":{"source":"tape"}}}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# Winding: the tape is shown, not heard, and an armed track is on its input.
+a => {"op":"transport","mode":"rew"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"rew","tracks":{"$len":24,"0":{"source":"input"},"1":{"source":"silent"}}}}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# Two marks, and PLAY meanwhile: AUTO INPUT off, an armed track is on its input; on, on tape.
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","tracks":{"$len":24,"0":{"source":"input"},"1":{"source":"tape"}}}}
+a => {"op":"auto_input","on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","tracks":{"$len":24,"0":{"source":"tape"},"1":{"source":"tape"}}}}
+a => {"op":"auto_input","on":false}
+a <== {"ok":true}
+sleep 200
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# An auto punch between them, from the top, on ROLL.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"locate","dir":1}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"rehearse","on":false}
+a <== {"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+connect b
+b <= {"protocol":5}
+b => {"id":1,"op":"subscribe","hz":50}
+b <~ {"re":1,"ok":true}
+a => {"op":"punch"}
+a <== {"ok":true}
+b <~ {"state":{"mode":"play","punch":{"pass":"pre_roll"},"tracks":{"$len":24,"0":{"source":"tape"},"1":{"source":"tape"}}}}
+b <~ {"state":{"mode":"rec","punch":{"pass":"in"},"tracks":{"$len":24,"0":{"source":"input"},"1":{"source":"tape"}}}}
+b <~ {"state":{"mode":"play","punch":{"pass":"none"},"tracks":{"$len":24,"0":{"source":"tape"},"1":{"source":"tape"}}}}
+# After the out-point it's on tape, AUTO INPUT off or not, while the pass rolls on. Played on from
+# here, it's a plain PLAY, and on its input: nothing else in the state says so.
+a => {"op":"state"}
+a <= {"state":{"mode":"play","auto_input":false,"punch":{"pass":"none"},"tracks":{"$len":24,"0":{"armed":true,"source":"tape"}}}}
+a => {"op":"go","to":"here","then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","auto_input":false,"punch":{"pass":"none"},"tracks":{"$len":24,"0":{"armed":true,"source":"input"}}}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# A rehearsal goes as a pass does, in PLAY throughout; RTZ after it, still playing, ends it too.
+a => {"op":"rehearse","on":true}
+a <== {"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"punch"}
+a <== {"ok":true}
+b <~ {"state":{"mode":"play","punch":{"pass":"pre_roll"},"tracks":{"$len":24,"0":{"source":"tape"}}}}
+b <~ {"state":{"mode":"play","punch":{"pass":"in"},"tracks":{"$len":24,"0":{"source":"input"}}}}
+b <~ {"state":{"mode":"play","punch":{"pass":"none"},"tracks":{"$len":24,"0":{"source":"tape"}}}}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","punch":{"pass":"none"},"tracks":{"$len":24,"0":{"source":"input"}}}}
+# A mute doesn't change it: it's what the track would be heard from.
+a => {"op":"mute","track":0,"on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","tracks":{"$len":24,"0":{"muted":true,"source":"input"}}}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","tracks":{"$len":24,"0":{"source":"input"},"1":{"source":"silent"}}}}

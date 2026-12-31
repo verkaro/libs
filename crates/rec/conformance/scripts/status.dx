@@ -1,0 +1,14 @@
+# status and stop_engine, for dexter: refused during REC without force.
+connect a
+a <= {"protocol":5}
+a => {"op":"status"}
+a <= {"status":{"pid":"$pos","mode":"stop","sim":true,"project":"","clients":["script"]}}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"stop_engine","force":false}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"status"}
+a <= {"status":{"mode":"rec"}}
+a => {"op":"stop_engine","force":true}
+a <= {"status":{"mode":"rec"}}
+a eof

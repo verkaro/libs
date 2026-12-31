@@ -1,0 +1,19 @@
+# restart_engine: only while stopped. measure has the engine that follows measure the loopback
+# afresh (the simulation has none). The engine ends, and runs itself again in the same process.
+connect a
+a <= {"protocol":5}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"restart_engine"}
+a <= {"err":{"code":"rolling","text":"$string"}}
+a => {"op":"restart_engine","measure":true}
+a <= {"err":{"code":"rolling"}}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"restart_engine","measure":"yes"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"restart_engine","measure":true,"fresh":true}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"restart_engine","measure":true}
+a <== {"ok":true}
+a eof

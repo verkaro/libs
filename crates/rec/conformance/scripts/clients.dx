@@ -1,0 +1,37 @@
+# Several clients at once: none takes another over, each has its own peaks, any can control.
+connect a
+a <= {"protocol":5}
+a => {"op":"hello","role":"deck"}
+a <== {"ok":true}
+connect b
+b <= {"protocol":5}
+b => {"op":"hello","role":"tty"}
+b <== {"ok":true}
+a => {"op":"safe","on":true}
+a <== {"ok":true}
+b => {"op":"state"}
+b <= {"state":{"safe":true,"clients":["deck","tty"]}}
+b => {"op":"safe","on":false}
+b <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"safe":false}}
+# Tracks 1-4 are armed: each client sees their peaks, once.
+sleep 200
+a => {"op":"state"}
+a <= {"state":{"tracks":{"0":{"peak_db":"$number"}}}}
+# A client that goes leaves the others as they were.
+close b
+sleep 100
+a => {"op":"state"}
+a <= {"state":{"clients":["deck"]}}
+connect c
+c <= {"protocol":5}
+c => {"op":"state"}
+c <= {"state":{"clients":["deck","script"],"safe":false}}
+# dexter-mixer follows the project as a client of its own role, sending no commands.
+connect d
+d <= {"protocol":5}
+d => {"op":"hello","role":"mixer"}
+d <== {"ok":true}
+d => {"op":"state"}
+d <= {"state":{"clients":["deck","script","mixer"]}}

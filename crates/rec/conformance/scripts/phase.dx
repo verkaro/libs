@@ -1,0 +1,16 @@
+# phase: a track's polarity (Ø), at any time: played inverted, never recorded so. In each
+# track's state while it's flipped, and absent when it isn't.
+connect a
+a <= {"protocol":5}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"phase","track":2,"on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","tracks":{"$len":24,"2":{"flipped":true},"1":{"flipped":"$absent"}}}}
+a => {"op":"phase","track":2,"on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"tracks":{"2":{"flipped":"$absent"}}}}
+a => {"op":"phase","track":40,"on":true}
+a <== {"err":{"code":"no_track","text":"no such track"}}

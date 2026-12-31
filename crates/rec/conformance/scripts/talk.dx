@@ -1,0 +1,61 @@
+# TALK (docs/screen.md, "Talkback"): the interface's own talkback, switched on as its button
+# does, or off; at any time. Under --sim, a simulated 18i20's. A client that switched it on and
+# goes lets it go. TALK_TO chooses the mixes that hear it: kept in dexter.yaml, and with takes in
+# memory, in memory.
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"talk":"$absent"}}
+# The mic is never a strip in the interface's mixer (as one it'd be a mic always open).
+a => {"op":"interface"}
+a <= {"interface":{"talkback":"$absent"}}
+a => {"op":"talk","on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"talk":true}}
+a => {"op":"talk","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"talk":"$absent"}}
+# During REC too: it's only heard.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"talk","on":true}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"talk":true}}
+# Let go by another client; switched on again by a, and let go when a goes.
+connect b
+b <= {"protocol":5}
+b => {"op":"talk","on":false}
+b <== {"ok":true}
+a => {"op":"talk","on":true}
+a <== {"ok":true}
+close a
+sleep 200
+b => {"op":"state"}
+b <= {"state":{"talk":"$absent"}}
+# Where it's heard.
+b => {"op":"mixes"}
+b <= {"mixes":{"0":{"talkback":false}}}
+b => {"op":"talk_to","mix":0,"on":true}
+b <== {"ok":true}
+b => {"op":"mixes"}
+b <= {"mixes":{"0":{"talkback":true}}}
+b => {"op":"talk_to","mix":9,"on":true}
+b <= {"err":{"code":"no_mix"}}
+# TALK's level: 0 dB with none kept; set at any time, held to off through +6 dB.
+b => {"op":"mixes"}
+b <= {"mixes":{"0":{"talk_db":0.0}}}
+b => {"op":"talk_level","db":-12.0}
+b <== {"ok":true}
+b => {"op":"mixes"}
+b <= {"mixes":{"0":{"talk_db":-12.0}}}
+b => {"op":"talk_level","db":40.0}
+b <== {"ok":true}
+b => {"op":"mixes"}
+b <= {"mixes":{"0":{"talk_db":6.0}}}
+b => {"op":"talk","oops":true}
+b <= {"err":{"code":"bad_request"}}

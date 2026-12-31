@@ -1,0 +1,63 @@
+# go: move, then play or stop, as one command (the vi keys).
+connect a
+a <= {"protocol":5}
+# From STOP: to the next mark (take 1 has one at zero, where the counter starts), then play.
+a => {"op":"go","to":"next","then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","position":"$pos"}}
+# From PLAY: to the next, then stop.
+a => {"op":"go","to":"next","then":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":"$pos"}}
+# A wind, then play where it got to.
+a => {"op":"transport","mode":"ff"}
+a <== {"ok":true}
+a => {"op":"go","to":"here","then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+a => {"op":"go","to":"zero","then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+# The end always stops.
+a => {"op":"go","to":"end","then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":5172480}}
+a => {"op":"go","to":"next","then":"play"}
+a <== {"err":{"code":"no_mark","text":"no next mark"}}
+# A mark by its number (the deck's list of marks): mark 1 is at zero.
+a => {"op":"go","to":"mark","mark":3,"then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play"}}
+a => {"op":"go","to":"mark","mark":1,"then":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0}}
+a => {"op":"go","to":"mark","mark":9,"then":"play"}
+a <= {"err":{"code":"not_on_mark"}}
+a => {"op":"go","to":"mark","then":"play"}
+a <= {"err":{"code":"other"}}
+a => {"op":"go","to":"middle","then":"play"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"go","to":"next"}
+a <= {"err":{"code":"bad_request"}}
+# During REC it's refused whole, and REC goes on: a key can never punch out.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"go","to":"here","then":"play"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"go","to":"next","then":"stop"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"go","to":"end","then":"stop"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"state"}
+a <= {"state":{"mode":"rec"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}

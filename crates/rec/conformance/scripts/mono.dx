@@ -1,0 +1,27 @@
+# MONO (docs/monitor.md, "MONO"): the control room's mix, and those following it, summed to
+# mono; at any time, and off at every engine start.
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"mono":"$absent"}}
+a => {"op":"mono","on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mono":true}}
+# During REC too: it's only what's heard.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"mono","on":false}
+a <== {"ok":true}
+a => {"op":"mono","on":true}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"mono","on":false}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mono":"$absent"}}
+a => {"op":"mono"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"mono","on":"yes"}
+a <= {"err":{"code":"bad_request"}}

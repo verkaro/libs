@@ -1,0 +1,35 @@
+# mark_note: a note on a mark of the loaded take, by its number (docs/screen.md); the state's
+# notes beside its marks, left out while no mark has one.
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"marks":{"$len":8},"notes":"$absent"}}
+a => {"op":"mark_note","mark":2,"text":"  chorus\t 2 "}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"notes":{"$len":8,"0":"","1":"chorus 2"}}}
+a => {"op":"mark_note","mark":9,"text":"x"}
+a <= {"err":{"code":"not_on_mark"}}
+a => {"op":"mark_note","mark":2}
+a <= {"err":{"code":"bad_request"}}
+# At any time, REC included.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"mark_note","mark":1,"text":"top"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"notes":{"0":"top","1":"chorus 2"}}}
+# UNMARK takes the note along: mark 1 is at zero, where the counter is after an RTZ.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"unmark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"notes":{"$len":7,"0":"chorus 2"}}}
+# Empty removes it; with none left, the state has none.
+a => {"op":"mark_note","mark":1,"text":""}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"notes":"$absent"}}

@@ -1,0 +1,68 @@
+# PLAY, STOP, FF, REW, RTZ and marks, outside REC.
+connect a
+a <= {"protocol":5}
+# PLAY toggles with STOP.
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+sleep 300
+a => {"op":"state"}
+a <= {"state":{"mode":"play","position":"$pos"}}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":"$pos"}}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0}}
+# FF winds; FF again stops. RTZ during FF stops too.
+a => {"op":"transport","mode":"ff"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"state"}
+a <= {"state":{"mode":"ff","position":"$pos"}}
+a => {"op":"transport","mode":"ff"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop"}}
+a => {"op":"transport","mode":"ff"}
+a <== {"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0}}
+# REW stops at zero.
+a => {"op":"transport","mode":"rew"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":0}}
+# Marks: take 1 has one at zero, so MARK there adds nothing.
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"marks":{"$len":8}}}
+a => {"op":"locate","dir":1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"position":"$pos","mode":"stop"}}
+a => {"op":"locate","dir":-1}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"position":0}}
+# Transport stop is always accepted.
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# On an empty take: nothing to wind to, no next mark. MARK adds one.
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"ff"}
+a <== {"err":{"code":"empty_take","text":"nothing recorded to wind to"}}
+a => {"op":"locate","dir":1}
+a <== {"err":{"code":"no_mark","text":"no next mark"}}
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"marks":[0]}}
+a => {"op":"takes"}
+a <= {"takes":{"3":{"id":4,"marks":1}}}

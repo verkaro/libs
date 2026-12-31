@@ -1,0 +1,26 @@
+# The take list, and new_take and load_take. Lengths are frames.
+connect a
+a <= {"protocol":5}
+a => {"op":"takes"}
+a <== {"takes":[{"id":1,"length":5172480,"marks":8},{"id":2,"length":2880000,"marks":0},{"id":3,"length":0,"marks":0}]}
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"take":4,"take_count":4,"take_length":0,"position":0,"marks":"$empty"}}
+a => {"op":"takes"}
+a <= {"takes":{"$len":4,"3":{"id":4,"length":0,"marks":0}}}
+a => {"op":"load_take","take":99}
+a <== {"err":{"code":"no_take","text":"no such take"}}
+a => {"op":"load_take","take":2}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"take":2,"take_count":4,"take_length":2880000,"position":0}}
+# Both only while stopped.
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"new_take"}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+a => {"op":"load_take","take":1}
+a <== {"err":{"code":"rolling","text":"stop the deck first"}}
+a => {"op":"state"}
+a <= {"state":{"take":2,"take_count":4}}

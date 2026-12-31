@@ -1,0 +1,13 @@
+# hold: a stub, refused whatever the deck does, and nothing changes (docs/dev/PROPOSAL-tape.md, "Holds").
+connect a
+a <= {"protocol":5}
+a => {"op":"hold","track":1}
+a <== {"err":{"code":"not_built","text":"holds aren't built yet: REVERT takes back the last recording"}}
+a => {"op":"hold"}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"hold","track":1}
+a <= {"err":{"code":"not_built"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}

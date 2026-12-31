@@ -1,0 +1,7 @@
+# tracks and tracks_set need a project on disk; the hello gives no numbers when they're 1 to n.
+connect a
+a <= {"protocol":5,"numbers":"$absent"}
+a => {"op":"tracks"}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}
+a => {"op":"tracks_set","tracks":[{"name":"A","input":"none"}]}
+a <== {"err":{"code":"no_project","text":"no project on disk"}}

@@ -6,6 +6,13 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-protocol`, `rec-log`, `rec-remote`, `rec-conformance`: **new, and a new group, `rec`** (Warren): Dexter's engine
+  protocol, its log, its socket's two ends, and the conformance runner with its 43 scripts, moved in for vkro's recorder.
+  They were `dexter-protocol`, `dexter-eventlog`, `dexter-remote` and `dexter-conformance`; what's in them is named as it was, and what
+  goes over the socket is the same, byte for byte. Three things differ: `Request::encode` sorts its fields itself
+  (`by_name`), where it leaned on how serde_json was built; `Engine::spawn` fails with an `io::Error` of the same
+  words; and the runner reads its arguments by hand. Still Dexter's by name: `dexter.log`, the default socket
+  (`dexter.sock`), and the words of `listen`'s and `Client`'s refusals. Nothing to do for a tool that isn't Dexter or vkro.
 - `hw-focusrite`: **the 8Pre's layouts with a marker,** `Layout::with_marker`, for vkro's own recorder: `PCM 20` goes to capture 9
   inside the interface and to no output, S/PDIF 1 and capture 10 are off, and `Layout::marker` says which capture it is.
   `Layout::of` lays out as it did, so nothing moves until a tool asks. vkro's `capstan` asks when it's

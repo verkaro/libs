@@ -1,0 +1,95 @@
+# Auto punch-in: punch_pre, punch and rehearse (docs/autopunch.md).
+connect a
+a <= {"protocol":5}
+a => {"op":"state"}
+a <= {"state":{"punch":{"pre":"off","in":0,"out":"$pos","frozen":false,"ready":false,"rehearse":false,"pass":"none"}}}
+a => {"op":"punch"}
+a <== {"err":{"code":"no_pre","text":"set PRE first"}}
+# A new take with a second recorded, and two marks in it, a fifth of a second apart.
+a => {"op":"new_take"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+sleep 1000
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"mark"}
+a <== {"ok":true}
+sleep 200
+a => {"op":"mark"}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# PRE freezes the points from the counter: on mark 1, marks 1 and 2.
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"locate","dir":1}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"punch":{"pre":"5s","in":"$pos","out":"$pos","frozen":true,"ready":true,"rehearse":true}}}
+# Set from off, PRE rehearses until rehearse is turned off.
+a => {"op":"rehearse","on":false}
+a <== {"ok":true}
+a => {"op":"safe","on":true}
+a <== {"ok":true}
+a => {"op":"punch"}
+a <== {"err":{"code":"safe_on","text":"SAFE is on"}}
+a => {"op":"safe","on":false}
+a <== {"ok":true}
+a => {"op":"arm_all","on":false}
+a <== {"ok":true}
+a => {"op":"punch"}
+a <== {"err":{"code":"none_armed","text":"arm a track first"}}
+a => {"op":"arm","track":0,"on":true}
+a <== {"ok":true}
+# ROLL: from where it's parked, before the in-point.
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"punch"}
+a <== {"err":{"code":"past_in","text":"park before the in-point"}}
+a => {"op":"rtz"}
+a <== {"ok":true}
+# The pass: in, out, and rolling on. The log says where.
+connect b
+b <= {"protocol":5}
+b => {"id":1,"op":"subscribe","hz":20}
+b <~ {"re":1,"ok":true}
+a => {"op":"punch"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","punch":{"pass":"pre_roll"}}}
+b <~ {"log":{"text":"$starts take04: auto punch-in at 0:00:00.","warn":false}}
+b <~ {"log":{"text":"$starts take04: auto punch-out at 0:00:00."}}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","punch":{"pre":"roll","pass":"none"}}}
+# Rehearse: the pass records nothing, and the log says so.
+a => {"op":"rehearse","on":true}
+a <== {"ok":true}
+a => {"op":"rtz"}
+a <== {"ok":true}
+a => {"op":"punch"}
+a <== {"ok":true}
+b <~ {"log":{"text":"$starts take04: rehearsal: in at"}}
+b <~ {"log":{"text":"$starts take04: rehearsal: out at"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# During REC, PRE is refused; PRE off releases the points.
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"err":{"code":"recording","text":"not while recording"}}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"punch_pre"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"punch":{"pre":"off","frozen":false}}}

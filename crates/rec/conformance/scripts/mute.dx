@@ -1,0 +1,13 @@
+# mute: out of what's played, at once, any time; in each track's state.
+connect a
+a <= {"protocol":5}
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"mute","track":2,"on":true}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"play","tracks":{"$len":24,"1":{"muted":false},"2":{"muted":true}},"health":{"mix_clip":false}}}
+a => {"op":"mute","track":2,"on":false}
+a <== {"ok":true}
+a => {"op":"mute","track":40,"on":true}
+a <== {"err":{"code":"no_track","text":"no such track"}}

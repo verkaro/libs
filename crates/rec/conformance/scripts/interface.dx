@@ -1,0 +1,47 @@
+# The interface's own controls (docs/interface.md). Under --sim they're a simulated 18i20's,
+# in memory, with no rig to keep them: eight inputs (INST on 1 and 2; PAD and AIR on all), 48V
+# for 1-4 and 5-8, the clock (locked), DIM and MUTE, twenty capture channels.
+connect a
+a <= {"protocol":5}
+a => {"op":"interface"}
+a <= {"interface":{"inputs":{"$len":8,"0":{"n":1,"inst":false,"pad":false,"air":false},"2":{"n":3,"inst":"$absent","air":false}},"phantom":[{"inputs":"1-4","on":false},{"inputs":"5-8","on":false}],"persists":false,"clock":"Internal","clocks":["Internal","S/PDIF","ADAT"],"sync":true,"dim":false,"mute":false,"captures":{"$len":20,"0":"Analogue 1","19":"Off"},"sources":{"$len":52,"0":"Off","12":"ADAT 1"},"rig":null}}
+a => {"op":"state"}
+a <= {"state":{"sync":true,"interface":"$int"}}
+# One change at a time, and the panel shows it.
+a => {"op":"interface_set","input":3,"air":true}
+a <== {"ok":true}
+a => {"op":"interface_set","input":1,"inst":true}
+a <== {"ok":true}
+a => {"op":"interface_set","dim":true}
+a <== {"ok":true}
+a => {"op":"interface_set","phantom":"5-8","on":true}
+a <== {"ok":true}
+a => {"op":"interface"}
+a <= {"interface":{"inputs":{"0":{"inst":true},"2":{"air":true}},"phantom":{"1":{"on":true}},"dim":true}}
+# What the interface hasn't, and what isn't one change, are refused.
+a => {"op":"interface_set","input":3,"inst":true}
+a <== {"err":{"code":"other","text":"the interface has no INST on input 3"}}
+a => {"op":"interface_set","phantom":"9-12","on":true}
+a <== {"err":{"code":"other","text":"the interface has no 48V switch for inputs 9-12"}}
+a => {"op":"interface_set","input":3,"air":true,"pad":true}
+a <= {"err":{"code":"bad_request"}}
+a => {"op":"interface_set","phantom":"1-4"}
+a <= {"err":{"code":"bad_request"}}
+# 48V only while stopped (it thumps); an input's switches never during REC; DIM and MUTE any time.
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"interface_set","phantom":"1-4","on":true}
+a <= {"err":{"code":"rolling"}}
+a => {"op":"interface_set","input":3,"pad":true}
+a <== {"ok":true}
+a => {"op":"transport","mode":"rec"}
+a <== {"ok":true}
+a => {"op":"interface_set","input":3,"air":false}
+a <= {"err":{"code":"recording"}}
+a => {"op":"interface_set","mute":true}
+a <== {"ok":true}
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+# What the rig sets at the next start: none keeps them here.
+a => {"op":"interface_save","captures":{"9":"ADAT 1"},"clock":"adat"}
+a <= {"err":{"code":"other","text":"$starts no rig is for this interface"}}

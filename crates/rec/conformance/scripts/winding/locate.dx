@@ -1,0 +1,31 @@
+# Jumps that wind (docs/locate.md): the engine runs with --locate 2,8. Take 1 has marks at zero
+# and after, and its end at 5172480.
+connect a
+a <= {"protocol":5}
+a => {"op":"go","to":"end","then":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"ff","winding_to":{"position":5172480,"play":false}}}
+# REC is refused on the way, and it winds on.
+a => {"op":"transport","mode":"rec"}
+a <== {"err":{"code":"locating","text":"not while winding to a mark"}}
+# PLAY: it plays on arrival.
+a => {"op":"transport","mode":"play"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"ff","winding_to":{"position":5172480,"play":true}}}
+# Another mark redirects it.
+a => {"op":"go","to":"mark","mark":3,"then":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"winding_to":{"play":false}}}
+# STOP stops where it is.
+a => {"op":"transport","mode":"stop"}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop","position":"$pos"}}
+# A nudge is at once.
+a => {"op":"nudge","by_ms":100}
+a <== {"ok":true}
+a => {"op":"state"}
+a <= {"state":{"mode":"stop"}}
