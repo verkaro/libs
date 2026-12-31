@@ -33,7 +33,9 @@ fn main() -> ExitCode {
             println!("{}", args::USAGE);
             Ok(true)
         }
-        Cmd::Run { on, record, scripts } => run(&on, record, &scripts),
+        Cmd::Run { on, record, client, scripts } => {
+            run(&on, record, client.as_deref().unwrap_or(script::CLIENT), &scripts)
+        }
         Cmd::Tap { listen, to, out } => tap(&listen, &to, out.as_deref()),
     };
     match result {
@@ -46,14 +48,14 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(on: &On, record: Option<PathBuf>, scripts: &[PathBuf]) -> Result<bool, String> {
+fn run(on: &On, record: Option<PathBuf>, client: &str, scripts: &[PathBuf]) -> Result<bool, String> {
     if let Some(dir) = &record {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let mut ok = true;
     for path in scripts {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let steps = script::parse(&text).map_err(|e| format!("{}:{e}", path.display()))?;
+        let steps = script::parse_for(&text, client).map_err(|e| format!("{}:{e}", path.display()))?;
         let (engine, sock) = match on {
             On::Spawn(cmd) => {
                 let e = Engine::spawn(cmd).map_err(|e| e.to_string())?;

@@ -3,7 +3,7 @@
 connect a
 a <= {"protocol":5}
 a => {"op":"mixes"}
-a <= {"mixes":{"$len":1,"0":{"name":"CONTROL ROOM","control":true,"ports":["dexter:monitor_L","dexter:monitor_R"],"tracks":{"$len":24,"$each":{"db":0,"pan":0}}}}}
+a <= {"mixes":{"$len":1,"0":{"name":"CONTROL ROOM","control":true,"ports":["{client}:monitor_L","{client}:monitor_R"],"tracks":{"$len":24,"$each":{"db":0,"pan":0}}}}}
 a => {"op":"state"}
 a <= {"state":{"mixes":"$int","tracks":{"0":{"soloed":"$absent"}}}}
 # A level, a pan, or both; held to −80 (off) to +6 dB and −1 to 1.

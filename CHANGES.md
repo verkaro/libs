@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-conformance`: **a script can say whose ports it expects,** `{client}`, put in by the runner: `dexter` unless `--client`, or
+  `script::parse_for` in a test, says another. `mixes.dx` uses it, so vkro's recorder can pass it as `capstan`. `script::parse`
+  is as it was. Nothing to do for Dexter.
 - `rec-deck`: **new: the deck,** Dexter's transport and its rules, moved in for vkro's recorder. It was `dexter-deck`, and
   what's in it is named as it was. One thing is new: `Config::client`, whose ports the first mix's are, `dexter` unless
   said; a `Config` written out field by field needs it. The rules are the same. Nothing to do but for Dexter and vkro.

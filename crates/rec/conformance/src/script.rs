@@ -11,6 +11,9 @@
 //! sleep 300              wait 300 ms
 //! ```
 //!
+//! `{client}` anywhere in a step is the name of the engine's JACK client, whose ports its mixes' are:
+//! `dexter`, unless whoever runs the script says another ([`parse_for`]).
+//!
 //! A PATTERN is JSON in which an object matches any object that has at least its keys (with
 //! matching values), numbers match by value (`-120` matches `-120.0`), and these strings match
 //! a kind of value:
@@ -66,12 +69,21 @@ pub struct Line {
     pub step: Step,
 }
 
-/// Parses a script. The error is "LINE: message".
+/// The client's name in a script, unless another's said: Dexter's.
+pub const CLIENT: &str = "dexter";
+
+/// Parses a script, for an engine whose client is [`CLIENT`]. The error is "LINE: message".
 pub fn parse(text: &str) -> Result<Vec<Line>, String> {
+    parse_for(text, CLIENT)
+}
+
+/// Parses a script for an engine whose client is `client`, a plain name (no quotes or spaces).
+pub fn parse_for(text: &str, client: &str) -> Result<Vec<Line>, String> {
     let mut steps = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         let no = i + 1;
-        let line = strip_comment(raw).trim();
+        let line = strip_comment(raw).trim().replace("{client}", client);
+        let line = line.as_str();
         if line.is_empty() {
             continue;
         }
@@ -362,6 +374,18 @@ mod tests {
         );
         assert!(parse("a => {bad").unwrap_err().starts_with("1: bad JSON"));
         assert!(parse("a <> {}").unwrap_err().starts_with("1: not a step"));
+    }
+
+    /// Whose ports a script expects: Dexter's, or the client's it's told.
+    #[test]
+    fn the_client_is_named() {
+        let line = r#"a <= {"ports":["{client}:monitor_L"]}"#;
+        let wants = |steps: Vec<Line>| match &steps[0].step {
+            Step::Expect(_, v) => v["ports"][0].as_str().unwrap().to_string(),
+            s => panic!("{s:?}"),
+        };
+        assert_eq!(wants(parse(line).unwrap()), "dexter:monitor_L");
+        assert_eq!(wants(parse_for(line, "capstan").unwrap()), "capstan:monitor_L");
     }
 
     #[test]
