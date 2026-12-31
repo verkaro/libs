@@ -500,3 +500,7 @@ step 1). Their history up to then is Dexter's:
   `scripts`, `src/args.rs` in place of clap, and `Engine::spawn`'s errors. The scripts are as they were.
 - `crates/rec/deck` (`rec-deck`, was `crates/deck`), step 2, from Dexter's `8831401` the same day, with its tests:
   renamed, its first comment, `Config::client` and a test of it.
+- `crates/rec/project` (`rec-project`, was `crates/project`), step 3, from Dexter's `e4a820e` the same day: `take.rs`, `trash.rs` and `edit.rs` as they
+  were; `config.rs` and `lib.rs` but for rigs, `--init`, the template and `~/.jackdrc`, which stay in Dexter with their tests; `loopback.rs` from its
+  `crates/prefs`, with a test of its own; `settings_or` in place of `settings`. 46 of its 58 tests, unedited but for a crate's name, and `testdata/rec`, a
+  project an earlier Dexter recorded, byte for byte: never rewritten. New third-party crate: `serde-saphyr`.

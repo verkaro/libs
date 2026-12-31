@@ -1,0 +1,13 @@
+project   rec
+take      take01
+length    0:00:00.0  (300 frames)
+rate      48000 Hz
+format    WAV, mono, 24-bit (as recorded now)
+
+The audio is as it was recorded: no latency compensation or offsets applied.
+Segments are listed oldest first. Where two of a track overlap, the later one plays.
+
+file                            input                     at            length        started
+01-Vln_1.wav                    sys:capture_2             0:00:00.0     0:00:00.0     2026-09-25 11:33:23
+02-Vc_R.wav                     sys:capture_4             0:00:00.0     0:00:00.0     2026-09-25 11:33:23
+01-Vln_1.2.wav                  sys:capture_2             0:00:00.0     0:00:00.0     2026-09-25 11:33:23

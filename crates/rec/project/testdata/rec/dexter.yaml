@@ -1,0 +1,5 @@
+jack: {driver: dummy, rate: 48000, period: 512}
+format: s24
+tracks:
+  - {name: Vln 1, input: 2}
+  - {name: "Vc/R", input: sys:capture_4, out: sys:playback_3, offset: 5}

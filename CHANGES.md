@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-project`: **new: a recording project on disk,** Dexter's `dexter-project`, moved in for vkro's recorder, but for rigs, `--init` and the user's
+  template, which stay in Dexter. What's in it is named as it was, and what's written is the same, byte for byte. New by name: `settings_or`, a
+  project's settings, or else a template's; `write_new`, a new project's `dexter.yaml` and `notes.md`, was private; `parts`, what a rig's file shares with
+  `dexter.yaml`; and `Loopback`, from Dexter's settings. It brings `serde-saphyr`, whose words for a misspelt key are Dexter's. Nothing to do but for Dexter and vkro.
 - `rec-conformance`: **a script can say whose ports it expects,** `{client}`, put in by the runner: `dexter` unless `--client`, or
   `script::parse_for` in a test, says another. `mixes.dx` uses it, so vkro's recorder can pass it as `capstan`. `script::parse`
   is as it was. Nothing to do for Dexter.

@@ -1,0 +1,4 @@
+# Segments of this take, oldest first. Where two overlap, the later one plays.
+01-Vln_1.wav                    track 1  at 0  started 2026-09-25 11:33:23
+02-Vc_R.wav                     track 2  at 0  started 2026-09-25 11:33:23
+01-Vln_1.2.wav                  track 1  at 100  started 2026-09-25 11:33:23

@@ -71,6 +71,7 @@ jack-transport = { path = "crates/jack/transport" }
 rec-conformance = { path = "crates/rec/conformance" }
 rec-deck = { path = "crates/rec/deck" }
 rec-log = { path = "crates/rec/log" }
+rec-project = { path = "crates/rec/project" }
 rec-protocol = { path = "crates/rec/protocol" }
 rec-remote = { path = "crates/rec/remote" }
 room-array = { path = "crates/room/array" }
@@ -119,6 +120,8 @@ rusqlite = { version = "0.37", features = ["bundled", "column_metadata", "hooks"
 # Exact decimals.
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
+# Dexter's strict reader, whose words about a misspelt key are what its people see. yaml-rust2 is the rest's.
+serde-saphyr = { version = "1", default-features = false, features = ["deserialize"] }
 # preserve_order: an imported object's fields in the file's order.
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.11"

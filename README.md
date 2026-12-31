@@ -369,6 +369,10 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
 - `rec-deck`: the deck's transport and all its rules (arming, punching, marks, reels, winding, takes, TRIM, REVERT, the
   mixes' levels), over a backend's `Audio`, which does the sound, and a `Store`, which keeps the marks. No sound, disk or
   thread of its own: a backend calls `advance`, or `advance_at` by its own clock. It's an `Engine`, for `rec-remote` to serve.
+- `rec-project`: a recording project on disk, Dexter's format: all of `dexter.yaml`, read strictly, written, and changed line by
+  line; the lock; takes, their segments, marks and notes; the tracks' names, mutes and polarity; the trash and the reels.
+  `Take::read` plays the latest recording at each place, with a fade where two meet. Nothing recorded is written over. Each
+  recorder opens the other's projects, so a tool keeps the lines it has no use for, and a new key goes in here.
 - `rec-log`: what happened, for the engine's output, `dexter.log` in the project, and the clients, who read on from
   where each got to. It locks and writes, so never on JACK's thread.
 - `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,

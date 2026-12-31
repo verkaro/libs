@@ -1,0 +1,19 @@
+[package]
+name = "rec-project"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A recording project on disk: dexter.yaml, the lock, takes, segments and marks"
+
+[dependencies]
+core-time.workspace = true
+file-wav.workspace = true
+jack-server.workspace = true
+rec-protocol.workspace = true
+libc.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+# Its own line, not the workspace's: that one keeps an object's fields in the order written
+# (preserve_order), and a tool taking this crate would get that everywhere, Dexter's answers with it.
+serde_json = "1"
