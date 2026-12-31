@@ -4,6 +4,13 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2026-12-31
+
+- `hw-focusrite`: **the 8Pre's layouts with a marker,** `Layout::with_marker`, for vkro's own recorder: `PCM 20` goes to capture 9
+  inside the interface and to no output, S/PDIF 1 and capture 10 are off, and `Layout::marker` says which capture it is.
+  `Layout::of` lays out as it did, so nothing moves until a tool asks. vkro's `capstan` asks when it's
+  started by its config; `capstan serve` lays out as it did. The 18i20 hasn't one yet. Nothing to do.
+
 ## 2026-12-30
 
 - `ui-deck`: **new: 15ips's deck and MIX,** for vkro's panel and Dexter's. `reels` is the reel-to-reel: its rectangles, the plate

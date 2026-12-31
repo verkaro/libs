@@ -20,6 +20,12 @@
 //! input, its gain off in every mix until the caller raises it. The Clarett+ 8Pre has no input
 //! to spare, so its channel 16 gives its live input up; it's still recorded.
 //!
+//! **With a marker** ([`Layout::with_marker`], vkro's own recorder, Warren 2026-12-31), the
+//! 8Pre's loop goes round inside it: [`MARKER_SOURCE`] on capture 9, and S/PDIF 1 off, so the
+//! channel reaches no output. The recorder reads its round trip there all the time and makes the
+//! mix's stream itself, so capture 10 is off. Without it the layouts are as they were, for the
+//! `capstan` that takes its mix from captures 9 and 10.
+//!
 //! A layout is data ([`Layout::of`]) and what it takes to set it on a box as it is now
 //! ([`Layout::writes`]): only the controls that differ, so writing it twice writes nothing the
 //! second time. The mixer's gains go with their sources: a source moved to another mixer input
@@ -125,6 +131,8 @@ impl Way {
 pub const LOOP_SOURCE: &str = "PCM 20";
 /// The output the loop's cable leaves from.
 pub const LOOP_OUT: &str = "S/PDIF 1";
+/// The playback channel the marker plays on, by name, in a layout with one: the loop's.
+pub const MARKER_SOURCE: &str = LOOP_SOURCE;
 /// The tape return's two playback channels, by name.
 pub const RETURN: [&str; 2] = ["PCM 1", "PCM 2"];
 
@@ -173,6 +181,8 @@ pub struct Layout {
     pub routes: Vec<(String, String)>,
     /// With a remote talkback, the mixer input (from 1) that hears [`TALKBACK_SOURCE`].
     pub talkback: Option<usize>,
+    /// With a marker, the capture channel (from 1) that records [`MARKER_SOURCE`].
+    pub marker: Option<usize>,
 }
 
 /// One control to write, and what it is, for a log.
@@ -268,7 +278,7 @@ impl Layout {
         }
         set(LOOP_OUT.into(), LOOP_SOURCE.into());
         set("S/PDIF 2".into(), "Off".into());
-        Layout { rig, way, channels, monitors, routes: r, talkback: None }
+        Layout { rig, way, channels, monitors, routes: r, talkback: None, marker: None }
     }
 
     /// This layout with a remote talkback and its cue (the module's words). The external way is
@@ -294,6 +304,26 @@ impl Layout {
         }
         self.monitors.push(CUE);
         self.talkback = Some(input);
+        self
+    }
+
+    /// This layout with the marker's path inside the interface (the module's words): of the
+    /// Clarett+ 8Pre, either way. The 18i20 hasn't one yet, and is returned as it is.
+    pub fn with_marker(mut self) -> Layout {
+        if self.rig != Rig::ClarettPlus8Pre {
+            return self;
+        }
+        // The two that carried the mix's stream: the recorder makes that itself.
+        let [marker, spare] = self.rig.mix_captures();
+        let (marker_in, spare) = (format!("CAPTURE {marker}"), format!("CAPTURE {spare}"));
+        for (d, s) in &mut self.routes {
+            if *d == marker_in {
+                *s = MARKER_SOURCE.into();
+            } else if *d == spare || d == LOOP_OUT {
+                *s = "Off".into();
+            }
+        }
+        self.marker = Some(marker);
         self
     }
 

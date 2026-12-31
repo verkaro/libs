@@ -268,3 +268,71 @@ fn only_the_8pre_gives_up_a_channels_live_input_and_only_the_internal_way_has_a_
         assert_eq!(Layout::of(r, Way::External).with_talkback(), Layout::of(r, Way::External));
     }
 }
+
+/// The 8Pre's layouts with a marker, with a talkback and without, whichever is asked for first.
+fn marked() -> Vec<Layout> {
+    let of = |w| Layout::of(Rig::ClarettPlus8Pre, w);
+    let both = of(Way::Internal).with_talkback().with_marker();
+    assert_eq!(both, of(Way::Internal).with_marker().with_talkback());
+    vec![of(Way::Internal).with_marker(), of(Way::External).with_marker(), both]
+}
+
+#[test]
+fn the_markers_channel_reaches_its_capture_and_nothing_else_whatever_played_it_before() {
+    for l in marked() {
+        let (mut c, f) = rig(Rig::ClarettPlus8Pre);
+        // Every output, capture and mixer input on the marker's channel to begin with.
+        let marker = f.source(MARKER_SOURCE).unwrap();
+        for d in f.dests() {
+            c.write(f.dest_numid(d).unwrap(), &[marker as i64]).unwrap();
+        }
+        l.apply(&mut c, &f).unwrap();
+        let on: Vec<String> = f
+            .dests()
+            .into_iter()
+            .zip(routes(&mut c, &f).unwrap())
+            .filter(|(_, s)| *s == marker)
+            .map(|(d, _)| f.dest_name(d))
+            .collect();
+        assert_eq!(on, ["CAPTURE 9"], "{:?}, talkback {:?}", l.way, l.talkback);
+        assert_eq!(l.marker, Some(9));
+        assert_eq!(l.apply(&mut c, &f).unwrap(), vec![], "written twice");
+    }
+}
+
+#[test]
+fn a_marker_changes_three_routes_of_todays_layout_and_no_gain() {
+    for l in marked() {
+        let (mut c, f) = rig(Rig::ClarettPlus8Pre);
+        let mut today = Layout::of(l.rig, l.way);
+        if l.talkback.is_some() {
+            today = today.with_talkback();
+        }
+        today.apply(&mut c, &f).unwrap();
+        let mut what: Vec<String> = l.apply(&mut c, &f).unwrap().into_iter().map(|w| w.what).collect();
+        what.sort();
+        assert_eq!(
+            what,
+            ["CAPTURE 10 plays Off", "CAPTURE 9 plays PCM 20", "S/PDIF 1 plays Off"],
+            "{:?}",
+            l.way
+        );
+        // And back again.
+        assert_eq!(today.apply(&mut c, &f).unwrap().len(), 3);
+    }
+}
+
+#[test]
+fn internal_leaves_pcm_3_and_4_for_the_control_rooms_solo() {
+    for l in marked().iter().filter(|l| l.way == Way::Internal) {
+        assert!(l.routes.iter().all(|(_, s)| s != "PCM 3" && s != "PCM 4"), "{:?}", l.routes);
+    }
+}
+
+#[test]
+fn the_18i20_has_no_marker_yet() {
+    for w in WAYS {
+        let l = Layout::of(Rig::Scarlett18i20, w);
+        assert_eq!(l.clone().with_marker(), l);
+    }
+}
