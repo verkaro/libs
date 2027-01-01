@@ -1213,6 +1213,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rec-tape"
+version = "0.1.0"
+dependencies = [
+ "core-time",
+ "file-wav",
+ "rec-deck",
+ "rec-log",
+ "rec-project",
+ "rec-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "room-array"
 version = "0.1.0"
 dependencies = [

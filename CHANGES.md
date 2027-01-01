@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-tape`: **new: a project's takes, as a recorder's backend writes and reads them,** Dexter's `dexter-tape`, moved in for vkro's recorder, but for the
+  Focusrite's side, which stays in Dexter. `Tape` (where a block is written, what's played, the marks, the reels, REVERT), `Scenes`, `Passing` and `take_op`, each named as it
+  was. What's written is the same, byte for byte. One thing is new: `take_op` is given `exported`, which says of a take whether it has been exported. Nothing to do but for Dexter and vkro.
 - `rec-protocol`, `rec-remote`: **an engine can add requests of its own** to its socket, for vkro's recorder (`marker`, `period`,
   `room_levels`): `Engine::extra` is asked a line that isn't one of the protocol's, and answers it, or doesn't know it, and then it's refused as
   before. What it answers with comes in `Message`'s new `extra`. The protocol is 5 still, and an engine that adds nothing, as Dexter's, says what it said.

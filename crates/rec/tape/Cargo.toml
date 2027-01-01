@@ -1,0 +1,20 @@
+[package]
+name = "rec-tape"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A project's takes as a recorder's backend sees them, and what's kept with it"
+
+[dependencies]
+core-time.workspace = true
+rec-deck.workspace = true
+rec-log.workspace = true
+rec-project.workspace = true
+rec-protocol.workspace = true
+serde.workspace = true
+# Its own line, not the workspace's, as rec-project's: a tool would get preserve_order everywhere.
+serde_json = "1"
+
+[dev-dependencies]
+file-wav.workspace = true

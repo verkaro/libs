@@ -504,3 +504,6 @@ step 1). Their history up to then is Dexter's:
   were; `config.rs` and `lib.rs` but for rigs, `--init`, the template and `~/.jackdrc`, which stay in Dexter with their tests; `loopback.rs` from its
   `crates/prefs`, with a test of its own; `settings_or` in place of `settings`. 46 of its 58 tests, unedited but for a crate's name, and `testdata/rec`, a
   project an earlier Dexter recorded, byte for byte: never rewritten. New third-party crate: `serde-saphyr`.
+- `crates/rec/tape` (`rec-tape`, was `crates/tape`), step 4, from Dexter's `2b9b3cd` the same day: `lib.rs`, `trash.rs`, `scenes.rs` and `passing.rs`, with their
+  seven tests, unedited but for a crate's name: renamed, its first comment, and `take_op`'s `exported`, where it asked Dexter's `crates/export`. `hardware.rs` and
+  `panel.rs`, the Focusrite's, stay in Dexter with their tests.
