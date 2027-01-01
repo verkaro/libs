@@ -1763,6 +1763,9 @@ pub struct Message {
     pub interface: Option<PanelInfo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inputs: Option<Vec<TrackInput>>,
+    /// The answer to a request of the engine's own ([`Engine::extra`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extra: Option<Value>,
 }
 
 impl Message {
@@ -2113,6 +2116,12 @@ pub trait Engine: Send + Sync {
     /// A request about the takes on disk: keepers and the trash.
     fn take_op(&self, _op: TakeOp) -> Result<TakeFiles, Refusal> {
         Err(Refusal::NoProject)
+    }
+    /// A request that isn't the protocol's, which an engine may add as its own (vkro's `period`):
+    /// the whole of it, but for its `id`. Answered `ok`, or with what it asked for in the message's
+    /// `extra`. None: not this engine's either, so it's refused as any unknown request is.
+    fn extra(&self, _id: ClientId, _request: &Value) -> Option<Result<Option<Value>, Refusal>> {
+        None
     }
 }
 

@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-protocol`, `rec-remote`: **an engine can add requests of its own** to its socket, for vkro's recorder (`marker`, `period`,
+  `room_levels`): `Engine::extra` is asked a line that isn't one of the protocol's, and answers it, or doesn't know it, and then it's refused as
+  before. What it answers with comes in `Message`'s new `extra`. The protocol is 5 still, and an engine that adds nothing, as Dexter's, says what it said.
+  A `Message` written out field by field needs `extra`. Nothing to do.
 - `rec-project`: **new: a recording project on disk,** Dexter's `dexter-project`, moved in for vkro's recorder, but for rigs, `--init` and the user's
   template, which stay in Dexter. What's in it is named as it was, and what's written is the same, byte for byte. New by name: `settings_or`, a
   project's settings, or else a template's; `write_new`, a new project's `dexter.yaml` and `notes.md`, was private; `parts`, what a rig's file shares with

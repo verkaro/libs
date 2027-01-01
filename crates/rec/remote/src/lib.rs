@@ -305,7 +305,12 @@ fn read_requests(stream: UnixStream, cn: &Arc<Conn>, sh: &Shared) {
         let (re, req) = Request::decode(&line);
         let mut m = Message { re, ..Message::default() };
         match req {
-            Err(e) => m.err = Some(e),
+            Err(e) => match extra(&line).and_then(|v| sh.engine.extra(cn.id, &v)) {
+                Some(Ok(None)) => m.ok = true,
+                Some(Ok(answer)) => m.extra = answer,
+                Some(Err(e)) => m.err = Some(e),
+                None => m.err = Some(e),
+            },
             Ok(Request::Command(c)) => {
                 let talk = if let Command::Talk { on } = c { Some(on) } else { None };
                 match sh.engine.command(c) {
@@ -454,6 +459,15 @@ fn read_requests(stream: UnixStream, cn: &Arc<Conn>, sh: &Shared) {
     if let Some(p) = pusher {
         let _ = p.join();
     }
+}
+
+/// A line that isn't one of the protocol's requests, as [`Engine::extra`] is asked it: an object with an
+/// `op`, its `id` taken off.
+fn extra(line: &str) -> Option<serde_json::Value> {
+    let mut v: serde_json::Value = serde_json::from_str(line).ok()?;
+    let m = v.as_object_mut()?;
+    m.remove("id");
+    m.get("op")?.is_string().then_some(v)
 }
 
 fn status_of(sh: &Shared) -> Status {

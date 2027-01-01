@@ -4,6 +4,7 @@
 use super::*;
 use core_scratch::Scratch;
 use rec_protocol::{Console, State};
+use serde_json::{Value, json};
 
 /// An engine of one switch. It refuses everything but SAFE, as an engine recording would.
 #[derive(Default)]
@@ -39,6 +40,15 @@ impl Engine for Switch {
     }
     fn note(&self, text: &str) {
         self.log.lock().unwrap().push(LogLine { text: text.into(), ..LogLine::default() });
+    }
+    /// Two of its own: `lamp`, which asks, and `dim`, which is refused.
+    fn extra(&self, _: ClientId, request: &serde_json::Value) -> Option<Result<Option<Value>, Refusal>> {
+        match request["op"].as_str()? {
+            "lamp" if request["of"].is_u64() => Some(Ok(Some(json!({"lit": request["of"]})))),
+            "touch" => Some(Ok(None)),
+            "dim" => Some(Err(Refusal::Rolling)),
+            _ => None,
+        }
     }
 }
 
@@ -109,4 +119,28 @@ fn one_engine_on_a_socket() {
     drop(first);
     assert!(!engine_listening(&sock));
     listen(&sock).expect("the socket left behind is replaced");
+}
+
+#[test]
+fn a_request_of_the_engines_own() {
+    let dir = Scratch::new("rec-remote-extra");
+    let sock = dir.join("e.sock");
+    let _served = Served::start(&sock);
+    let mut s = BufReader::new(UnixStream::connect(&sock).unwrap());
+    let mut line = String::new();
+    s.read_line(&mut line).unwrap();
+    let mut ask = |what: &str| {
+        s.get_mut().write_all(format!("{what}\n").as_bytes()).unwrap();
+        line.clear();
+        s.read_line(&mut line).unwrap();
+        serde_json::from_str::<Value>(&line).unwrap()
+    };
+    assert_eq!(ask(r#"{"op":"lamp","of":3,"id":7}"#), json!({"re": 7, "extra": {"lit": 3}}));
+    assert_eq!(ask(r#"{"op":"touch"}"#), json!({"ok": true}));
+    assert_eq!(ask(r#"{"op":"dim"}"#)["err"]["code"], "rolling");
+    // What the engine doesn't know, or can't read, is refused as it always was.
+    for bad in [r#"{"op":"lamps","id":8}"#, r#"{"op":"lamp"}"#, r#"{"op":"safe"}"#, r#"{"op":5}"#, "[]", "x"]
+    {
+        assert_eq!(ask(bad)["err"]["code"], "bad_request", "{bad}");
+    }
 }
