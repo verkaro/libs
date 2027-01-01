@@ -508,3 +508,5 @@ step 1). Their history up to then is Dexter's:
   seven tests, unedited but for a crate's name: renamed, its first comment, and `take_op`'s `exported`, where it asked Dexter's `crates/export`. Then
   `settings.rs`, whole, with a test of its own: `restore`'s `client`, where it said `dexter`, and `settings_by`. `hardware.rs` and
   `panel.rs`, the Focusrite's, stay in Dexter with their tests.
+- `crates/rec/import` (`rec-import`, was `crates/import`), step 5, from Dexter's `60a4162` the same day, with its six tests: unedited but for its name, the crates it
+  names and its first comment. The upload, in Dexter's deck server, stays there.

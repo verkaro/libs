@@ -378,6 +378,9 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   against a crash; the keepers and the trash (`take_op`); the mixes' scenes (`scenes.txt`); the levels of the tape going by in
   a wind (`Passing`); and the project's settings, changed while it's open and kept for the next start (`Desk`): the tracks'
   names, mutes, polarity and list, the mixes and their levels. It reads and writes, so never on JACK's thread.
+- `rec-import`: audio files onto a take's tracks, from 0:00: a WAV at the project's rate as it is, FLAC through `flac`, anything else
+  through `sox` or `ffmpeg`, a channel to a track. One import at a time, on a thread of its own, waiting while the tape rolls. How
+  the files get into the project's `.import/` is the tool's.
 - `rec-log`: what happened, for the engine's output, `dexter.log` in the project, and the clients, who read on from
   where each got to. It locks and writes, so never on JACK's thread.
 - `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,

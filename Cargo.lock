@@ -1173,6 +1173,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rec-import"
+version = "0.1.0"
+dependencies = [
+ "file-wav",
+ "libc",
+ "rec-log",
+ "rec-project",
+ "rec-protocol",
+ "rec-tape",
+]
+
+[[package]]
 name = "rec-log"
 version = "0.1.0"
 dependencies = [

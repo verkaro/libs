@@ -6,6 +6,10 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-import`: **new: audio files written onto a take's tracks,** Dexter's `dexter-import`, moved in for vkro's recorder. `job` checks a request, and `Imports` runs one
+  at a time on a thread of its own: each file made ready, by `flac`, `sox` or `ffmpeg` where it has to be, its channels onto tracks from the first chosen, at 0:00,
+  and the tracks named after it. The files wait in the project's `.import/`; putting them there is the tool's. Named as it was, and what's written and said is the same.
+  Nothing to do but for Dexter and vkro.
 - `rec-project`, `rec-tape`: **a recording's place can change in a pass,** for vkro's recorder. `Tape::write_placed` gives the word for a track's block (`Take::placed` can
   change from write to write). Another word than the track's file was begun under starts a new file there, though the write carries straight on, in the same pass and the same
   punch: its in-point and out-point hold in every file of it. A word that says `moved`, as `marker 700 moved +6`, joins the two hard: no fade, the later file from its first
