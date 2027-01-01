@@ -6,6 +6,8 @@ the git log.
 
 ## 2027-01-01
 
+- `web-ws`: **a server's `Writer::close` doesn't wait for a message that's stuck.** It waited for the write under way, 2 s or more with a client that reads nothing, and `web-serve` closes one that's
+  fallen behind while it holds all its clients: so one stalled client stood every other still. Found by vkro's protocol 13. The write fails at once now. Nothing to do.
 - `rec-sim`: **new: a simulated band and tape under a recorder's deck,** Dexter's, moved in for vkro's recorder. `SimAudio` is an `Audio` for `rec-deck`: a band plays into the inputs, its levels
   kept in memory, or recorded into a project's takes as tones. `demo` gives the takes the conformance scripts start from, by length and marks, and `record_demo` has the band on them too. What it
   plays is the same, to the bit. Nothing to do but for Dexter and vkro, whose own list of the demo's takes can go.

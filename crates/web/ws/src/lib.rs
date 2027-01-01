@@ -69,13 +69,20 @@ pub fn upgrade(key: &str, reader: BufReader<TcpStream>) -> io::Result<(Reader, W
     stream.write_all(resp.as_bytes())?;
     stream.set_write_timeout(Some(Duration::from_secs(2)))?;
     reader.get_ref().set_read_timeout(None)?;
-    let w = Writer(Arc::new(Mutex::new(stream)));
+    let w = Writer(Arc::new(Sending { end: stream.try_clone()?, s: Mutex::new(stream) }));
     Ok((Reader { r: reader, w: w.clone() }, w))
 }
 
 /// The sending side of a connection; clones share it.
 #[derive(Clone)]
-pub struct Writer(Arc<Mutex<TcpStream>>);
+pub struct Writer(Arc<Sending>);
+
+struct Sending {
+    /// Held over a message, so two never mix.
+    s: Mutex<TcpStream>,
+    /// The same connection, to close it by while a message is stuck.
+    end: TcpStream,
+}
 
 impl Writer {
     /// Sends one unfragmented message. Server frames are never masked. A write that takes more
@@ -95,14 +102,14 @@ impl Writer {
             }
         }
         b.extend_from_slice(data);
-        let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.0.s.lock().unwrap_or_else(|e| e.into_inner());
         s.write_all(&b)
     }
 
-    /// Closes the connection without a close handshake. The reader's next read fails.
+    /// Closes the connection without a close handshake. The reader's next read fails, and so does a write
+    /// that's under way: it isn't waited for.
     pub fn close(&self) {
-        let s = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = s.shutdown(std::net::Shutdown::Both);
+        let _ = self.0.end.shutdown(std::net::Shutdown::Both);
     }
 
     fn close_with(&self, code: u16) {
@@ -318,5 +325,25 @@ mod tests {
         assert_eq!(handshake_key("POST", &good), None);
         assert_eq!(handshake_key("GET", &good[1..]), None);
         assert_eq!(handshake_key("GET", &h(&[("Connection", "close")])), None);
+    }
+
+    /// A server closes one that's fallen behind while it holds all its clients.
+    #[test]
+    fn a_close_doesnt_wait_for_a_message_thats_stuck() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        // It reads nothing.
+        let _deaf = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (_reader, w) = upgrade("k", BufReader::new(l.accept().unwrap().0)).unwrap();
+        let (writing, stuck) = (w.clone(), std::sync::mpsc::channel());
+        let t = std::thread::spawn(move || {
+            while writing.write(OP_TEXT, &[b'x'; 60_000]).is_ok() {
+                let _ = stuck.0.send(());
+            }
+        });
+        while stuck.1.recv_timeout(Duration::from_millis(300)).is_ok() {}
+        let at = std::time::Instant::now();
+        w.close();
+        t.join().unwrap();
+        assert!(at.elapsed() < Duration::from_millis(500), "waited {:?}", at.elapsed());
     }
 }
