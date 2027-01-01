@@ -1,0 +1,16 @@
+[package]
+name = "rec-sim"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "A simulated band and tape for a recorder's deck: levels, tones into a project, and the demo's takes"
+
+[dependencies]
+core-rng.workspace = true
+rec-deck.workspace = true
+rec-engine.workspace = true
+rec-log.workspace = true
+rec-project.workspace = true
+rec-protocol.workspace = true
+rec-tape.workspace = true

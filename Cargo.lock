@@ -1240,6 +1240,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rec-sim"
+version = "0.1.0"
+dependencies = [
+ "core-rng",
+ "rec-deck",
+ "rec-engine",
+ "rec-log",
+ "rec-project",
+ "rec-protocol",
+ "rec-tape",
+]
+
+[[package]]
 name = "rec-tape"
 version = "0.1.0"
 dependencies = [

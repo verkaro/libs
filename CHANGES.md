@@ -4,6 +4,12 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2027-01-01
+
+- `rec-sim`: **new: a simulated band and tape under a recorder's deck,** Dexter's, moved in for vkro's recorder. `SimAudio` is an `Audio` for `rec-deck`: a band plays into the inputs, its levels
+  kept in memory, or recorded into a project's takes as tones. `demo` gives the takes the conformance scripts start from, by length and marks, and `record_demo` has the band on them too. What it
+  plays is the same, to the bit. Nothing to do but for Dexter and vkro, whose own list of the demo's takes can go.
+
 ## 2026-12-31
 
 - `rec-engine`: **a jump pressed just as frames are lost is kept.** A locate, a nudge or RTZ while playing, as the disk fell behind, left the deck where it was: `tracks::drain` placed the block after

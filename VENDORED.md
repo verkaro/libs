@@ -495,7 +495,7 @@ step 1). Their history up to then is Dexter's:
 - `crates/rec/protocol` (`rec-protocol`, was `crates/protocol`), with its tests: renamed, its first comment, and `by_name`.
 - `crates/rec/log` (`rec-log`, was `crates/eventlog`), with its tests: renamed, its first comment.
 - `crates/rec/remote` (`rec-remote`, was `crates/remote`): renamed, its first comment. Its tests play on Dexter's
-  simulation, so they're in Dexter until that moves (`crates/sim/tests/remote`); those here are new, on a stand-in engine.
+  simulated engine, which stays there, so they do too (`crates/sim/tests/remote`); those here are new, on a stand-in engine.
 - `crates/rec/conformance` (`rec-conformance`, was `crates/conformance`, and `conformance/scripts`), with its tests: renamed,
   `scripts`, `src/args.rs` in place of clap, and `Engine::spawn`'s errors. The scripts are as they were.
 - `crates/rec/deck` (`rec-deck`, was `crates/deck`), step 2, from Dexter's `8831401` the same day, with its tests:
@@ -513,3 +513,6 @@ step 1). Their history up to then is Dexter's:
 - `crates/rec/engine` (`rec-engine`, from `crates/jack`), step 6, from Dexter's `c2034e8` the same day: `rt.rs` with its fifteen tests, and `feeder.rs`, unedited but for a
   crate's name; `rings.rs`, the rings and their ends, from its `client.rs`; `tests/no_alloc.rs` is written here. The JACK client, its ports, jackd and the Focusrite stay in Dexter. Then `tracks.rs`, from its
   `engine.rs`: the punches' windows, the history and the drain, their lines as they were but that the round trip is asked of a `Placing` and the word goes with each write; its tests are written here. What vkro needs besides, the slips, the extra inputs and `rejoin`, is written here.
+- `crates/rec/sim` (`rec-sim`, from `crates/sim`), step 7, the last, from Dexter's `24796e2` on 2027-01-01: `band.rs` and `trouble.rs` with their test, unedited but that the band's hash is
+  `core_rng::mix`, the same one; and the backend half of its `lib.rs`, its lines as they were but for its constructors, `demo` apart from `record_demo`, and `peak_db` from `rec-engine`. One test came
+  with it, `voices`; the others are written here. `Sim`, the whole engine with the patch bay, the 18i20 and the exports, stays in Dexter with its tests.

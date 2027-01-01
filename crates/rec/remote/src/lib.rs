@@ -8,7 +8,7 @@
 //! subscribes is pushed the state, the log and the take list; the others ask.
 //!
 //! Moved in from Dexter's `crates/remote` on 2026-12-31 (`VENDORED.md`). Most of its tests are in
-//! Dexter still, `crates/sim/tests/remote`, since they play on Dexter's simulation; what's
+//! Dexter still, `crates/sim/tests/remote`, since they play on Dexter's whole simulated engine; what's
 //! tested here is on a stand-in engine. `docs/…` is Dexter's.
 
 use std::fs;

@@ -357,7 +357,7 @@ and gives the same bits on every machine.
   from any `jack::Client`, a plan run through one, a counter of graph notices, and a backend on a
   client of its own (`bay`, or the tool's name).
 
-### rec: a multitrack recorder's core: its protocol, its socket, its log, and the scripts an engine is held to
+### rec: a multitrack recorder's core: its protocol, its socket, its log, a simulated band, and the scripts an engine is held to
 
 Dexter's recording core, moving in a step at a time from 2026-12-31 (the group is Warren's, that day), so that vkro's
 recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the protocol's document is Dexter's
@@ -390,6 +390,9 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   where each got to. It locks and writes, so never on JACK's thread.
 - `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,
   up to 16 clients, pushed to if they subscribe; and `Client`, a `Console` that redials by itself.
+- `rec-sim`: a simulated backend for the deck, with no JACK and no sound: a band plays into the inputs, by level, and is kept in memory or
+  recorded into a project's takes as tones (`SimAudio`), with trouble now and then if it's asked for. And `demo`, the takes the conformance
+  scripts start from. The engine round it is the recorder's own.
 - `rec-conformance`: the 43 scripts an engine passes (`scripts()` is their folder), the language they're in, and an engine
   started afresh for each, for an engine's own tests. The program `rec-conformance` runs them by hand, or taps a live connection.
 
