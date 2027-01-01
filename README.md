@@ -375,7 +375,8 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   recorder opens the other's projects, so a tool keeps the lines it has no use for, and a new key goes in here.
 - `rec-tape`: an open project's takes, as a backend sees them: where a recording track's block is written and a playing one's read, the
   marks' `Store` for the deck, reels, files kept current against a crash; the keepers and the trash (`take_op`); the mixes'
-  scenes (`scenes.txt`); and the levels of the tape going by in a wind (`Passing`). It reads and writes, so never on JACK's thread.
+  scenes (`scenes.txt`); the levels of the tape going by in a wind (`Passing`); and the project's settings, changed while it's
+  open (`Desk`): the tracks' names, mutes, polarity and list, the mixes and their levels, kept for the next start. It reads and writes, so never on JACK's thread.
 - `rec-log`: what happened, for the engine's output, `dexter.log` in the project, and the clients, who read on from
   where each got to. It locks and writes, so never on JACK's thread.
 - `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,

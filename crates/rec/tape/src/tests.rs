@@ -347,3 +347,49 @@ fn passing_thread() {
 }
 
 const SILENCE: f64 = -120.0;
+
+/// What's kept with a project comes back when it's next open, for a recorder by any name: the mixes'
+/// ports are its client's, and a name, a mute, a polarity and a level are as they were left.
+#[test]
+fn the_desk_is_as_it_was_left() {
+    let dir = TempDir::new("desk");
+    let yaml = "jack: {driver: dummy, rate: 48000, period: 64}\ntracks: [{name: A, input: 1}, {name: B, input: 2}]\n";
+    fs::write(dir.0.join("dexter.yaml"), yaml).unwrap();
+    let caps = ["system:capture_1".to_string(), "system:capture_2".to_string()];
+    let numbers: Vec<usize> = (1..=8).collect();
+    let open = || {
+        let p = Project::open(&dir.0, &caps).unwrap();
+        let desk = Desk::new(&p, caps.to_vec(), Vec::new(), Arc::new(Log::discard()));
+        let d = Deck::new(Config { tracks: p.tracks().len(), ..Config::default() }, NopAudio);
+        desk.restore(&d, "capstan", &numbers);
+        (p, desk, d)
+    };
+    {
+        let (_p, desk, d) = open();
+        assert_eq!(d.mixes().unwrap()[0].ports, ["capstan:monitor_L", "capstan:monitor_R"]);
+        for c in [
+            Command::TrackName { track: 1, name: "Cello".into() },
+            Command::Mute { track: 1, on: true },
+            Command::Phase { track: 0, on: true },
+            Command::MixSet { mix: 0, track: 0, db: Some(-6.0), pan: Some(0.5) },
+        ] {
+            desk.command(&d, &numbers, c).unwrap();
+        }
+        desk.flush_mixes();
+    }
+    let (_p, desk, d) = open();
+    assert_eq!(desk.names(&[1, 2]).unwrap(), ["A", "Cello"]);
+    assert_eq!(desk.saved_mutes(&numbers), [1]);
+    assert_eq!(d.mutes().0[..2], [false, true]);
+    let strip = d.mixes().unwrap()[0].tracks[0];
+    assert_eq!((strip.db, strip.pan), (-6.0, 0.5));
+    assert_eq!(rec_project::read_phase(&dir.0).into_iter().collect::<Vec<_>>(), [1]);
+    assert_eq!(fs::read_to_string(dir.0.join("dexter.yaml")).unwrap(), yaml, "none of it is in the settings");
+    // The track list and the settings, changed only while stopped.
+    let (info, list) = (desk.info().unwrap(), desk.tracks().unwrap());
+    assert_eq!((info.jack.period, list.tracks.len(), list.pending), (64, 8, false));
+    let mut edits: Vec<_> = list.tracks.into_iter().map(|t| t.edit).collect();
+    edits[0].offset = 5;
+    assert!(matches!(desk.set_tracks(&edits, rec_protocol::Mode::Play), Err(Refusal::Rolling)));
+    assert_eq!(desk.set_tracks(&edits, rec_protocol::Mode::Stop).unwrap().offsets, [(1, 5)]);
+}

@@ -18,9 +18,11 @@ use rec_project::{Error, Project, Take};
 
 mod passing;
 mod scenes;
+mod settings;
 mod trash;
 pub use passing::{Passing, PassingThread};
 pub use scenes::Scenes;
+pub use settings::{Desk, TrackChanges};
 pub use trash::take_op;
 
 /// Loads a take afresh from the disk.
