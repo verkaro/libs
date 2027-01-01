@@ -7,7 +7,13 @@ rust-version.workspace = true
 description = "What a recorder works out from its samples: the audio callback, its rings, the reading ahead. No JACK in it"
 
 [dependencies]
+rec-deck.workspace = true
 rec-log.workspace = true
 rec-project.workspace = true
+rec-tape.workspace = true
 rtrb.workspace = true
 synth-spool.workspace = true
+
+[dev-dependencies]
+file-wav.workspace = true
+rec-protocol.workspace = true

@@ -1,5 +1,6 @@
 //! Recording itself, as far as it's worked out from the samples: what the audio callback does
-//! ([`rt`]), the rings either side of it ([`rings()`]), and the reading ahead ([`feeder`]).
+//! ([`rt`]), the rings either side of it ([`rings()`]), the reading ahead ([`feeder`]), and the punches: what each
+//! track records of what was captured, and where it goes in the take ([`tracks`]).
 //!
 //! **There's no JACK in it.** A recorder has a client of its own, whose callback calls
 //! [`rt::Rt`] with the ports' buffers, and threads of its own for the rest. So it's tested with
@@ -11,5 +12,6 @@
 pub mod feeder;
 mod rings;
 pub mod rt;
+pub mod tracks;
 
 pub use rings::{Capture, Playback, rings};

@@ -39,6 +39,13 @@ impl Requests {
         w.seq += 1;
         self.wake.notify_one();
     }
+
+    /// The latest request: its seek, the take, from where, and whether it plays. For a test that
+    /// stands in for the callback, with no feeder.
+    pub fn latest(&self) -> (u32, u32, i64, bool) {
+        let w = self.want.lock().unwrap_or_else(|e| e.into_inner());
+        (w.seek, w.take, w.pos, w.on)
+    }
 }
 
 pub type Loader = Box<dyn Fn(u32) -> Result<Take, Error> + Send + Sync>;

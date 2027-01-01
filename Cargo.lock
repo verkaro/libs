@@ -1176,8 +1176,12 @@ dependencies = [
 name = "rec-engine"
 version = "0.1.0"
 dependencies = [
+ "file-wav",
+ "rec-deck",
  "rec-log",
  "rec-project",
+ "rec-protocol",
+ "rec-tape",
  "rtrb",
  "synth-spool",
 ]
