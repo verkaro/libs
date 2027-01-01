@@ -495,3 +495,191 @@ fn the_whir_is_never_captured() {
     }
     assert!(blocks > 0);
 }
+
+const TONE: f32 = 0.25;
+/// 5 ms at 48 kHz.
+const FADE: usize = 240;
+
+/// Track 1, a 440 Hz tone at the position it's played at, to its own output and into one mix, in
+/// periods of any length.
+struct Tone {
+    rt: Rt,
+    ctrl: Arc<Control>,
+    play: crate::Playback,
+    capture: crate::Capture,
+    seek: u32,
+    at: i64,
+    /// The mix's left, and the track's own output, from the start.
+    heard: [Vec<f32>; 2],
+    /// Each period's seek, position and whether it rolled.
+    said: Vec<(u32, i64, bool)>,
+}
+
+impl Tone {
+    fn new(fade: Option<usize>) -> Tone {
+        let ctrl = Arc::new(Control::default());
+        let (ends, capture, play) =
+            crate::rings(crate::Sizes { tracks: 1, extra: 0, rate: 48_000, shortest: 16, seconds: 0.2 });
+        let rt =
+            Rt::new(1, 1, 0, ctrl.clone(), ends, vec![Route { direct: 2, left: 0.5, right: 0.5 }], 48_000);
+        let rt = if let Some(f) = fade { rt.with_fade(f) } else { rt };
+        ctrl.play_mask.store(1, Ordering::Relaxed);
+        Tone { rt, ctrl, play, capture, seek: 0, at: 0, heard: Default::default(), said: Vec::new() }
+    }
+
+    fn seek(&mut self, on: bool, pos: i64) {
+        (self.seek, self.at) = (self.seek + 1, pos);
+        self.ctrl.seek(self.seek, on, pos);
+    }
+
+    fn period(&mut self, n: usize) {
+        while self.play.space() {
+            let tone = |k| TONE * ((self.at + k) as f32 * std::f32::consts::TAU * 440.0 / 48_000.0).sin();
+            self.play.write(self.seek, self.at, &(0..PBLOCK as i64).map(tone).collect::<Vec<_>>());
+            self.at += PBLOCK as i64;
+        }
+        let mut o = vec![vec![9.0f32; n]; 3];
+        let mut outs: Vec<&mut [f32]> = o.iter_mut().map(|v| v.as_mut_slice()).collect();
+        self.rt.period(n, &[&vec![0.0; n]], &mut outs, 0);
+        self.heard[0].extend(&o[0]);
+        self.heard[1].extend(&o[2]);
+        let h = self.capture.read(&mut Vec::new()).unwrap();
+        self.said.push((h.seek, h.q, h.rolling));
+    }
+
+    /// So many frames, in periods of n.
+    fn run(&mut self, frames: usize, n: usize) {
+        assert_eq!(frames % n, 0);
+        (0..frames / n).for_each(|_| self.period(n));
+    }
+}
+
+/// The loudest of x above 5 kHz from a frame on, in dB under the tone: a click, and not the tone itself. As
+/// vkro's trial of its streams measures a switch.
+fn click(x: &[f32], from: usize) -> f64 {
+    let mut x: Vec<f64> = x.iter().map(|v| *v as f64).collect();
+    let high = dsp_biquad::Biquad::highpass(5000.0, std::f64::consts::FRAC_1_SQRT_2, 48_000.0);
+    high.run(&mut x);
+    high.run(&mut x);
+    20.0 * (x[from..].iter().fold(0.0f64, |m, v| m.max(v.abs())) / TONE as f64).log10()
+}
+
+/// What can be pressed as the tape plays, and its name.
+type Change = (&'static str, fn(&mut Tone));
+const CHANGES: [Change; 6] = [
+    ("a mute", |t| t.ctrl.mute_mask.store(1, Ordering::Relaxed)),
+    ("a punch", |t| t.ctrl.play_mask.store(0, Ordering::Relaxed)),
+    ("a flip", |t| t.ctrl.flip_mask.store(1, Ordering::Relaxed)),
+    ("a fader", |t| t.ctrl.mix_gains.set(0, 0, 0.0, 0.0)),
+    ("the mix off", |t| t.ctrl.mix_out_centi[0].store(MIX_OUT_OFF, Ordering::Relaxed)),
+    ("a stop", |t| t.seek(false, 0)),
+];
+
+/// The worst click of a change, over where in the tone's cycle it comes, at a period.
+fn worst(fade: Option<usize>, n: usize, change: fn(&mut Tone)) -> f64 {
+    let at = |start: i64| {
+        let mut t = Tone::new(fade);
+        t.seek(true, start);
+        t.run(4096, n);
+        change(&mut t);
+        t.run(2048, n);
+        t.heard.iter().map(|x| click(x, 3000)).fold(f64::MIN, f64::max)
+    };
+    (0..12).map(|k| at(k * 9)).fold(f64::MIN, f64::max)
+}
+
+#[test]
+fn a_fade_of_its_own_length_doesnt_click_at_any_period() {
+    for (what, change) in CHANGES {
+        for n in [32, 64, 128, 256, 512] {
+            let db = worst(Some(FADE), n, change);
+            println!("{what} at {n}: {db:.1} dB");
+            assert!(db < -45.0, "{what} at {n}: {db:.1} dB");
+        }
+    }
+    // The measure hears what it's for: a fade of one period, at the shortest, is over vkro's -40.
+    let db = worst(None, 32, CHANGES[0].1);
+    println!("a mute in a period of 32: {db:.1} dB");
+    assert!(db > -40.0, "{db:.1}");
+}
+
+/// Where a seek's first period is, once the one before has faded: it waits a period at most, for its blocks to
+/// reach the head of the ring.
+fn first_of(seek: u32, after: &[(u32, i64, bool)]) -> i64 {
+    let i = after.iter().position(|s| s.2).unwrap();
+    assert!(i <= 1 && after[i].0 == seek, "{after:?}");
+    after[i].1
+}
+
+#[test]
+fn a_locate_fades_out_then_in_over_its_own_length() {
+    for n in [32, 64, 128, 256, 512] {
+        let mut t = Tone::new(Some(FADE));
+        t.seek(true, 0);
+        t.run(4096, n);
+        let played = t.said.last().unwrap().1 + n as i64;
+        t.seek(true, 48_000);
+        t.run(2048, n);
+        let db = click(&t.heard[1], 3000);
+        println!("a locate at {n}: {db:.1} dB");
+        assert!(db < -45.0, "at {n}: {db:.1} dB");
+        // The old place is played on for as many periods as the fade takes, and then the new one from its start.
+        let after = &t.said[4096 / n..];
+        let old = FADE.div_ceil(n);
+        for (i, s) in after[..old].iter().enumerate() {
+            assert_eq!(*s, (1, played + (i * n) as i64, true));
+        }
+        assert_eq!(first_of(2, &after[old..]), 48_000, "at {n}");
+        let gone = 4096 + FADE;
+        assert!(t.heard[1][gone..4096 + old * n].iter().all(|v| *v == 0.0), "silent once it has faded");
+    }
+}
+
+#[test]
+fn the_last_of_two_jumps_in_one_fade_wins() {
+    let mut t = Tone::new(Some(FADE));
+    t.seek(true, 0);
+    t.run(4096, 32);
+    t.seek(true, 48_000);
+    t.run(96, 32);
+    t.seek(true, 96_000);
+    t.run(1024, 32);
+    let after = &t.said[4096 / 32..];
+    assert!(after[..8].iter().all(|s| s.0 == 1 && s.2), "the fade isn't begun again: {after:?}");
+    assert_eq!(first_of(3, &after[8..]), 96_000);
+    assert!(click(&t.heard[1], 3000) < -45.0);
+}
+
+/// The same things pressed at the same frames sound the same to the bit, however it's cut into periods.
+#[test]
+fn a_fade_of_its_own_length_is_the_same_at_any_period() {
+    let heard = |periods: &[usize]| {
+        let mut t = Tone::new(Some(FADE));
+        t.seek(true, 1000);
+        t.period(512);
+        let mut periods = periods.iter().cycle();
+        for step in 0..12 {
+            match step {
+                2 => t.ctrl.mute_mask.store(1, Ordering::Relaxed),
+                3 => t.ctrl.mute_mask.store(0, Ordering::Relaxed),
+                5 => t.ctrl.mix_gains.set(0, 0, 0.1, 0.9),
+                6 => t.ctrl.flip_mask.store(1, Ordering::Relaxed),
+                8 => t.ctrl.mix_centi_db.store(-777, Ordering::Relaxed),
+                10 => t.seek(false, 0),
+                _ => {}
+            }
+            let mut left = 512;
+            while left > 0 {
+                let n = left.min(*periods.next().unwrap());
+                t.period(n);
+                left -= n;
+            }
+        }
+        t.heard
+    };
+    let whole = heard(&[512]);
+    assert!(whole[0].iter().any(|v| v.abs() > 0.05));
+    for periods in [&[32][..], &[64], &[240], &[256], &[17, 64, 100, 5]] {
+        assert!(heard(periods) == whole, "in periods of {periods:?}");
+    }
+}

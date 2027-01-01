@@ -33,11 +33,19 @@ const TRACKS: usize = 4;
 /// as it runs, with the capture ring emptied now and then, so that it fills too.
 #[test]
 fn a_period_allocates_nothing() {
+    run(None);
+    run(Some(240));
+}
+
+fn run(fade: Option<usize>) {
     let ctrl = Arc::new(Control::default());
     let (ends, mut capture, mut play) =
         rings(Sizes { tracks: TRACKS, extra: 1, rate: 48_000, shortest: 32, seconds: 0.2 });
     let routes = (0..TRACKS).map(|i| Route { direct: 2 + i, left: 0.5, right: 0.5 }).collect();
     let mut rt = Rt::new(TRACKS, 1, 0, ctrl.clone(), ends, routes, 48_000).with_extra(1);
+    if let Some(frames) = fade {
+        rt = rt.with_fade(frames);
+    }
     ctrl.wind_level.0.store(-2000, Relaxed);
     let tape = vec![0.5; TRACKS * PBLOCK];
     let input = vec![0.25f32; 512];

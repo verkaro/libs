@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-engine`: **a jump pressed just as frames are lost is kept.** A locate, a nudge or RTZ while playing, as the disk fell behind, left the deck where it was: `tracks::drain` placed the block after
+  the lost frames by the old clock. **It changes what Dexter and vkro do,** for the better, with their next pin. Nothing to do; Dexter's `FIX-jump-undone.md` can go.
+- `rec-engine`: **new: `Rt::with_fade`, how long a change of gain takes,** in frames, the same at every period: a mute, a punch, a fader, a flip, a start, and the fade before a stop or a seek, which waits
+  for it. For vkro, 5 ms: a mute's click measures -56 dB under a 440 Hz tone at any period, where a fade of one period is -38 at 32. Left unsaid, a change takes the period it comes in, and what's played is the same to
+  the bit, so Dexter has nothing to do.
 - `rec-engine`: **new: what a recorder works out from its samples, with no JACK in it,** from Dexter's `crates/jack`, for vkro's recorder. `rt::Rt` is the audio callback over
   plain slices: the tape into the mixes and each track's own output, the whir, and the capture. `rings` makes the rings either side of it, sized for the period it's given, and
   `feeder::run` reads the take ahead. Each recorder keeps its own client and calls these. What's played and captured is the same. Nothing to do but for Dexter and vkro.

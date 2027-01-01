@@ -488,3 +488,20 @@ fn the_rings_hold_their_seconds_at_the_shortest_period() {
     assert!(rt.cap_headers.slots() >= blocks);
     assert!(rt.cap_samples.write_chunk_uninit(blocks * 32 * 2).is_ok());
 }
+
+/// A jump pressed just as frames are lost is kept: the block after the silence isn't placed by the old clock.
+#[test]
+fn a_jump_as_frames_are_lost_is_kept() {
+    let mut r = Rig::new("jump-lost", Once::default());
+    r.mode(Mode::Rec);
+    r.run(480_000);
+    r.stop();
+    r.deck.command(Command::Rtz).unwrap();
+    r.mode(Mode::Play);
+    r.run(9600);
+    let before = r.q;
+    r.deck.command(Command::Nudge { by_ms: 4000 }).unwrap();
+    r.block(64, 100);
+    r.run(640);
+    assert!(r.q >= before + 192_000, "from {before} to {}", r.q);
+}

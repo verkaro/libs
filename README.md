@@ -379,7 +379,7 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   a wind (`Passing`); and the project's settings, changed while it's open and kept for the next start (`Desk`): the tracks'
   names, mutes, polarity and list, the mixes and their levels. It reads and writes, so never on JACK's thread.
 - `rec-engine`: what a recorder's audio callback does, over plain slices, with no JACK in it (`rt::Rt`): plays the tape into the mixes and
-  each track's own output, with ramps, mutes, polarity, SOLO and MONO, keeps the take's time, and captures the inputs stamped with it. And
+  each track's own output, with ramps (a period long, or `with_fade`'s length), mutes, polarity, SOLO and MONO, keeps the take's time, and captures the inputs stamped with it. And
   the rings either side of it (`rings`), and the thread that reads the take ahead (`feeder`). Off that thread, `tracks` records: each
   punch with its lead-in and its tail, as far back as the recorder's `Placing` says, which may move at any frame, into `rec-tape`. A recorder brings its own client. The
   callback allocates nothing, which a test counts.

@@ -3,7 +3,7 @@
 //! - **Playback.** It plays blocks the feeder reads from the take into a ring, to the monitor
 //!   mixes (`docs/monitor.md`: each a stereo tape return, with every track's gains in it) and
 //!   each track's own output (its direct out, at full level), for the tracks in the play mask
-//!   and not muted. Gains ramp over a period, so muting, a fader, seeking and stopping don't
+//!   and not muted. Gains ramp over a period, or the time it's given ([`Rt::with_fade`]), so muting, a fader, seeking and stopping don't
 //!   click; SOLO silences the tracks not soloed in the control room's mix, and MONO gives each
 //!   track the mean of its two gains on both sides of it, so it plays (L+R)/2. The mixes then get
 //!   their level (MIX LEVEL, ramped too), and going past full scale latches MIX CLIP; each
@@ -199,6 +199,47 @@ pub struct RtRings {
     pub play_samples: Consumer<f32>,
 }
 
+/// A gain on its way to another in a straight line, and there exactly. It's worked out from where the
+/// line began, so it's the same however the line is cut into periods.
+#[derive(Clone, Copy, Debug, Default)]
+struct Ramp {
+    from: f32,
+    to: f32,
+    step: f32,
+    done: usize,
+    over: usize,
+}
+
+impl Ramp {
+    /// At v, and staying there.
+    fn at(v: f32) -> Ramp {
+        Ramp { from: v, to: v, ..Ramp::default() }
+    }
+
+    /// Sets off for `to` from where it is, to be there in so many frames. Going there already, it goes on.
+    fn aim(&mut self, to: f32, over: usize) {
+        if to != self.to {
+            let (from, step, t) = self.line();
+            let from = from + step * t as f32;
+            *self = Ramp { from, to, step: (to - from) / over as f32, done: 0, over };
+        }
+    }
+
+    /// The frames until it's there: 0, it is.
+    fn left(&self) -> usize {
+        self.over - self.done
+    }
+
+    /// The gain k frames on is `from + step * (t + k)`, for as many as are [`left`](Ramp::left); there, for good.
+    fn line(&self) -> (f32, f32, usize) {
+        if self.left() > 0 { (self.from, self.step, self.done) } else { (self.to, 0.0, 0) }
+    }
+
+    fn pass(&mut self, frames: usize) {
+        self.done = (self.done + frames).min(self.over);
+    }
+}
+
 /// The callback's state.
 pub struct Rt {
     n_in: usize,
@@ -207,11 +248,12 @@ pub struct Rt {
     /// The mixes, each a pair of outputs from the first; the control room's, which SOLO is in.
     n_mix: usize,
     control: usize,
-    /// Each track's gains in each mix now, left and right (`(mix * n_in + track) * 2`), and the
-    /// ramp to this period's.
-    mg: Vec<f32>,
-    mg0: Vec<f32>,
-    mdg: Vec<f32>,
+    /// How long a gain takes to change, in frames. None: the period it changes in.
+    fade: Option<usize>,
+    /// Each track's gains in each mix, left and right (`(mix * n_in + track) * 2`), and what they were
+    /// as the period began.
+    mg: Vec<Ramp>,
+    mg0: Vec<Ramp>,
     ctrl: Arc<Control>,
     rings: RtRings,
     routes: Vec<Route>,
@@ -227,10 +269,11 @@ pub struct Rt {
     roll: u8,
     /// The take position of the next frame to play.
     play_pos: i64,
-    /// Each track's fade, 0–1.
-    gain: Vec<f32>,
-    g0: Vec<f32>,
-    dg: Vec<f32>,
+    /// The frames left of the fade before a seek or a stop (0: there's none).
+    leaving: usize,
+    /// Each track's fade, 0–1, and what it was as the period began.
+    gain: Vec<Ramp>,
+    gain0: Vec<Ramp>,
     peaks: [f32; MAX_IN],
     // What this period played, for the capture block's header.
     hdr_rolling: bool,
@@ -238,7 +281,7 @@ pub struct Rt {
     hdr_q: i64,
     /// Each mix's gain now (MIX LEVEL and its output level), and the level it was worked out
     /// from.
-    mix_g: [f32; MAX_MIXES],
+    mix_g: [Ramp; MAX_MIXES],
     mix_centi: [i32; MAX_MIXES],
     /// The whir, the level it was last set to, and what was last said of the wind and how many frames ago.
     spool: Spool,
@@ -259,18 +302,18 @@ impl Rt {
         rate: u32,
     ) -> Rt {
         assert!(n_in <= MAX_IN && routes.len() == n_in && (1..=MAX_MIXES).contains(&n_mix));
-        let mut mg = vec![0.0; n_mix * n_in * 2];
+        let mut mg = vec![Ramp::default(); n_mix * n_in * 2];
         for (c, r) in routes.iter().enumerate() {
             ctrl.mix_gains.set(0, c, r.left, r.right);
-            (mg[c * 2], mg[c * 2 + 1]) = (r.left, r.right);
+            (mg[c * 2], mg[c * 2 + 1]) = (Ramp::at(r.left), Ramp::at(r.right));
         }
         Rt {
             n_in,
             n_cap: n_in,
             n_mix,
             control: control.min(n_mix - 1),
+            fade: None,
             mg0: mg.clone(),
-            mdg: vec![0.0; mg.len()],
             mg,
             ctrl,
             rings,
@@ -282,14 +325,14 @@ impl Rt {
             want_gen: 0,
             roll: 0,
             play_pos: 0,
-            gain: vec![0.0; n_in],
-            g0: vec![0.0; n_in],
-            dg: vec![0.0; n_in],
+            leaving: 0,
+            gain: vec![Ramp::default(); n_in],
+            gain0: vec![Ramp::default(); n_in],
             peaks: [0.0; MAX_IN],
             hdr_rolling: false,
             hdr_gen: 0,
             hdr_q: 0,
-            mix_g: [1.0; MAX_MIXES],
+            mix_g: [Ramp::at(1.0); MAX_MIXES],
             mix_centi: [0; MAX_MIXES],
             spool: Spool::new(rate as f64, 1, &SpoolSettings::default()),
             spool_centi: MIX_OUT_OFF,
@@ -303,6 +346,14 @@ impl Rt {
     /// made for ([`crate::Sizes::extra`]).
     pub fn with_extra(mut self, extra: usize) -> Rt {
         self.n_cap = self.n_in + extra;
+        self
+    }
+
+    /// Every change of gain takes so many frames, whatever the period: a mute, a punch, a fader, a start, and the
+    /// fade before a stop or a seek, which then waits for it. Left unsaid, each takes the period it comes in,
+    /// which clicks at the shortest ones.
+    pub fn with_fade(mut self, frames: usize) -> Rt {
+        self.fade = Some(frames.max(1));
         self
     }
 
@@ -383,7 +434,7 @@ impl Rt {
     }
 
     /// The mixes (the first outputs, a pair each) at MIX LEVEL and each its output level,
-    /// ramped from the last period's so a change doesn't click; past full scale latches MIX
+    /// ramped from what they were so a change doesn't click; past full scale latches MIX
     /// CLIP, and each mix's peak is kept for its meter. The direct outs are left as they are.
     fn monitor(&mut self, n: usize, outs: &mut [&mut [f32]]) {
         let level = self.ctrl.mix_centi_db.load(Ordering::Relaxed);
@@ -391,16 +442,24 @@ impl Rt {
         for (m, pair) in outs.chunks_mut(2).take(self.n_mix).enumerate() {
             let out = self.ctrl.mix_out_centi[m].load(Ordering::Relaxed);
             let centi = if out == MIX_OUT_OFF { MIX_OUT_OFF } else { level.saturating_add(out) };
-            let target = if centi == self.mix_centi[m] { self.mix_g[m] } else { gain_of(centi) };
-            self.mix_centi[m] = centi;
-            let (g0, dg) = (self.mix_g[m], (target - self.mix_g[m]) / n as f32);
-            self.mix_g[m] = target;
+            let ramp = &mut self.mix_g[m];
+            if centi != self.mix_centi[m] {
+                ramp.aim(gain_of(centi), self.fade.unwrap_or(n));
+                self.mix_centi[m] = centi;
+            }
             let mut peak = 0f32;
-            for o in pair.iter_mut() {
-                for (k, v) in o[..n].iter_mut().enumerate() {
-                    *v *= g0 + dg * k as f32;
-                    peak = peak.max(v.abs());
+            let mut i = 0;
+            while i < n {
+                let run = if ramp.left() > 0 { ramp.left().min(n - i) } else { n - i };
+                let (g, step, t) = ramp.line();
+                for o in pair.iter_mut() {
+                    for (k, v) in o[i..i + run].iter_mut().enumerate() {
+                        *v *= g + step * (t + k) as f32;
+                        peak = peak.max(v.abs());
+                    }
                 }
+                ramp.pass(run);
+                i += run;
             }
             over |= peak > 1.0;
             if peak > 0.0 && peak.is_finite() {
@@ -424,17 +483,24 @@ impl Rt {
             self.ctrl.grace.fetch_sub(1, Ordering::Release);
         }
         if req != self.want_gen {
-            // A seek or a stop. What's playing fades out over this period; then the new
-            // position is cued.
+            // A seek or a stop. What's playing fades out, over this period or as many as it takes;
+            // then the new position is cued: the latest asked for, if there have been more.
             if self.roll == 2 {
+                if self.leaving == 0 {
+                    self.leaving = self.fade.unwrap_or(n);
+                }
                 (self.hdr_rolling, self.hdr_gen, self.hdr_q) = (true, self.want_gen, self.play_pos);
                 self.play_period(outs, n, mask, true, req);
+                self.leaving = self.leaving.saturating_sub(n);
+                if self.leaving > 0 {
+                    return;
+                }
             }
             self.want_gen = req;
             self.have_cur = false;
             self.roll = if self.ctrl.play_on.load(Ordering::Acquire) { 1 } else { 0 };
             self.play_pos = self.ctrl.cue_pos.load(Ordering::Acquire);
-            self.gain.fill(0.0);
+            self.gain.fill(Ramp::default());
             return;
         }
         if self.roll == 1 {
@@ -502,15 +568,16 @@ impl Rt {
 
     /// Plays take positions play_pos to play_pos+n, and advances play_pos by n whatever happens:
     /// the position is a clock. Each frame comes from the block holding its position; a missing
-    /// one is silence. With fade_out, every track fades to 0 over the period (a seek or a stop).
+    /// one is silence. With fade_out, every track fades to 0 (a seek or a stop).
     fn play_period(&mut self, outs: &mut [&mut [f32]], n: usize, mask: u64, fade_out: bool, req: u32) {
+        let over = self.fade.unwrap_or(n);
+        self.gain0.copy_from_slice(&self.gain);
+        self.mg0.copy_from_slice(&self.mg);
         let flip = self.ctrl.flip_mask.load(Ordering::Relaxed);
         for c in 0..self.n_in {
             let side = if (flip >> c) & 1 == 1 { -1.0 } else { 1.0 };
             let target = if !fade_out && (mask >> c) & 1 == 1 { side } else { 0.0 };
-            self.g0[c] = self.gain[c];
-            self.dg[c] = (target - self.gain[c]) / n as f32;
-            self.gain[c] = target;
+            self.gain[c].aim(target, over);
         }
         // The mixes' gains, ramped to where they're set; SOLO and MONO in the control room's.
         let solo = self.ctrl.solo_mask.load(Ordering::Relaxed);
@@ -523,9 +590,7 @@ impl Rt {
                 for side in 0..2 {
                     let i = (m * self.n_in + c) * 2 + side;
                     let target = if soloed_out { 0.0 } else { both.unwrap_or_else(|| g.get(m, c, side)) };
-                    self.mg0[i] = self.mg[i];
-                    self.mdg[i] = (target - self.mg[i]) / n as f32;
-                    self.mg[i] = target;
+                    self.mg[i].aim(target, over);
                 }
             }
         }
@@ -545,39 +610,54 @@ impl Rt {
             }
             if self.pcur.pos > p {
                 // Nothing queued for these positions.
-                i += ((self.pcur.pos - p) as usize).min(n - i);
+                let gap = ((self.pcur.pos - p) as usize).min(n - i);
+                self.pass(gap);
+                i += gap;
                 continue;
             }
             let off = (p - self.pcur.pos) as usize;
-            let run = (n - i).min(PBLOCK - off);
+            // No further than the first ramp to end, so each is one straight line in it.
+            let ends = self.gain.iter().chain(&self.mg).map(Ramp::left).filter(|&l| l > 0).min();
+            let run = (n - i).min(PBLOCK - off).min(ends.unwrap_or(n));
             for c in 0..self.n_in {
                 let x = &self.pbuf[c * PBLOCK + off..c * PBLOCK + off + run];
                 self.peaks[c] = x.iter().fold(self.peaks[c], |pk, v| pk.max(v.abs()));
-                let (g0, dg) = (self.g0[c], self.dg[c]);
-                if g0 == 0.0 && dg == 0.0 {
+                let (g, step, at) = self.gain[c].line();
+                if g == 0.0 && step == 0.0 {
                     continue; // not heard
                 }
-                let r = self.routes[c];
-                for (k, v) in x.iter().enumerate() {
-                    let t = (i + k) as f32;
-                    let v = (g0 + dg * t) * v;
-                    outs[r.direct][i + k] += v;
-                    for m in 0..self.n_mix {
-                        let b = (m * self.n_in + c) * 2;
-                        outs[2 * m][i + k] += v * (self.mg0[b] + self.mdg[b] * t);
-                        outs[2 * m + 1][i + k] += v * (self.mg0[b + 1] + self.mdg[b + 1] * t);
+                let faded = |k: usize| (g + step * (at + k) as f32) * x[k];
+                for (k, o) in outs[self.routes[c].direct][i..i + run].iter_mut().enumerate() {
+                    *o += faded(k);
+                }
+                for m in 0..self.n_mix {
+                    for side in 0..2 {
+                        let (g, step, at) = self.mg[(m * self.n_in + c) * 2 + side].line();
+                        for (k, o) in outs[2 * m + side][i..i + run].iter_mut().enumerate() {
+                            *o += faded(k) * (g + step * (at + k) as f32);
+                        }
                     }
                 }
             }
+            self.pass(run);
             played = true;
             i += run;
         }
+        self.pass(n - i);
         if !played {
-            // Nothing to play: keep the fades where they were, so they happen on real audio.
-            self.gain[..self.n_in].copy_from_slice(&self.g0[..self.n_in]);
+            // Nothing to play: keep the fades where they were, so they happen on real audio. But not
+            // the one before a seek, which ends in its time.
+            if !fade_out {
+                self.gain.copy_from_slice(&self.gain0);
+            }
             self.mg.copy_from_slice(&self.mg0);
         }
         self.play_pos += n as i64;
+    }
+
+    /// So many frames of every track's ramps have gone by.
+    fn pass(&mut self, frames: usize) {
+        self.gain.iter_mut().chain(&mut self.mg).for_each(|r| r.pass(frames));
     }
 }
 

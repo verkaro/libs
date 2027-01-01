@@ -549,8 +549,9 @@ pub fn drain<A: Audio, P: Placing>(deck: &Deck<A>, tracks: impl Fn(&mut A) -> &m
             let q = h.q + from as i64;
             let clocked = deck.with_audio(|a| {
                 let t = tracks(a);
-                // A part after the first is a block of its own: the deck may have jumped in between.
-                let clocked = if from == 0 { clocked } else { t.rolled(&h) };
+                // Each part is a block of its own, and so is the silence before the first: the deck may have
+                // jumped in between, and then this clock is the old place's.
+                let clocked = t.rolled(&h);
                 (t.at, t.full) = (from, frames);
                 t.set(false, to - from, clocked, q, h.seek);
                 t.placing.part(from);

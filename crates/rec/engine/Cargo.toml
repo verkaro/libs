@@ -15,5 +15,6 @@ rtrb.workspace = true
 synth-spool.workspace = true
 
 [dev-dependencies]
+dsp-biquad.workspace = true
 file-wav.workspace = true
 rec-protocol.workspace = true
