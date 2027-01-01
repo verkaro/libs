@@ -43,11 +43,20 @@ pub struct Segment {
     /// How it was placed against what played (`docs/kiosk.md`): `loopback +6` (by JACK's
     /// figures and the loopback measured at that start of JACK), `jack 46` (by JACK's figures
     /// alone, whose extra `-I`/`-O` were 46; `23/24` when they differ), or empty: not said
-    /// (recorded before this was written down, imported, or simulated).
+    /// (recorded before this was written down, imported, or simulated). vkro's are `marker 694`,
+    /// `recalled 694` and `jack 512`, and `marker 700 moved +6` for a file begun because the place
+    /// moved there in the recording: it's joined hard to the one before it ([`Take::read`]).
     pub placed: String,
     /// The recording pass it was made in ([`Take::new_pass`]); 0: none (loaded from the disk,
     /// or imported).
     pub pass: u32,
+    /// The word it was begun under, as the backend told it ([`Take::write`]).
+    told: String,
+    /// The punch (or plain recording) it's part of: the files a change of word split it into share it.
+    /// 0: loaded from the disk.
+    punch: u32,
+    /// The file it carried on from, when it was begun because its place moved.
+    after: Option<String>,
     /// While it's being recorded.
     w: Option<Writer>,
     /// Opened on the first read.
@@ -76,6 +85,21 @@ impl std::fmt::Debug for Segment {
     }
 }
 
+/// What a word says of a file begun because its place moved in the recording: `marker 700 moved +6`.
+const MOVED: &str = " moved ";
+
+fn moved(placed: &str) -> bool {
+    placed.contains(MOVED)
+}
+
+/// Where a segment plays in [`Take::read`], and the one it's joined hard to, if its place moved.
+struct Playing {
+    i: usize,
+    a: i64,
+    b: i64,
+    after: Option<usize>,
+}
+
 /// One take directory. The recording side and the playback side each load their own.
 pub struct Take {
     pub id: u32,
@@ -92,7 +116,8 @@ pub struct Take {
     /// Files left out because their recording was reverted ([`Take::revert`]): still on the
     /// disk, never played or exported.
     pub reverted: Vec<String>,
-    /// How the segments recorded from now on are placed ([`Segment::placed`]).
+    /// How what's written next is placed ([`Segment::placed`]). It can change from one write to the
+    /// next, and from track to track ([`Take::write`]).
     pub placed: String,
 
     p: Arc<Shared>,
@@ -105,6 +130,8 @@ pub struct Take {
     /// The recording pass new files belong to, 0 for none; and the last one begun.
     pass: u32,
     passes: u32,
+    /// The punches begun, for [`Segment::punch`].
+    punches: u32,
     /// Where a segment ends and the next begins. Tests lower it.
     pub(crate) max_segment: u64,
 }
@@ -126,6 +153,7 @@ impl Take {
             rate: 0,
             pass: 0,
             passes: 0,
+            punches: 0,
             max_segment: MAX_DATA,
         }
     }
@@ -136,10 +164,13 @@ impl Take {
         match fs::read_to_string(&index) {
             Ok(text) => {
                 for line in text.lines() {
-                    if let Some(s) = parse_index_line(line) {
+                    if let Some(mut s) = parse_index_line(line) {
                         // A file is made only where none is, so a file listed again is the one
                         // the later line made: one file, one segment, where that line says.
                         t.segments.retain(|x| x.file != s.file);
+                        if moved(&s.placed) {
+                            s.after = t.segments.iter().rfind(|x| x.track == s.track).map(|x| x.file.clone());
+                        }
                         t.segments.push(s);
                     } else if let Some((file, until)) = parse_until_line(line)
                         && let Some(s) = t.segments.iter_mut().rev().find(|s| s.file == file)
@@ -276,30 +307,44 @@ impl Take {
     }
 
     /// Where the punch track is recording stops playing: its out-point. The file goes on for
-    /// a handle after it. It's written down at once, as a line of its own in the index.
+    /// a handle after it. It's written down at once, as a line of its own in the index. A punch
+    /// whose place has moved is in several files: each that goes past the out-point stops there.
     pub fn punch_out(&mut self, track: usize, until: i64) -> Result<(), Error> {
         let Some(&i) = self.open.get(&track) else { return Ok(()) };
-        self.segments[i].until = Some(until);
-        let line = format!("{}  until {until}\n", self.segments[i].file);
-        append_lines(&self.dir.join(INDEX_NAME), &line, false, true)
+        let punch = self.segments[i].punch;
+        let mut b = String::new();
+        for (j, s) in self.segments.iter_mut().enumerate() {
+            if j == i || (s.punch == punch && s.until != Some(until) && s.at + s.frames > until) {
+                s.until = Some(until);
+                let _ = writeln!(b, "{}  until {until}", s.file);
+            }
+        }
+        append_lines(&self.dir.join(INDEX_NAME), &b, false, true)
     }
 
     /// Records samples for track at take position pos. A write that doesn't carry on from where
     /// the track's segment ended (a new punch-in, a new pass, or the size limit) starts a new
-    /// segment.
+    /// segment. So does one under another word ([`Take::placed`]) than the segment was begun
+    /// under, though it carries straight on: that one is still the same punch and the same pass,
+    /// with the same in-point and out-point. If the word says it `moved`, the two are joined hard.
     pub fn write(&mut self, track: usize, pos: i64, samples: &[f32]) -> Result<(), Error> {
+        let mut split = None;
         if let Some(&i) = self.open.get(&track) {
             let s = &self.segments[i];
             let w = s.w.as_ref().expect("an open segment has a writer");
             let continues = s.at + w.frames() as i64 == pos;
             let fits = w.data_bytes() + samples.len() as u64 * w.bytes_per_frame() <= self.max_segment;
-            if !continues || !fits {
+            let reworded = s.told != self.placed;
+            if reworded {
+                split = Some(i);
+            }
+            if reworded || !continues || !fits {
                 self.end(track)?;
             }
         }
         let i = match self.open.get(&track) {
             Some(&i) => i,
-            None => self.new_segment(track, pos)?,
+            None => self.new_segment(track, pos, split)?,
         };
         let s = &mut self.segments[i];
         let w = s.w.as_mut().unwrap();
@@ -309,7 +354,8 @@ impl Take {
     }
 
     /// Creates the track's next file, and adds it to the index. Returns its index in segments.
-    fn new_segment(&mut self, track: usize, pos: i64) -> Result<usize, Error> {
+    /// split is the segment it takes over from, in the same punch, when the word changed.
+    fn new_segment(&mut self, track: usize, pos: i64, split: Option<usize>) -> Result<usize, Error> {
         let Some(t) = self.p.tracks.iter().find(|t| t.number == track + 1) else {
             return Err(Error(format!("no track {}", track + 1)));
         };
@@ -320,14 +366,32 @@ impl Take {
             file: String::new(),
             at: pos,
             frames: 0,
-            from: self.pending.remove(&track).unwrap_or(pos).max(pos),
+            from: pos,
             until: None,
             started: Some(Local::now()),
             placed: self.placed.clone(),
             pass: self.pass,
+            told: self.placed.clone(),
+            punch: 0,
+            after: None,
             w: None,
             r: None,
         };
+        if let Some(i) = split {
+            let was = &self.segments[i];
+            s.from = was.from.max(pos);
+            (s.until, s.pass, s.punch) = (was.until, was.pass, was.punch);
+            s.after = moved(&s.placed).then(|| was.file.clone());
+        } else {
+            s.from = self.pending.remove(&track).unwrap_or(pos).max(pos);
+            self.punches += 1;
+            s.punch = self.punches;
+            // Nothing for it to have moved from, though the backend still says so: a later punch in
+            // the same pass fades in as any other.
+            if let Some((place, _)) = s.placed.split_once(MOVED) {
+                s.placed = place.to_string();
+            }
+        }
         for n in 1.. {
             s.file = if n == 1 { format!("{base}.wav") } else { format!("{base}.{n}.wav") };
             match Writer::create(self.dir.join(&s.file), self.p.rate(), crate::FORMAT) {
@@ -368,6 +432,9 @@ impl Take {
             let _ = write!(b, "  placed {}", s.placed);
         }
         b.push('\n');
+        if let Some(until) = s.until {
+            let _ = writeln!(b, "{}  until {until}", s.file); // begun in a punch's tail, or near it
+        }
         append_lines(&path, &b, true, true)
     }
 
@@ -416,6 +483,10 @@ impl Take {
     /// `docs/fades.md`), centred on the change where both have the audio (a punch's handles),
     /// else moved to where they do. The files themselves are never changed. Segments still
     /// being recorded read as silence.
+    ///
+    /// Where a recording's place moved (`placed marker 700 moved +6`), its two files are joined hard: the
+    /// later from its first frame where they overlap, and silence for the gap where they don't meet,
+    /// whatever else is on the track there.
     pub fn read(&mut self, track: usize, pos: i64, out: &mut [f32]) -> Result<(), Error> {
         out.fill(0.0);
         let end = pos + out.len() as i64;
@@ -423,28 +494,22 @@ impl Take {
         // Far enough either side that every fade reaching [pos, end) is placed as it would be
         // from any other read: the same audio whatever the block.
         let (lo, hi) = (pos - 2 * fade, end + 2 * fade);
-        let segs: Vec<usize> = (0..self.segments.len())
-            .filter(|&i| {
-                let s = &self.segments[i];
-                let (a, b) = s.plays();
-                s.track == track && s.w.is_none() && a < b && a < hi && b > lo
-            })
+        let segs: Vec<Playing> = (0..self.segments.len())
+            .filter(|&i| self.segments[i].track == track)
+            .filter_map(|i| self.playing(i))
+            .filter(|s| s.a < hi && s.b > lo)
             .collect();
 
         // The runs heard: the latest file playing, or silence (None), between changes.
         let mut cuts = vec![lo, hi];
-        for &i in &segs {
-            let (a, b) = self.segments[i].plays();
-            cuts.extend([a, b].into_iter().filter(|&x| lo < x && x < hi));
+        for s in &segs {
+            cuts.extend([s.a, s.b].into_iter().filter(|&x| lo < x && x < hi));
         }
         cuts.sort_unstable();
         cuts.dedup();
         let mut runs: Vec<(i64, i64, Option<usize>)> = Vec::new();
         for w in cuts.windows(2) {
-            let who = segs.iter().rev().copied().find(|&i| {
-                let (a, b) = self.segments[i].plays();
-                a <= w[0] && w[0] < b
-            });
+            let who = segs.iter().rev().find(|s| s.a <= w[0] && w[0] < s.b).map(|s| s.i);
             match runs.last_mut() {
                 Some(r) if r.2 == who => r.1 = w[1],
                 _ => runs.push((w[0], w[1], who)),
@@ -466,12 +531,14 @@ impl Take {
         for k in 1..runs.len() {
             let ((x0, _, x), (_, y1, y)) = (runs[k - 1], runs[k]);
             let at = runs[k].0;
-            if self.carries_on(x, y, at) {
+            let y_plays = y.and_then(|i| segs.iter().find(|s| s.i == i));
+            let moved_here = y_plays.is_some_and(|s| s.a == at && s.after.is_some() && s.after == x);
+            if moved_here || self.carries_on(x, y, at) {
                 continue;
             }
             // Where both sides have audio, within the two runs; silence has it everywhere.
             let x_end = x.map_or(i64::MAX, |i| self.segments[i].at + self.segments[i].frames);
-            let y_start = y.map_or(i64::MIN, |i| self.segments[i].at);
+            let y_start = y_plays.map_or(i64::MIN, |s| s.a.min(self.segments[s.i].at));
             let (min, max) = (x0.max(y_start), y1.min(x_end));
             let len = fade.min(max - min);
             if len <= 0 {
@@ -499,6 +566,22 @@ impl Take {
             }
         }
         Ok(())
+    }
+
+    /// Where segment i plays, if it does. One that moved on from a file heard to its end plays from
+    /// there, so that a gap between them is its own, and silent.
+    fn playing(&self, i: usize) -> Option<Playing> {
+        let heard = |s: &Segment| Some(s.plays()).filter(|(a, b)| s.w.is_none() && a < b);
+        let s = &self.segments[i];
+        let (a, b) = heard(s)?;
+        let before = s.after.as_ref().filter(|_| a == s.at).and_then(|f| {
+            let j = self.segments[..i].iter().rposition(|x| x.file == *f)?;
+            Some((j, heard(&self.segments[j])?.1))
+        });
+        Some(match before {
+            Some((j, end)) => Playing { i, a: a.min(end), b, after: Some(j) },
+            None => Playing { i, a, b, after: None },
+        })
     }
 
     /// Whether y carries straight on from x at `at`, as when a long recording is split into
@@ -686,6 +769,9 @@ pub(crate) fn parse_index_line(line: &str) -> Option<Segment> {
         started,
         placed,
         pass: 0,
+        told: String::new(),
+        punch: 0,
+        after: None,
         w: None,
         r: None,
     })

@@ -393,3 +393,41 @@ fn the_desk_is_as_it_was_left() {
     assert!(matches!(desk.set_tracks(&edits, rec_protocol::Mode::Play), Err(Refusal::Rolling)));
     assert_eq!(desk.set_tracks(&edits, rec_protocol::Mode::Stop).unwrap().offsets, [(1, 5)]);
 }
+
+/// Two tracks through different converters, written block by block: the place of the one measured moves in the
+/// pass, and its files are the punch's still. What's read back from the disk, and what REVERT takes, go by both.
+#[test]
+fn a_place_for_each_track_and_block() {
+    let dir = TempDir::new("placed");
+    let yaml = "jack: {driver: dummy, rate: 48000, period: 64}\ntracks: [{name: A, input: 1}, {name: B, input: 9}]\n";
+    fs::write(dir.0.join("dexter.yaml"), yaml).unwrap();
+    let inputs: Vec<String> = (1..=16).map(|n| format!("system:capture_{n}")).collect();
+    let p = Project::open(&dir.0, &inputs).unwrap();
+    let tp = Tape::open(&p, Arc::new(Log::discard())).unwrap();
+    tp.set_placed("jack 512");
+    let mut store = tp.store();
+    store.pass(1);
+    for track in 0..2 {
+        tp.begin(1, track, 3200);
+    }
+    for k in 0..200 {
+        let (pos, word) = if k < 100 { (k * 64, "marker 694") } else { (k * 64 + 6, "marker 700 moved +6") };
+        tp.write_placed(1, 0, pos, &[0.5; 64], word);
+        tp.write_placed(1, 1, k * 64, &[0.5; 64], "recalled 700");
+    }
+    for track in 0..2 {
+        tp.punch_out(1, track, 9600);
+        tp.end(1, track);
+    }
+    tp.write(1, 1, 20_000, &[0.5; 64]);
+    tp.close().unwrap();
+    let index = fs::read_to_string(dir.0.join("take01/segments.txt")).unwrap();
+    let words: Vec<&str> = index.lines().filter_map(|l| l.split_once("  placed ").map(|(_, w)| w)).collect();
+    assert_eq!(words, ["marker 694", "recalled 700", "marker 700 moved +6", "jack 512"], "{index}");
+    let heard = tp.read_back(1, &[0, 1], 3400, 6000).unwrap();
+    assert!(heard[1].iter().all(|&v| v == 0.5), "a track whose place held");
+    let gap: Vec<usize> = (0..6000).filter(|&i| heard[0][i] != 0.5).collect();
+    assert_eq!(gap, (3000..3006).collect::<Vec<_>>(), "6 frames of silence at 6400, and no fade");
+    assert_eq!(store.revert(1).unwrap().files.len(), 4, "the pass's files, both of track 1's with them");
+    assert_eq!(tp.write_error(), "");
+}

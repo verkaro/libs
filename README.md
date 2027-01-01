@@ -371,12 +371,13 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   thread of its own: a backend calls `advance`, or `advance_at` by its own clock. It's an `Engine`, for `rec-remote` to serve.
 - `rec-project`: a recording project on disk, Dexter's format: all of `dexter.yaml`, read strictly, written, and changed line by
   line; the lock; takes, their segments, marks and notes; the tracks' names, mutes and polarity; the trash and the reels.
-  `Take::read` plays the latest recording at each place, with a fade where two meet. Nothing recorded is written over. Each
+  `Take::read` plays the latest recording at each place, with a fade where two meet, but none where a recording's own place moved. Nothing recorded is written over. Each
   recorder opens the other's projects, so a tool keeps the lines it has no use for, and a new key goes in here.
-- `rec-tape`: an open project's takes, as a backend sees them: where a recording track's block is written and a playing one's read, the
-  marks' `Store` for the deck, reels, files kept current against a crash; the keepers and the trash (`take_op`); the mixes'
-  scenes (`scenes.txt`); the levels of the tape going by in a wind (`Passing`); and the project's settings, changed while it's
-  open (`Desk`): the tracks' names, mutes, polarity and list, the mixes and their levels, kept for the next start. It reads and writes, so never on JACK's thread.
+- `rec-tape`: an open project's takes, as a backend sees them: where a recording track's block is written, and how it was
+  placed (`write_placed`); where a playing one's is read; the marks' `Store` for the deck, the reels, and files kept current
+  against a crash; the keepers and the trash (`take_op`); the mixes' scenes (`scenes.txt`); the levels of the tape going by in
+  a wind (`Passing`); and the project's settings, changed while it's open and kept for the next start (`Desk`): the tracks'
+  names, mutes, polarity and list, the mixes and their levels. It reads and writes, so never on JACK's thread.
 - `rec-log`: what happened, for the engine's output, `dexter.log` in the project, and the clients, who read on from
   where each got to. It locks and writes, so never on JACK's thread.
 - `rec-remote`: both ends of the engine's socket: `listen` (one engine a socket, seen without connecting) and `serve`,

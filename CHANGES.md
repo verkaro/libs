@@ -6,6 +6,11 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-project`, `rec-tape`: **a recording's place can change in a pass,** for vkro's recorder. `Tape::write_placed` gives the word for a track's block (`Take::placed` can
+  change from write to write). Another word than the track's file was begun under starts a new file there, though the write carries straight on, in the same pass and the same
+  punch: its in-point and out-point hold in every file of it. A word that says `moved`, as `marker 700 moved +6`, joins the two hard: no fade, the later file from its first
+  frame where they overlap, and silence for the gap where they don't meet. It's read from `segments.txt`, so it's so after a restart. Only a file begun because the word changed in a
+  punch keeps `moved` in its line. Words without it read and play as they did, so Dexter's takes are the same. Nothing to do.
 - `rec-tape`: **`Desk`, a project's settings as an engine with it open changes them,** moved in from Dexter: the tracks' names, mutes, Ø and list, the mixes and their
   levels, `project` and `project_set`. `Desk::restore` is given the client's name, whose ports the mixes' are: `dexter`, `capstan`. New: `Desk::settings_by`, where the
   settings are read from if `dexter.yaml` has gone from under the project, for Dexter's template. Nothing to do but for Dexter and vkro.

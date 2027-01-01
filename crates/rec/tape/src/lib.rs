@@ -227,7 +227,7 @@ impl Tape {
         if src == Source::Record {
             errs.push(s.keep_reel(take));
         }
-        let tk = s.placed_take(take);
+        let tk = s.placed_take(take, None);
         if src != Source::Record && tk.recording(track) {
             errs.push(tk.end(track)); // punched out
         }
@@ -246,9 +246,22 @@ impl Tape {
     /// its own clock (see [`Tape::track`] for one that doesn't). A write that doesn't carry on
     /// from the track's last one starts a new segment.
     pub fn write(&self, take: u32, track: usize, pos: i64, samples: &[f32]) {
+        self.write_as(take, track, pos, samples, None);
+    }
+
+    /// Writes as [`Tape::write`] does, for a backend whose place is known block by block, and apart for
+    /// each track: placed is how this block is placed, in place of [`Tape::set_placed`]'s word. Another
+    /// word than the track's last block's starts a new file at pos, in the same punch and the same pass;
+    /// `marker 700 moved +6` says the place moved there, and the two are joined hard
+    /// ([`rec_project::Take::read`]). The same word again starts nothing.
+    pub fn write_placed(&self, take: u32, track: usize, pos: i64, samples: &[f32], placed: &str) {
+        self.write_as(take, track, pos, samples, Some(placed));
+    }
+
+    fn write_as(&self, take: u32, track: usize, pos: i64, samples: &[f32], placed: Option<&str>) {
         let mut s = self.lock();
         let track = s.slot(track);
-        let r = s.keep_reel(take).and_then(|()| s.placed_take(take).write(track, pos, samples));
+        let r = s.keep_reel(take).and_then(|()| s.placed_take(take, placed).write(track, pos, samples));
         drop(s);
         self.check(r);
     }
@@ -416,12 +429,14 @@ impl State {
         self.takes.entry(id).or_insert_with(|| make(id))
     }
 
-    /// Take id, placing what's recorded into it as the backend does.
-    fn placed_take(&mut self, id: u32) -> &mut Take {
+    /// Take id, placing what's recorded into it next as placed says, or else as the backend does.
+    fn placed_take(&mut self, id: u32, placed: Option<&str>) -> &mut Take {
         let make = &self.new_take;
         let tk = self.takes.entry(id).or_insert_with(|| make(id));
-        if tk.placed != self.placed {
-            tk.placed.clone_from(&self.placed);
+        let placed = placed.unwrap_or(&self.placed);
+        if tk.placed != placed {
+            tk.placed.clear();
+            tk.placed.push_str(placed);
         }
         tk
     }

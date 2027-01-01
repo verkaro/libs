@@ -840,4 +840,6 @@ fn quote(s: &str) -> String {
 }
 
 #[cfg(test)]
+mod moved;
+#[cfg(test)]
 mod tests;
