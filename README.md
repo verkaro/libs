@@ -378,6 +378,10 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   against a crash; the keepers and the trash (`take_op`); the mixes' scenes (`scenes.txt`); the levels of the tape going by in
   a wind (`Passing`); and the project's settings, changed while it's open and kept for the next start (`Desk`): the tracks'
   names, mutes, polarity and list, the mixes and their levels. It reads and writes, so never on JACK's thread.
+- `rec-engine`: what a recorder's audio callback does, over plain slices, with no JACK in it (`rt::Rt`): plays the tape into the mixes and
+  each track's own output, with ramps, mutes, polarity, SOLO and MONO, keeps the take's time, and captures the inputs stamped with it. And
+  the rings either side of it (`rings`), and the thread that reads the take ahead (`feeder`). A recorder brings its own client. The
+  callback allocates nothing, which a test counts.
 - `rec-import`: audio files onto a take's tracks, from 0:00: a WAV at the project's rate as it is, FLAC through `flac`, anything else
   through `sox` or `ffmpeg`, a channel to a track. One import at a time, on a thread of its own, waiting while the tape rolls. How
   the files get into the project's `.import/` is the tool's.

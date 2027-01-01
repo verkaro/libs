@@ -1173,6 +1173,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rec-engine"
+version = "0.1.0"
+dependencies = [
+ "rec-log",
+ "rec-project",
+ "rtrb",
+ "synth-spool",
+]
+
+[[package]]
 name = "rec-import"
 version = "0.1.0"
 dependencies = [

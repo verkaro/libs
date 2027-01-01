@@ -510,3 +510,5 @@ step 1). Their history up to then is Dexter's:
   `panel.rs`, the Focusrite's, stay in Dexter with their tests.
 - `crates/rec/import` (`rec-import`, was `crates/import`), step 5, from Dexter's `60a4162` the same day, with its six tests: unedited but for its name, the crates it
   names and its first comment. The upload, in Dexter's deck server, stays there.
+- `crates/rec/engine` (`rec-engine`, from `crates/jack`), step 6, from Dexter's `c2034e8` the same day: `rt.rs` with its fifteen tests, and `feeder.rs`, unedited but for a
+  crate's name; `rings.rs`, the rings and their ends, from its `client.rs`; `tests/no_alloc.rs` is written here. The JACK client, its ports, jackd and the Focusrite stay in Dexter.

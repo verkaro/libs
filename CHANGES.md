@@ -6,6 +6,9 @@ the git log.
 
 ## 2026-12-31
 
+- `rec-engine`: **new: what a recorder works out from its samples, with no JACK in it,** from Dexter's `crates/jack`, for vkro's recorder. `rt::Rt` is the audio callback over
+  plain slices: the tape into the mixes and each track's own output, the whir, and the capture. `rings` makes the rings either side of it, sized for the period it's given, and
+  `feeder::run` reads the take ahead. Each recorder keeps its own client and calls these. What's played and captured is the same. Nothing to do but for Dexter and vkro.
 - `rec-import`: **new: audio files written onto a take's tracks,** Dexter's `dexter-import`, moved in for vkro's recorder. `job` checks a request, and `Imports` runs one
   at a time on a thread of its own: each file made ready, by `flac`, `sox` or `ffmpeg` where it has to be, its channels onto tracks from the first chosen, at 0:00,
   and the tracks named after it. The files wait in the project's `.import/`; putting them there is the tool's. Named as it was, and what's written and said is the same.
