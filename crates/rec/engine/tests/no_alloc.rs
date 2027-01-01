@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
-use rec_engine::rings;
 use rec_engine::rt::{Control, PBLOCK, Route, Rt};
+use rec_engine::{Sizes, rings};
 
 struct Counting;
 
@@ -34,9 +34,10 @@ const TRACKS: usize = 4;
 #[test]
 fn a_period_allocates_nothing() {
     let ctrl = Arc::new(Control::default());
-    let (ends, mut capture, mut play) = rings(TRACKS, 48_000, 32, 0.2);
+    let (ends, mut capture, mut play) =
+        rings(Sizes { tracks: TRACKS, extra: 1, rate: 48_000, shortest: 32, seconds: 0.2 });
     let routes = (0..TRACKS).map(|i| Route { direct: 2 + i, left: 0.5, right: 0.5 }).collect();
-    let mut rt = Rt::new(TRACKS, 1, 0, ctrl.clone(), ends, routes, 48_000);
+    let mut rt = Rt::new(TRACKS, 1, 0, ctrl.clone(), ends, routes, 48_000).with_extra(1);
     ctrl.wind_level.0.store(-2000, Relaxed);
     let tape = vec![0.5; TRACKS * PBLOCK];
     let input = vec![0.25f32; 512];
@@ -73,7 +74,7 @@ fn a_period_allocates_nothing() {
             at += PBLOCK as i64;
         }
         {
-            let ins: [&[f32]; TRACKS] = [&input[..n]; TRACKS];
+            let ins: [&[f32]; TRACKS + 1] = [&input[..n]; TRACKS + 1];
             let mut it = outs.iter_mut();
             let mut out: [&mut [f32]; 2 + TRACKS] = std::array::from_fn(|_| &mut it.next().unwrap()[..n]);
             let before = COUNT.get();

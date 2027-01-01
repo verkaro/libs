@@ -512,4 +512,4 @@ step 1). Their history up to then is Dexter's:
   names and its first comment. The upload, in Dexter's deck server, stays there.
 - `crates/rec/engine` (`rec-engine`, from `crates/jack`), step 6, from Dexter's `c2034e8` the same day: `rt.rs` with its fifteen tests, and `feeder.rs`, unedited but for a
   crate's name; `rings.rs`, the rings and their ends, from its `client.rs`; `tests/no_alloc.rs` is written here. The JACK client, its ports, jackd and the Focusrite stay in Dexter. Then `tracks.rs`, from its
-  `engine.rs`: the punches' windows, the history and the drain, their lines as they were but that the round trip is asked of a `Placing` and the word goes with each write; its tests are written here.
+  `engine.rs`: the punches' windows, the history and the drain, their lines as they were but that the round trip is asked of a `Placing` and the word goes with each write; its tests are written here. What vkro needs besides, the slips, the extra inputs and `rejoin`, is written here.

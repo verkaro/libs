@@ -202,6 +202,8 @@ pub struct RtRings {
 /// The callback's state.
 pub struct Rt {
     n_in: usize,
+    /// What's captured: the tracks, and any inputs after them that aren't.
+    n_cap: usize,
     /// The mixes, each a pair of outputs from the first; the control room's, which SOLO is in.
     n_mix: usize,
     control: usize,
@@ -264,6 +266,7 @@ impl Rt {
         }
         Rt {
             n_in,
+            n_cap: n_in,
             n_mix,
             control: control.min(n_mix - 1),
             mg0: mg.clone(),
@@ -296,6 +299,13 @@ impl Rt {
         }
     }
 
+    /// Captures so many inputs that aren't tracks too, after the tracks': as many as the rings were
+    /// made for ([`crate::Sizes::extra`]).
+    pub fn with_extra(mut self, extra: usize) -> Rt {
+        self.n_cap = self.n_in + extra;
+        self
+    }
+
     /// One period of n frames: ins are the inputs (one per track), outs the outputs (each mix's
     /// left and right, then the direct outs). For tests: the process callback plays, then fetches the
     /// input buffers, then captures (see [`Rt::capture`]).
@@ -304,14 +314,14 @@ impl Rt {
         self.capture(n, ins, frame_time);
     }
 
-    /// Copies the inputs into the capture ring, stamped with what this period played. The
+    /// Copies the inputs (the tracks', then any that aren't) into the capture ring, stamped with what this period played. The
     /// callback must fetch the input buffers after [`Rt::play`] has written the outputs: JACK hands an input connected to one of our own outputs over when it's
     /// fetched, so fetching it first would capture the previous period's output.
     pub fn capture(&mut self, n: usize, ins: &[&[f32]], frame_time: u32) {
         let r = &mut self.rings;
-        if r.cap_samples.slots() >= n * self.n_in && r.cap_headers.slots() >= 1 {
+        if r.cap_samples.slots() >= n * self.n_cap && r.cap_headers.slots() >= 1 {
             // The samples first: a header always has its samples behind it.
-            for input in &ins[..self.n_in] {
+            for input in &ins[..self.n_cap] {
                 if let Ok(chunk) = r.cap_samples.write_chunk_uninit(n) {
                     chunk.fill_from_iter(input[..n].iter().copied());
                 }

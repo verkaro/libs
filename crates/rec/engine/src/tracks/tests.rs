@@ -1,6 +1,6 @@
 use super::*;
-use crate::rings;
 use crate::rt::{BlockHeader, RtRings};
+use crate::{Sizes, rings};
 use rec_deck::Config;
 use rec_project::Project;
 use rec_protocol::{Command, Engine as _, Health, Mode};
@@ -55,6 +55,54 @@ impl Placing for Once {
     }
 }
 
+/// A recorder that reads the round trip in a marker, as vkro's does: the input after the tracks holds it,
+/// sample by sample, for the track's place and the word for it.
+#[derive(Default)]
+struct Marker {
+    /// The round trip now, and what it was before it last moved.
+    now: (i64, Option<i64>),
+    /// What the block says of its later parts.
+    ahead: Vec<(usize, i64)>,
+    lost: usize,
+}
+
+impl Marker {
+    fn said(&self) -> Placed {
+        let (back, was) = self.now;
+        let word = match was {
+            Some(was) => format!("marker {back} moved {:+}", back - was),
+            None => format!("marker {back}"),
+        };
+        Placed { back, word: word.into() }
+    }
+}
+
+impl Placing for Marker {
+    fn place(&mut self, _: usize) -> Placed {
+        self.said()
+    }
+    fn still(&mut self, _: usize, _: &Placed) -> Placed {
+        self.said()
+    }
+    fn arrived(&mut self, b: &Arrived, cuts: &mut Vec<usize>) {
+        self.lost += b.lost;
+        let mut trip = self.now.0;
+        for (i, s) in b.extra(0).iter().enumerate() {
+            if *s as i64 != trip {
+                trip = *s as i64;
+                self.ahead.push((i, trip));
+                cuts.push(i);
+            }
+        }
+    }
+    fn part(&mut self, from: usize) {
+        if self.ahead.first().is_some_and(|a| a.0 == from) {
+            let trip = self.ahead.remove(0).1;
+            self.now = (trip, (self.now.0 != 0).then_some(self.now.0));
+        }
+    }
+}
+
 struct Backend<P>(Tracks<P>);
 
 impl<P: Placing> Audio for Backend<P> {
@@ -93,6 +141,9 @@ struct Rig<P: Placing + 'static> {
     /// Where the tape is, and how many frames there have been since the start.
     q: i64,
     t: i64,
+    /// The round trip the marker says, from a frame on, and the frame it changes at.
+    trip: i64,
+    slips: Vec<(i64, i64)>,
 }
 
 impl<P: Placing + 'static> Rig<P> {
@@ -103,7 +154,7 @@ impl<P: Placing + 'static> Rig<P> {
         let p = Project::open(&dir.0, &["system:capture_1".into(), "system:capture_2".into()]).unwrap();
         let log = Arc::new(Log::discard());
         let tape = Tape::open(&p, log.clone()).unwrap();
-        let (rt, capture, _) = rings(N, RATE, 32, 2.0);
+        let (rt, capture, _) = rings(Sizes { tracks: N, extra: 1, rate: RATE, shortest: 32, seconds: 2.0 });
         let feed = Arc::new(Requests::default());
         let setup = Setup {
             tracks: N,
@@ -119,7 +170,20 @@ impl<P: Placing + 'static> Rig<P> {
             Backend(Tracks::new(setup, placing)),
         );
         deck.command(Command::Arm { track: 0, on: true }).unwrap();
-        Rig { dir, deck, tape, feed, rt, seek: 0, on: false, cueing: false, q: 0, t: 0 }
+        Rig {
+            dir,
+            deck,
+            tape,
+            feed,
+            rt,
+            seek: 0,
+            on: false,
+            cueing: false,
+            q: 0,
+            t: 0,
+            trip: 700,
+            slips: Vec::new(),
+        }
     }
 
     /// One period, with so many frames lost before it, drained at once.
@@ -139,6 +203,12 @@ impl<P: Placing + 'static> Rig<P> {
             for k in 0..n {
                 self.rt.cap_samples.push(sample(self.t + k as i64, c)).unwrap();
             }
+        }
+        for k in 0..n {
+            if let Some(i) = self.slips.iter().position(|s| s.0 == self.t + k as i64) {
+                self.trip = self.slips.remove(i).1;
+            }
+            self.rt.cap_samples.push(self.trip as f32).unwrap();
         }
         let h = BlockHeader {
             frames: n as u32,
@@ -287,4 +357,134 @@ fn given_up_a_punch_is_closed_with_what_it_has() {
     };
     assert!(take.problems.is_empty(), "{:?}", take.problems);
     assert!((4000..5000).contains(&take.length()), "{}", take.length());
+}
+
+/// The place slips in the lead-in, in the punch and in its tail, 6 frames either way, at every frame of a
+/// block: what's read back, from a project opened afresh, is each frame where it belongs, the later one
+/// where two do, silence where none does. And the lead-in and the tail stay outside the punch.
+#[test]
+fn a_slip_is_placed_at_its_frame() {
+    for k in 0..64 {
+        for by in [6, -6] {
+            slip_session(k, by);
+        }
+    }
+}
+
+fn slip_session(k: i64, by: i64) {
+    let mut r = Rig::new(&format!("slip-{k}-{by}"), Marker::default());
+    r.mode(Mode::Rec);
+    r.run(16_000);
+    let under = r.heard();
+    r.stop();
+    r.deck.command(Command::Rtz).unwrap();
+    r.mode(Mode::Play);
+    r.run(4800);
+    // In the input kept for the lead-in; in the punch; and in the tail after it.
+    let t = r.t;
+    let slips = [t + 640 + k, t + 1280 + 2560 + k, t + 1280 + 6400 + 320 + k];
+    r.slips = vec![(slips[0], 700 + by), (slips[1], 700), (slips[2], 700 + by)];
+    r.run(1280);
+    let from = r.q;
+    r.mode(Mode::Rec);
+    r.run(6400);
+    let until = r.q;
+    r.mode(Mode::Play);
+    let heard = r.heard();
+    r.run(3200);
+    assert!(r.slips.is_empty());
+    r.stop();
+
+    // Where each frame captured in the punch belongs, the later over the earlier.
+    let (a, b) = (from - 2400, until + 2400);
+    let mut want = vec![0.0; (b - a) as usize];
+    for t in from - heard - 2000..until - heard + 2000 {
+        let back = if (slips[0]..slips[1]).contains(&t) || t >= slips[2] { 700 + by } else { 700 };
+        if let Some(w) = want.get_mut((t + heard - back - a) as usize) {
+            *w = sample(t, 0);
+        }
+    }
+    let got = r.read(0, a, want.len());
+    for (i, s) in got.iter().enumerate() {
+        let p = a + i as i64;
+        if (from + 300..until - 300).contains(&p) {
+            assert_eq!(*s, want[i], "{by} at {k}: the punch, {} after its in-point", p - from);
+        } else if p < from - 300 || p >= until + 300 {
+            assert_eq!(*s, sample(p + 700 - under, 0), "{by} at {k}: outside it, at {p}");
+        }
+    }
+    let index = r.index();
+    let words: Vec<&str> = index.lines().filter_map(|l| l.split_once("placed ").map(|w| w.1)).collect();
+    let (up, down) = (format!("marker {} moved {by:+}", 700 + by), format!("marker 700 moved {:+}", -by));
+    assert_eq!(words, ["marker 700", "marker 700", &up, &down, &up], "{index}");
+    assert!(r.tape.write_error().is_empty());
+}
+
+/// A block lost whole in the callback, and a slip in the one after it: the lost frames are silence under
+/// the old place, and the recorder is told how many there were.
+#[test]
+fn a_slip_after_lost_frames() {
+    let mut r = Rig::new("slip-lost", Marker::default());
+    r.mode(Mode::Rec);
+    r.run(6400);
+    let gap = r.q;
+    r.slips = vec![(r.t + 100 + 10, 706)];
+    r.block(64, 100);
+    r.run(6400);
+    let (end, heard) = (r.q, r.heard());
+    r.stop();
+    assert_eq!(r.deck.with_audio(|b| b.0.placing.lost), 100);
+    let got = r.read(0, 0, end as usize);
+    let at = |p: i64| got[p as usize];
+    for p in gap - 700..gap - 600 {
+        // The new file begins 6 frames back, over the last of what's under it.
+        assert_eq!(at(p), 0.0, "lost, at {p}");
+    }
+    for p in gap - 600 + 10 - 6..end - FADE as i64 {
+        assert_eq!(at(p), sample(p + 706 - heard, 0), "at {p}");
+    }
+}
+
+/// The server goes in a punch and comes back with rings of its own, and a period far from the first: the
+/// punch is closed with what it had, and the same deck plays and records on them.
+#[test]
+fn the_server_comes_back_under_the_same_deck() {
+    let mut r = Rig::new("rejoin", Marker::default());
+    r.mode(Mode::Rec);
+    r.run(9600);
+    let end = r.q;
+    r.mode(Mode::Stop);
+    let (rt, capture, _) = rings(Sizes { tracks: N, extra: 1, rate: RATE, shortest: 32, seconds: 2.0 });
+    r.deck.with_audio(|b| b.0.rejoin(capture));
+    assert!(!r.deck.with_audio(|b| b.0.pending()));
+    let (seek, .., on) = r.feed.latest();
+    assert!(!on && seek != r.seek, "a seek the new callback hasn't had");
+    r.rt = rt;
+    r.run(640);
+    r.deck.command(Command::NewTake).unwrap();
+    r.mode(Mode::Rec);
+    for _ in 0..40 {
+        r.block(512, 0);
+    }
+    let (last, heard) = (r.q, r.heard());
+    r.stop();
+    r.tape.close().unwrap();
+    let read = |take, track, pos, n: usize| {
+        let mut buf = vec![0.0; n];
+        rec_project::read_take(&r.dir.0, take).unwrap().read(track, pos, &mut buf).unwrap();
+        buf
+    };
+    assert!(read(1, 0, FADE as i64, (end - 4000) as usize).iter().all(|s| *s != 0.0), "what it had");
+    for (i, s) in read(2, 0, FADE as i64, last as usize - 2 * FADE).iter().enumerate() {
+        assert_eq!(*s, sample(i as i64 + FADE as i64 + 700 - heard, 0), "at {i}");
+    }
+}
+
+/// The rings hold the seconds asked for at the shortest period, whatever it starts at.
+#[test]
+fn the_rings_hold_their_seconds_at_the_shortest_period() {
+    let (mut rt, ..) = rings(Sizes { tracks: 1, extra: 1, rate: RATE, shortest: 32, seconds: 1.0 });
+    let blocks = RATE as usize / 32;
+    assert!(rt.cap_headers.slots() >= blocks);
+    assert!(rt.cap_samples.write_chunk_uninit(blocks * 32 * 2).is_ok());
 }

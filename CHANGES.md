@@ -11,6 +11,9 @@ the git log.
   `feeder::run` reads the take ahead. Each recorder keeps its own client and calls these. What's played and captured is the same. Nothing to do but for Dexter and vkro.
   And `tracks::Tracks`, a backend's recording half: a punch's windows, the lead-in's history, the tails, and when to seek; with `tracks::drain`, which hands each captured
   block to the deck. Where a recording goes is asked of the recorder, by its `Placing`: as a punch opens, and again at each block, where "as it was" is the default.
+  For vkro, and none of it used by Dexter: a block is cut where a track's place moves in it (`Placing::arrived`, `part`); the lead-in's history keeps each stretch in its own place; inputs
+  that aren't tracks travel in the capture ring beside them (`Sizes::extra`, `Rt::with_extra`, `Arrived::extra`), for a marker; the rings are sized for the shortest period there can be
+  (`Sizes::shortest`); and `Tracks::rejoin` goes on with new rings under the same deck, when the server went and came back.
 - `rec-import`: **new: audio files written onto a take's tracks,** Dexter's `dexter-import`, moved in for vkro's recorder. `job` checks a request, and `Imports` runs one
   at a time on a thread of its own: each file made ready, by `flac`, `sox` or `ffmpeg` where it has to be, its channels onto tracks from the first chosen, at 0:00,
   and the tracks named after it. The files wait in the project's `.import/`; putting them there is the tool's. Named as it was, and what's written and said is the same.

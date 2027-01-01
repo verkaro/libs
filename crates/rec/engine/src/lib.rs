@@ -14,4 +14,4 @@ mod rings;
 pub mod rt;
 pub mod tracks;
 
-pub use rings::{Capture, Playback, rings};
+pub use rings::{Capture, Playback, Sizes, rings};

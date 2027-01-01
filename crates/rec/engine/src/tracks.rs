@@ -13,7 +13,7 @@ use rec_tape::{PassingThread, Tape};
 
 use crate::feeder::Requests;
 use crate::rings::Capture;
-use crate::rt::{Control, MAX_IN};
+use crate::rt::{BlockHeader, Control, MAX_IN};
 
 /// How far back a track's input goes, and how that's known.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +23,25 @@ pub struct Placed {
     /// The word for it in `segments.txt`: `loopback +6`, `jack 46`, `marker 694`
     /// ([`rec_project::Segment::placed`]).
     pub word: Arc<str>,
+}
+
+/// A block as it comes out of the capture ring, for a recorder that reads where its recordings go in it.
+pub struct Arrived<'a> {
+    pub frames: usize,
+    /// Frames lost just before it. They've gone to the deck already, as silence.
+    pub lost: usize,
+    /// The server's frame time at its start.
+    pub time: u32,
+    /// Its samples, input by input, and how many of the inputs are tracks.
+    samples: &'a [f32],
+    tracks: usize,
+}
+
+impl Arrived<'_> {
+    /// The samples of an input that isn't a track, from 0 ([`crate::Sizes::extra`]).
+    pub fn extra(&self, i: usize) -> &[f32] {
+        &self.samples[(self.tracks + i) * self.frames..][..self.frames]
+    }
 }
 
 /// The recorder's say in where its recordings go.
@@ -36,6 +55,15 @@ pub trait Placing: Send {
     fn still(&mut self, _track: usize, was: &Placed) -> Placed {
         was.clone()
     }
+
+    /// A block has come, and the deck is about to have it. If any track's place moves within it, the
+    /// frames where it does go in `cuts`, in order: the deck then has the block in parts, cut there, so
+    /// each part is placed by what was so for all of it.
+    fn arrived(&mut self, _block: &Arrived, _cuts: &mut Vec<usize>) {}
+
+    /// The part of that block from this frame on is next (from 0, then from each cut): what
+    /// [`Placing::place`] and [`Placing::still`] say is for it.
+    fn part(&mut self, _from: usize) {}
 
     /// A punch has opened: track records take from there, placed so many frames back.
     fn opened(&mut self, _take: u32, _track: usize, _from: i64, _back: i64) {}
@@ -75,9 +103,44 @@ const OPEN: i64 = i64::MAX;
 #[derive(Default)]
 struct History {
     samples: VecDeque<f32>,
-    /// Where it ends, in take positions; how it was placed. None: there's none yet.
+    /// The clock position it goes up to. None: there's none yet.
     end: Option<i64>,
-    placed: Option<Placed>,
+    /// How it's placed, oldest first: a stretch for each place it has had.
+    runs: VecDeque<Run>,
+}
+
+/// A stretch of the history, in one place.
+struct Run {
+    /// The take position of its first frame, and how many there are.
+    at: i64,
+    frames: usize,
+    placed: Placed,
+}
+
+impl History {
+    fn clear(&mut self) {
+        self.end = None;
+        self.samples.clear();
+        self.runs.clear();
+    }
+
+    /// Takes input in, in the place it has, and lets go of what's older than `keep` frames.
+    fn push(&mut self, input: &[f32], at: i64, placed: Placed, keep: usize) {
+        match self.runs.back_mut() {
+            Some(run) if run.placed == placed => run.frames += input.len(),
+            _ => self.runs.push_back(Run { at, frames: input.len(), placed }),
+        }
+        self.samples.extend(input);
+        let mut extra = self.samples.len().saturating_sub(keep);
+        self.samples.drain(..extra);
+        while let Some(run) = self.runs.front_mut().filter(|_| extra > 0) {
+            let gone = extra.min(run.frames);
+            (run.at, run.frames, extra) = (run.at + gone as i64, run.frames - gone, extra - gone);
+            if run.frames == 0 {
+                self.runs.pop_front();
+            }
+        }
+    }
 }
 
 /// What [`Tracks::new`] is given.
@@ -108,6 +171,9 @@ pub struct Tracks<P> {
     // The block being processed.
     /// Its samples are silence (frames lost).
     silent: bool,
+    /// It's the part of what's in `buf` from here on, of `full` frames an input.
+    at: usize,
+    full: usize,
     played: [f32; MAX_IN],
     /// The callback rolled in it, for the current seek.
     clocked: bool,
@@ -148,6 +214,8 @@ impl<P: Placing> Tracks<P> {
             buf: Vec::new(),
             zeros: vec![0.0; 16384],
             silent: false,
+            at: 0,
+            full: 0,
             played: [0.0; MAX_IN],
             clocked: false,
             q: 0,
@@ -207,10 +275,11 @@ impl<P: Placing> Tracks<P> {
 
     /// Track i's samples in the block being processed.
     fn input(&self, i: usize, frames: usize) -> &[f32] {
-        if self.silent || self.buf.len() < (i + 1) * frames {
+        let at = i * self.full + self.at;
+        if self.silent {
             &self.zeros[..frames]
         } else {
-            &self.buf[i * frames..(i + 1) * frames]
+            self.buf.get(at..at + frames).unwrap_or(&self.zeros[..frames])
         }
     }
 
@@ -324,22 +393,36 @@ impl<P: Placing> Tracks<P> {
             started: false,
             begun: false,
         };
-        if self.clocked && self.hist[track].placed.as_ref().is_some_and(|p| p.back == r) {
+        // What's kept carries straight on into this block, and so does its place.
+        let kept = self.hist[track].runs.back().filter(|_| self.hist[track].end == Some(self.q));
+        let kept = kept.map(|run| self.placing.still(track, &run.placed));
+        if let Some(now) = kept.filter(|now| self.clocked && now.back == r) {
             let p0 = self.q - r;
-            if self.hist[track].end == Some(p0) && in_ < p0 {
+            if in_ < p0 {
                 // The lead-in from before this block. A window whose handle is done gives way
                 // first, so the files follow one another.
                 if let Some(prev) = self.wins[track].pop_if(|p| p.out <= p0) {
                     self.finish(&prev, track);
                 }
-                let h = &self.hist[track].samples;
-                let start = in_.max(p0 - h.len() as i64);
-                let lead: Vec<f32> = h.range((start - (p0 - h.len() as i64)) as usize..).copied().collect();
-                w.in_ = start;
-                if !lead.is_empty() {
-                    self.tape.begin(take, track, from);
-                    self.tape.write_placed(take, track, start, &lead, &w.placed.word);
-                    w.begun = true;
+                let h = &self.hist[track];
+                let mut i = 0;
+                for run in &h.runs {
+                    let start = in_.max(run.at);
+                    let lead: Vec<f32> = (h.samples.range(i..i + run.frames).copied())
+                        .skip((start - run.at) as usize)
+                        .collect();
+                    i += run.frames;
+                    if lead.is_empty() {
+                        continue;
+                    }
+                    if !w.begun {
+                        self.tape.begin(take, track, from);
+                        w.begun = true;
+                    }
+                    self.tape.write_placed(take, track, start, &lead, &run.placed.word);
+                }
+                if w.begun {
+                    w.placed = now; // in the words it was kept under, so it's one file
                 }
             }
         }
@@ -359,33 +442,24 @@ impl<P: Placing> Tracks<P> {
     }
 
     /// Keeps the last handle's worth of track's input, placed by its round trip, for the next
-    /// punch-in's lead-in. It starts again whenever the clock doesn't carry straight on.
+    /// punch-in's lead-in. It starts again whenever the clock doesn't carry straight on; where the
+    /// place moves, the rest of it is kept in its new one.
     fn keep_history(&mut self, track: usize, frames: usize) {
         if !self.clocked {
-            let h = &mut self.hist[track];
-            (h.end, h.placed) = (None, None);
-            h.samples.clear();
+            self.hist[track].clear();
             return;
         }
-        let carried =
-            |h: &History| h.placed.as_ref().map(|p| self.q - p.back).filter(|p0| h.end == Some(*p0));
-        let p0 = carried(&self.hist[track]).unwrap_or_else(|| {
-            let placed = self.placing.place(track);
-            let p0 = self.q - placed.back;
-            self.hist[track].placed = Some(placed);
-            self.hist[track].samples.clear();
-            p0
-        });
-        let input = if self.silent || self.buf.len() < (track + 1) * frames {
-            &self.zeros[..frames]
-        } else {
-            &self.buf[track * frames..(track + 1) * frames]
+        let mut h = std::mem::take(&mut self.hist[track]);
+        if h.end != Some(self.q) {
+            h.clear();
+        }
+        let placed = match h.runs.back() {
+            Some(run) => self.placing.still(track, &run.placed),
+            None => self.placing.place(track),
         };
-        let h = &mut self.hist[track];
-        h.samples.extend(input);
-        let extra = h.samples.len().saturating_sub(self.handle as usize);
-        h.samples.drain(..extra);
-        h.end = Some(p0 + frames as i64);
+        h.push(self.input(track, frames), self.q - placed.back, placed, self.handle as usize);
+        h.end = Some(self.q + frames as i64);
+        self.hist[track] = h;
     }
 
     /// Whether any track still has a window to fill.
@@ -403,6 +477,24 @@ impl<P: Placing> Tracks<P> {
         }
     }
 
+    /// Goes on with the rings of a new client, the same deck on it: the server went, and came back.
+    /// The deck is to be stopped first; windows still open are given up. The new callback and a new
+    /// feeder take over the same [`Control`] and [`Requests`].
+    pub fn rejoin(&mut self, capture: Capture) {
+        self.give_up();
+        self.hist.iter_mut().for_each(History::clear);
+        self.capture = capture;
+        (self.playing, self.clocked) = (false, false);
+        // A seek of its own, so the next start is one the callback and the feeder haven't seen.
+        self.req_seek = self.req_seek.wrapping_add(1);
+        self.feed.request(self.req_seek, 0, 0, false);
+    }
+
+    /// Whether the callback rolled in the block, for the seek that's wanted.
+    fn rolled(&self, h: &BlockHeader) -> bool {
+        h.rolling && self.playing && h.seek == self.req_seek
+    }
+
     /// The block to process next: silent for frames the ring had no room for.
     fn set(&mut self, silent: bool, frames: usize, clocked: bool, q: i64, seek: u32) {
         (self.silent, self.clocked, self.q, self.seek) = (silent, clocked, q, seek);
@@ -417,12 +509,13 @@ impl<P: Placing> Tracks<P> {
 /// milliseconds, and once more after its client has stopped.
 pub fn drain<A: Audio, P: Placing>(deck: &Deck<A>, tracks: impl Fn(&mut A) -> &mut Tracks<P>) -> Option<i64> {
     let mut last_q = None;
+    let mut cuts = Vec::new();
     loop {
         let got = deck.with_audio(|a| {
             let t = tracks(a);
             let h = t.capture.read(&mut t.buf)?;
             t.played.copy_from_slice(&h.play_peak);
-            let clocked = h.rolling && t.playing && h.seek == t.req_seek;
+            let clocked = t.rolled(&h);
             if h.dropped > 0 {
                 // The lost frames came just before this block: silence, placed where they
                 // belong.
@@ -436,9 +529,35 @@ pub fn drain<A: Audio, P: Placing>(deck: &Deck<A>, tracks: impl Fn(&mut A) -> &m
         if h.dropped > 0 {
             deck.advance_at(h.dropped as usize, clocked, h.q - h.dropped as i64);
         }
-        if h.frames > 0 {
-            deck.with_audio(|a| tracks(a).set(false, h.frames as usize, clocked, h.q, h.seek));
-            deck.advance_at(h.frames as usize, clocked, h.q);
+        let frames = h.frames as usize;
+        if frames == 0 {
+            continue;
+        }
+        cuts.clear();
+        deck.with_audio(|a| {
+            let t = tracks(a);
+            let (time, lost) = (h.frame_time, h.dropped as usize);
+            let block = Arrived { frames, lost, time, samples: &t.buf, tracks: t.wins.len() };
+            t.placing.arrived(&block, &mut cuts);
+        });
+        cuts.push(frames);
+        let mut from = 0;
+        for &to in &cuts {
+            if to <= from || to > frames {
+                continue;
+            }
+            let q = h.q + from as i64;
+            let clocked = deck.with_audio(|a| {
+                let t = tracks(a);
+                // A part after the first is a block of its own: the deck may have jumped in between.
+                let clocked = if from == 0 { clocked } else { t.rolled(&h) };
+                (t.at, t.full) = (from, frames);
+                t.set(false, to - from, clocked, q, h.seek);
+                t.placing.part(from);
+                clocked
+            });
+            deck.advance_at(to - from, clocked, q);
+            from = to;
         }
     }
 }

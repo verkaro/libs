@@ -8,13 +8,27 @@ use crate::rt::{BlockHeader, PBLOCK, PlayHeader, RtRings};
 /// About how far ahead of the callback the feeder reads, seconds.
 const PLAY_SECONDS: usize = 1;
 
-/// The rings for so many tracks at this rate, sized now: nothing is allocated once the callback
-/// runs. The capture ring holds about `seconds` of audio in periods of `period`.
-pub fn rings(tracks: usize, rate: u32, period: u32, seconds: f64) -> (RtRings, Capture, Playback) {
-    let n = tracks;
-    let frames = (seconds * rate as f64) as usize;
-    let (cap_samples_p, cap_samples) = RingBuffer::new(frames * n);
-    let (cap_headers_p, cap_headers) = RingBuffer::new(frames / (period as usize).max(16) + 8);
+/// How big the rings are.
+#[derive(Clone, Copy, Debug)]
+pub struct Sizes {
+    pub tracks: usize,
+    /// Inputs that aren't tracks, captured after them in the same blocks: a marker that says how long
+    /// the round trip is ([`crate::tracks::Placing::arrived`]).
+    pub extra: usize,
+    pub rate: u32,
+    /// The shortest period there can be while these are in use. A longer one always fits.
+    pub shortest: u32,
+    /// How much audio waits for the disk, at most.
+    pub seconds: f64,
+}
+
+/// The rings, sized now: nothing is allocated once the callback runs.
+pub fn rings(s: Sizes) -> (RtRings, Capture, Playback) {
+    let (n, rate) = (s.tracks, s.rate);
+    let inputs = n + s.extra;
+    let frames = (s.seconds * rate as f64) as usize;
+    let (cap_samples_p, cap_samples) = RingBuffer::new(frames * inputs);
+    let (cap_headers_p, cap_headers) = RingBuffer::new(frames / (s.shortest as usize).max(16) + 8);
     let blocks = PLAY_SECONDS * rate as usize / PBLOCK + 2;
     let (play_samples, play_samples_c) = RingBuffer::new(blocks * PBLOCK * n);
     let (play_headers, play_headers_c) = RingBuffer::new(blocks);
@@ -24,7 +38,7 @@ pub fn rings(tracks: usize, rate: u32, period: u32, seconds: f64) -> (RtRings, C
         play_headers: play_headers_c,
         play_samples: play_samples_c,
     };
-    let capture = Capture { headers: cap_headers, samples: cap_samples, capacity: frames * n, tracks: n };
+    let capture = Capture { headers: cap_headers, samples: cap_samples, capacity: frames * inputs, inputs };
     (rt, capture, Playback { headers: play_headers, samples: play_samples, tracks: n })
 }
 
@@ -34,7 +48,8 @@ pub struct Capture {
     pub samples: Consumer<f32>,
     /// The sample ring's size, for the fill readout.
     pub capacity: usize,
-    pub tracks: usize,
+    /// The tracks, and the inputs after them that aren't.
+    pub inputs: usize,
 }
 
 impl Capture {
@@ -42,7 +57,7 @@ impl Capture {
     /// waiting. The callback writes a block's samples before its header, so they're there.
     pub fn read(&mut self, buf: &mut Vec<f32>) -> Option<BlockHeader> {
         let h = self.headers.pop().ok()?;
-        let k = h.frames as usize * self.tracks;
+        let k = h.frames as usize * self.inputs;
         buf.resize(k, 0.0);
         if let Ok(chunk) = self.samples.read_chunk(k) {
             let (a, b) = chunk.as_slices();
