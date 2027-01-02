@@ -10,6 +10,8 @@ use dsp_control::{
 use dsp_resample::twice::{Down, Up};
 
 #[cfg(test)]
+mod specs;
+#[cfg(test)]
 mod tests;
 
 /// How late the sound comes out, whole samples, at any rate: the round trip to 4× and back. The

@@ -1,0 +1,41 @@
+# Lopsided driven 24 dB, for what folds back: each against its own tone, which comes out quieter the harder it's driven. 5 and 10 kHz
+# are the brief's. With the averaging left out the 10 kHz tone's is 26 to 30 dB more.
+#
+# drive.voicing = lopsided
+# drive.bias = 0.5
+# drive.drive = 24 dB
+schema = 1
+name = "drive: lopsided, what folds"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+dc_fs = 1.2e-4
+
+[[check]]
+measure = "aliasing"
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -66 }
+why = "up to 20 kHz in, where the brief pins nothing past 10: what was built (2027-01-02), and 3 dB"
+
+[[check]]
+measure = "aliasing"
+at_hz = 5000
+at_dbfs = -6
+below_hz = 20000
+settle_secs = 1.2
+expect = { max = -135 }
+
+[[check]]
+measure = "aliasing"
+at_hz = 10000
+at_dbfs = -6
+below_hz = 20000
+settle_secs = 1.2
+expect = { max = -94 }

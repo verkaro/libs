@@ -1,0 +1,27 @@
+# Drive at its defaults: soft, 12 dB. Everything the pack asks, at the pack's own figures.
+#
+# drive.voicing = soft
+# drive.drive = 12 dB
+schema = 1
+name = "drive: as it comes"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+symmetric_at_dbfs = -6
+
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = -60
+expect = { value = 0, tol = 0.01 }
+
+[[check]]
+measure = "hysteresis"
+expect = { max = 3e-3 }
+why = "a curve has no loop, but eight times the rate and back isn't a pure delay: what's left over opens it"

@@ -243,14 +243,14 @@ move, never copied from one tool to another.
   steps D1 to D6, one a session). **D1 done 2026-12-19:** the four curves
   and their antiderivatives, and `fet::stage` on `offset_tanh`. **D2 done 2026-12-19:** the `Drive`
   unit, at 8× and not 4× (Warren; the brief's section 5 has why), with no advisor asked (Warren).
-  Next: D3 (solana's `overload`) waits on its BBD golden, D4 (futz's stage) on the survey's step
-  3 (step 1 is done), D5 (the checks as assay specs) on assay's milestone 1, and D6 (fuzz that starves) on
+  **D4 done 2026-12-24,** in futz. **D5 done 2027-01-02:** the checks as assay specs, in the crate's `specs/`. What's
+  left: D3 (solana's `overload`), which Modulation's M3 closes, in solana's own session; and D6 (fuzz that starves), on
   Warren's word.
 - **Crush,** futz's second, as `dsp-crush` (`../dexter-family/BRIEF-futz-crush.md`, steps C1 to C4,
   one a session). **C1 done 2026-12-21:** the rounding and the hold, as pure functions. **C2 done
   2026-12-24:** the `Crush` unit at 4×, with no advisor asked (Warren's rule of 2026-12-22); what it
-  measured is in the brief, after section 10's table. Next: C4 (the checks as assay specs), which waits
-  on nothing now; C3 (futz's stage) waits on the survey's step 3.
+  measured is in the brief, after section 10's table. **C3 done 2026-12-24,** in futz. **C4 done 2027-01-02:** the
+  checks as assay specs, in the crate's `specs/`. Nothing is left here.
 - **Modulation,** futz's third, as `dsp-mod` (`../dexter-family/BRIEF-futz-modulation.md`, steps M0 to
   M7, one a session). M0 is done, in solana. **M1 done 2026-12-24:** `dsp-control`'s `lfo` and
   `First::allpass`, with no advisor asked. **M2 done 2026-12-24:** the crate, with solana's parts and the units for the

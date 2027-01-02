@@ -1,0 +1,50 @@
+# Lopsided, tanh off centre by 0.5. Its second harmonic is k·A·tanh(0.5)/2 of its fundamental while that's small:
+# -32.73 dB at -40 dBFS.
+#
+# Its DC blocker, 2 Hz, is the rest. It turns 20 Hz by atan(2/20), 5.71 degrees, which opens the loop: πA·y·sin of that, y what the
+# bare curve makes of the tone, 0.0446. And it takes 80 ms to settle, so after half a second there's a five-hundredth of the DC left.
+#
+# drive.voicing = lopsided
+# drive.bias = 0.5
+# drive.drive = 20 dB
+schema = 1
+name = "drive: lopsided"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+dc_fs = 1.2e-4
+
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = -60
+expect = { value = 0, tol = 0.01 }
+
+[[check]]
+measure = "harmonic"
+harmonic = 2
+at_dbfs = -40
+expect = { value = -32.7, tol = 0.2 }
+
+[[check]]
+measure = "aliasing"
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -77 }
+why = "up to 20 kHz in, where the brief pins nothing past 10: what was built (2027-01-02), and 3 dB"
+
+[[check]]
+measure = "dc"
+at_dbfs = -6
+settle_secs = 2
+expect = { value = 0, tol = 1e-6 }
+
+[[check]]
+measure = "hysteresis"
+expect = { value = 0.0446, tol_pct = 10 }

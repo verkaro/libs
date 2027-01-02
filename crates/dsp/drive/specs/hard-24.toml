@@ -1,0 +1,40 @@
+# Hard driven 24 dB, for what folds back: each against its own tone, which comes out quieter the harder it's driven. 5 and 10 kHz
+# are the brief's. With the averaging left out the 10 kHz tone's is 26 to 30 dB more.
+#
+# drive.voicing = hard
+# drive.drive = 24 dB
+schema = 1
+name = "drive: hard, what folds"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+symmetric_at_dbfs = -6
+
+[[check]]
+measure = "aliasing"
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -62 }
+why = "up to 20 kHz in, where the brief pins nothing past 10: what was built (2027-01-02), and 3 dB"
+
+[[check]]
+measure = "aliasing"
+at_hz = 5000
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -80 }
+why = "eight times the rate with no averaging meets the brief's ceilings, -75 to 5 kHz and -60 to 10 dBFS: so it's what was built, -83.2 dB at 5 kHz, -71.1 at 10, and 3 dB"
+
+[[check]]
+measure = "aliasing"
+at_hz = 10000
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -68 }
+why = "eight times the rate with no averaging meets the brief's ceilings, -75 to 5 kHz and -60 to 10 dBFS: so it's what was built, -83.2 dB at 5 kHz, -71.1 at 10, and 3 dB"

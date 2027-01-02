@@ -1,0 +1,41 @@
+# A phone line's a-law, 8 bits: 38.17 dB over its error, loud or quiet (Jayant and Noll), where even steps lose a dB for a dB. The
+# formula leaves out the law's straight part near zero, hence the tolerance. At -1 dBFS that's an error of -39.17 dBFS, as even steps
+# of 6.214 bits would give.
+#
+# crush.hold = off
+# crush.law = a-law
+# crush.bits = 8
+# crush.dither = off
+schema = 1
+name = "crush: a-law"
+rate = 48000
+pack = "crush"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 6
+
+[stated]
+bits = 6.214
+
+[[check]]
+measure = "even_odd"
+at_dbfs = -40
+expect = { max = -120 }
+
+[[check]]
+measure = "even_odd"
+at_dbfs = -6
+expect = { max = -120 }
+
+[[check]]
+measure = "dc"
+at_hz = 997
+at_dbfs = -6
+expect = { value = 0, tol = 1e-9 }
+
+[[check]]
+measure = "thd_n"
+at_hz = 997
+expect = { curve = [[-10, -38.17], [-20, -38.17], [-30, -38.17]], tol = 1.0 }

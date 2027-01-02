@@ -1,0 +1,35 @@
+# Rounded to 16 even bits with triangular dither. The error is q²/4 whatever the sound (Vanderkooy and Lipshitz), -93.32 dBFS: it reads
+# as log2 √3, 0.7925 of a bit, fewer, and it's the hiss of silence too. 0.0166 of a bit is 0.1 dB.
+#
+# crush.hold = off
+# crush.law = linear
+# crush.bits = 16
+# crush.dither = tpdf
+schema = 1
+name = "crush: bits-16-tpdf"
+rate = 48000
+pack = "crush"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 6
+
+[stated]
+bits = 15.2075
+
+[[check]]
+measure = "self_noise"
+expect = { value = -93.32, tol = 0.1 }
+
+[[check]]
+measure = "dc"
+at_hz = 997
+at_dbfs = -6
+expect = { value = 0, tol = 3.1e-07 }
+
+[[check]]
+measure = "bits"
+at_hz = 997
+at_dbfs = -6.0206
+expect = { value = 15.2075, tol = 0.0166 }

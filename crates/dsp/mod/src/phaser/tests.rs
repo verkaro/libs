@@ -186,6 +186,6 @@ fn a_stage_or_a_corner_out_is_found() {
             (u.stages, u.n) = (Fade::new(n, samples(FADE_S, u.rate)), n);
             u
         };
-        crate::specs::fails(&analyze_probe::run(&plan, off), "response");
+        analyze_probe::run(&plan, off).must_fail("response");
     }
 }

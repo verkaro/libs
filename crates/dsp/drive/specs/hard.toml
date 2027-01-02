@@ -1,0 +1,57 @@
+# A hard clip at a tenth of full scale. A tone at -6 dBFS is clipped a fifth of the way up, r = 0.2, and its Fourier series says what
+# comes out: (2/π)(asin r + r√(1 - r²)) of the fundamental, -11.94 dB, and a third harmonic 10.0 under that. Under the knee it's a
+# straight line.
+#
+# drive.voicing = hard
+# drive.drive = 20 dB
+schema = 1
+name = "drive: hard"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+symmetric_at_dbfs = -6
+
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = -60
+expect = { value = 0, tol = 0.01 }
+
+[[check]]
+measure = "thd"
+at_dbfs = -30
+expect = { max = -140 }
+
+[[check]]
+measure = "gain"
+at_dbfs = -6
+expect = { value = -11.94, tol = 0.05 }
+
+[[check]]
+measure = "harmonic"
+harmonic = 3
+at_dbfs = -6
+expect = { value = -10.0, tol = 0.1 }
+
+[[check]]
+measure = "even_odd"
+at_dbfs = -6
+expect = { max = -120 }
+
+[[check]]
+measure = "aliasing"
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -66 }
+why = "up to 20 kHz in, where the brief pins nothing past 10: what was built (2027-01-02), and 3 dB"
+
+[[check]]
+measure = "hysteresis"
+expect = { max = 3e-3 }
+why = "a curve has no loop, but eight times the rate and back isn't a pure delay: what's left over opens it"

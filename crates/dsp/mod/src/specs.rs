@@ -8,52 +8,32 @@
 //! one is, how far a flanger or a phaser sweeps, and a tremolo's lead. What a part of a file gives is
 //! [`analyze_probe::facts_hold`]'s, which has a unit counting its LFO fail here by its name.
 
-use analyze_probe::{Measure, Plan, Report, Verdict, facts_hold, run};
+use analyze_probe::{Measure, Plan, facts_hold, run};
 use analyze_testkit::rigs::{Broken, Fault, Unit};
-use dsp_control::{Control, Memory, Stage};
+use dsp_control::{Memory, Stage};
 
 use crate::testing::{RATES, Untold, unit};
 
-/// Sets a control of an `S` by its id.
-pub type Put<S> = fn(&mut S, &str, f64) -> bool;
-
-/// `s`, with one of `list` set in words.
-fn set<S>(s: &mut S, id: &str, words: &str, list: &[Control], put: Put<S>) {
-    let c = dsp_control::find(list, id).unwrap_or_else(|| panic!("there's no {id}"));
-    assert!(put(s, id, c.read(id, words).unwrap()));
-}
-
-/// A spec, and its unit's settings.
-pub fn read<S: Default>(text: &str, unit: &str, list: &[Control], put: Put<S>) -> (Plan, S) {
-    let (mut s, mut any) = (S::default(), false);
-    for line in text.lines().map_while(|l| l.strip_prefix('#')) {
-        let of = line.trim().strip_prefix(unit).and_then(|l| l.strip_prefix('.')?.split_once(" = "));
-        if let Some((id, words)) = of {
-            set(&mut s, id, words, list, put);
-            any = true;
+/// The unit's controls, by the name a recipe has for it.
+macro_rules! dials {
+    ($unit:ident) => {
+        analyze_probe::Dials::<$crate::$unit::Settings> {
+            unit: stringify!($unit),
+            controls: $crate::$unit::controls(),
+            put: $crate::$unit::Settings::set_by_id,
         }
-    }
-    assert!(any, "a spec says what its {unit} is set to");
-    (Plan::from_toml(text).unwrap(), s)
+    };
 }
+pub(crate) use dials;
 
 macro_rules! spec {
     ($unit:ident, $file:literal) => {
-        $crate::specs::read::<$crate::$unit::Settings>(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/specs/", $file, ".toml")),
-            stringify!($unit),
-            $crate::$unit::controls(),
-            $crate::$unit::Settings::set_by_id,
-        )
+        $crate::specs::dials!($unit)
+            .spec(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/specs/", $file, ".toml")))
+            .unwrap()
     };
 }
 pub(crate) use spec;
-
-/// Not only that it doesn't pass: a check that can't be trusted has found nothing.
-pub fn fails(report: &Report, by: &str) {
-    let failed = report.outcomes.iter().any(|o| o.name == by && o.verdict == Verdict::Fail);
-    assert!(failed, "{}: not by its {by}, but {:?}", report.name, report.not_passed());
-}
 
 /// What a spec is true of besides its own rate.
 #[derive(Clone, Copy, PartialEq)]
@@ -82,11 +62,9 @@ where
         report.must_pass();
     }
     for (wrong, by) in wrong {
-        let report = run(&plan, || unit::<U>(plan.rate, wrong));
-        fails(&report, by);
+        run(&plan, || unit::<U>(plan.rate, wrong)).must_fail(by);
     }
-    let clicks = run(&plan, || Broken::new(unit::<U>(plan.rate, &s), Fault::Click));
-    fails(&clicks, "clicks");
+    run(&plan, || Broken::new(unit::<U>(plan.rate, &s), Fault::Click)).must_fail("clicks");
     if at == At::Every {
         assert_eq!(facts_hold(|| unit::<U>(plan.rate, &s), plan.rate), Ok(()));
         // The bucket brigades are never begun part way.
@@ -105,11 +83,7 @@ macro_rules! specs {
         $(#[test]
         fn $name() {
             let (plan, s) = spec!($unit, $file);
-            let wrong = [$({
-                let mut s = s;
-                set(&mut s, $id, $words, crate::$unit::controls(), crate::$unit::Settings::set_by_id);
-                (s, $by)
-            },)*];
+            let wrong = [$((dials!($unit).with(s, $id, $words).unwrap(), $by),)*];
             holds::<crate::$unit::$kind>((plan, s), At::$at, &wrong);
         })*
     };
@@ -147,12 +121,5 @@ specs! {
 #[test]
 fn none_is_left_out() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/specs");
-    let mut there: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|f| f.unwrap().path().file_stem().unwrap().to_str().unwrap().to_owned())
-        .collect();
-    let mut run = RUN.to_vec();
-    there.sort();
-    run.sort_unstable();
-    assert_eq!(there, run);
+    assert_eq!(analyze_probe::not_run(dir, RUN).unwrap(), [""; 0]);
 }

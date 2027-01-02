@@ -1,10 +1,8 @@
-//! Drive's checks (`BRIEF-futz-drive.md`, section 7), by hand until assay runs them.
+//! Drive's checks (`BRIEF-futz-drive.md`, section 7), that no spec in `specs/` can read, or that go further than one.
 
 use super::*;
 use analyze_testkit::corpus::{impacts, speech};
-use analyze_testkit::measure::{
-    self, dc, loop_area, null, peak, thd, tone, worst_product, worst_product_below,
-};
+use analyze_testkit::measure::{null, peak, thd, tone, worst_product, worst_product_below};
 use analyze_testkit::rigs::{self, same};
 use analyze_testkit::signal::sine;
 use analyze_testkit::{db, level};
@@ -47,12 +45,6 @@ fn through(rate: u32, s: &Settings, x: &[f64]) -> Vec<f64> {
 fn settled(rate: u32, s: &Settings, hz: f64, amp: f64) -> Vec<f64> {
     let n = rate as usize;
     through(rate, s, &sine(hz, amp, n + n / 2, rate)).split_off(n / 2)
-}
-
-/// Each harmonic's level against the fundamental's, dB, from the second up.
-fn harmonics(y: &[f64], hz: f64, rate: u32) -> Vec<(usize, f64)> {
-    let h = measure::harmonics(y, hz, rate, 0, y.len(), usize::MAX);
-    (2..).zip(&h[1..]).map(|(n, (a, _))| (n, db(a / h[0].0))).collect()
 }
 
 /// What the unit should be, written out plainly: `twice` three times up, the curve averaged, and
@@ -133,47 +125,6 @@ fn a_quiet_tone_passes_as_it_came() {
             let a = level(-60.0);
             let g = db(tone(&settled(rate, &with(v, 20.0), 1000.0, a), 1000.0, rate, 0, rate as usize).0 / a);
             assert!(g.abs() < 0.01, "{v:?} at {rate}: {g}");
-        }
-    }
-}
-
-#[test]
-fn hard_and_fold_are_clean_below_the_knee() {
-    for v in [Voicing::Hard, Voicing::Fold] {
-        let y = settled(R, &with(v, 20.0), 1000.0, level(-30.0));
-        let t = db(thd(&y, 1000.0, R, 0, y.len()));
-        assert!(t < -140.0, "{v:?}: {t}");
-    }
-}
-
-/// `k²A²/12` and `k·t·A/2`, from the Taylor series of tanh.
-#[test]
-fn the_small_signal_harmonics_are_the_series() {
-    let y = settled(R, &with(Voicing::Soft, 20.0), 1000.0, level(-40.0));
-    let h3 = harmonics(&y, 1000.0, R)[1].1;
-    assert!((h3 + 61.6).abs() < 0.2, "H3 {h3}");
-    let s = Settings { bias: 0.5, ..with(Voicing::Lopsided, 20.0) };
-    let h2 = harmonics(&settled(R, &s, 1000.0, level(-40.0)), 1000.0, R)[0].1;
-    assert!((h2 + 32.7).abs() < 0.2, "H2 {h2}");
-}
-
-/// The Fourier series of a clipped sine, the clip a fifth of the way up it.
-#[test]
-fn a_hard_clips_fundamental_and_third_are_the_series() {
-    let a = level(-6.0);
-    let y = settled(R, &with(Voicing::Hard, 20.0), 1000.0, a);
-    let h1 = db(tone(&y, 1000.0, R, 0, y.len()).0 / a);
-    let h3 = harmonics(&y, 1000.0, R)[1].1;
-    assert!((h1 + 11.94).abs() < 0.05, "H1 {h1}");
-    assert!((h3 + 10.0).abs() < 0.1, "H3 {h3}");
-}
-
-#[test]
-fn the_symmetric_voicings_make_odd_harmonics_only() {
-    for v in [Voicing::Soft, Voicing::Hard, Voicing::Fold] {
-        let y = settled(R, &with(v, 20.0), 1000.0, level(-6.0));
-        for (n, h) in harmonics(&y, 1000.0, R) {
-            assert!(n % 2 == 1 || h < -120.0, "{v:?} H{n}: {h}");
         }
     }
 }
@@ -279,47 +230,12 @@ fn loop_of(s: &Settings) -> (Vec<f64>, Vec<f64>) {
 }
 
 #[test]
-fn the_loop_is_shut_but_for_the_blocker() {
-    for v in [Voicing::Soft, Voicing::Hard, Voicing::Fold] {
-        let (x, y) = loop_of(&with(v, 20.0));
-        let a = loop_area(&x, &y);
-        eprintln!("{v:?}: the loop's area {a:.2e}");
-        assert!(a < 3e-3, "{v:?}: {a}");
-    }
-    // Lopsided's is the blocker's: the fundamental of the bare curve, turned by the high-pass.
-    let (drive, amp) = (20.0, level(-1.0));
-    let s = with(Voicing::Lopsided, drive);
-    let (x, y) = loop_of(&s);
-    let bare: Vec<f64> = x.iter().map(|&x| s.bend().f(db_to_gain(drive), x)).collect();
-    let y1 = tone(&bare, 20.0, R, 0, bare.len()).0;
-    let h = First::highpass(HIGHPASS, R as f64);
-    let w = 2.0 * PI * 20.0 / R as f64;
-    let (c, d) = (libm::cos(w), libm::sin(w));
-    let turn = libm::atan2(-h.b1 * d, h.b0 + h.b1 * c) - libm::atan2(-h.a1 * d, 1.0 + h.a1 * c);
-    let want = PI * amp * y1 * h.gain(20.0, R as f64) * libm::sin(turn);
-    let got = loop_area(&x, &y);
-    eprintln!("lopsided: the loop's area {got:.4e}, the blocker's {want:.4e}, {:.2}°", turn.to_degrees());
-    assert!((got / want - 1.0).abs() < 0.1, "{got} against {want}");
-}
-
-#[test]
 fn the_fold_is_drawn_on_the_loop() {
     let (x, y) = loop_of(&with(Voicing::Fold, 6.0));
     let want: Vec<f64> = x.iter().map(|&x| curve::fold(db_to_gain(6.0), x)).collect();
     let off = null(&y, &want);
     eprintln!("the fold's transfer within {off:.2e}");
     assert!(off < 1e-3, "{off}");
-}
-
-#[test]
-fn lopsided_leaves_no_dc() {
-    let s = Settings { bias: 0.5, ..with(Voicing::Lopsided, 24.0) };
-    let y = through(R, &s, &sine(1000.0, level(-6.0), 3 * R as usize, R));
-    let left = db(dc(&y[2 * R as usize..]).abs().max(1e-15));
-    // And it had some to take out.
-    let first = db(dc(&y[..R as usize / 100]).abs());
-    eprintln!("lopsided's DC: {first:.1} dBFS in the first 10 ms, {left:.1} after 2 s");
-    assert!(first > -60.0 && left < -120.0, "{first}, {left}");
 }
 
 /// The worst product under 20 kHz, and to Nyquist, dBFS, for a tone at −6 dBFS that has run
@@ -630,48 +546,6 @@ fn a_tail_to_silence_takes_no_longer() {
     let mut u = unit(rate, &with(Voicing::Lopsided, 20.0));
     rigs::tail(&mut u, &speech(110.0, 0.9, 1.0, 0.2, rate, 9), rate);
     assert!(u.channels.iter().flat_map(|c| c.hp).all(|v| v == 0.0 || v.abs() >= FLUSH), "flushed");
-}
-
-/// assay's `distortion` pack on the soft curve, with the loop that Drive's brief allows for its round trip;
-/// and on the same broken on purpose, each fault failing by the check that's for it. A lopsided curve that
-/// says it's the same both ways up is found out too.
-#[test]
-fn the_pack_passes_and_a_broken_one_is_named() {
-    use rigs::{Broken, Fault};
-    let plan = analyze_probe::Plan::from_toml(
-        r#"
-        schema = 1
-        name = "Drive, soft"
-        rate = 44100
-        pack = "distortion"
-        [stated]
-        symmetric_at_dbfs = -6
-        [[check]]
-        measure = "hysteresis"
-        expect = { max = 3e-3 }
-        why = "the brief's starting figure: 4x and back isn't a pure delay"
-        "#,
-    )
-    .unwrap();
-    let soft = || unit(R, &with(Voicing::Soft, 12.0));
-    analyze_probe::run(&plan, soft).must_pass();
-    if std::env::var_os("FAMILY_SLOW").is_none() {
-        eprintln!("the broken ones skipped: slow, set FAMILY_SLOW=1 to run them");
-        return;
-    }
-    for (fault, by) in [
-        (Fault::Click, "clicks"),
-        (Fault::Zipper, "blocks"),
-        (Fault::Quiet, "finite"),
-        (Fault::Dc, "dc"),
-        (Fault::Folds, "aliasing"),
-    ] {
-        let report = analyze_probe::run(&plan.only(by), || Broken::new(soft(), fault));
-        assert_eq!(report.not_passed(), [by], "{fault:?}");
-    }
-    let lopsided = Settings { bias: 0.5, ..with(Voicing::Lopsided, 12.0) };
-    let report = analyze_probe::run(&plan.only("even_odd"), || unit(R, &lopsided));
-    assert_eq!(report.not_passed(), ["even_odd"]);
 }
 
 #[test]

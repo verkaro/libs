@@ -26,6 +26,8 @@
 //!   (milestone 4, begun 2026-12-23).
 //! - [`facts_hold`]: a unit held to the facts it declares for a chain (`dsp-control`'s `Facts`,
 //!   2026-12-23).
+//! - [`Dials`]: a spec kept beside its unit, which is set by the recipe lines in the spec's heading, for a crate's
+//!   own tests (2027-01-02, out of `dsp-mod`'s).
 //!
 //! **Three verdicts.** Pass, fail, and invalid: the number can't be trusted here, which isn't the same
 //! as wrong. A reading under its own floor passes a ceiling that's above the floor, fails an
@@ -59,6 +61,7 @@
 //! The same plan and process give the same report, but where the FFT picks a SIMD path: the same for
 //! one build, not promised between machines (as `analyze-bands` says).
 
+mod dials;
 mod facts;
 mod files;
 mod gates;
@@ -71,6 +74,7 @@ mod spec;
 pub mod view;
 mod way;
 
+pub use dials::{Dials, not_run};
 pub use facts::facts_hold;
 pub use files::{Ask, make_files, measure_files, run_files};
 pub use gates::{Gate, Gates};

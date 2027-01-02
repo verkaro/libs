@@ -1,0 +1,19 @@
+# Crush at its defaults: held at 8 kHz and rounded to 8 bits. The rounding's error is 14 dB or more under the images, and
+# they're the hold's still.
+#
+# crush.hold = on
+# crush.rate = 8 kHz
+# crush.law = linear
+# crush.bits = 8
+schema = 1
+name = "crush: as it comes"
+rate = 48000
+pack = "crush"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 6
+
+[stated]
+images = [[1000, -0.224, 0.1], [7000, -17.126, 0.2], [9000, -19.309, 0.2], [15000, -23.746, 0.5], [17000, -24.833, 0.5]]

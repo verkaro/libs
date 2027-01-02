@@ -1,0 +1,18 @@
+# A tone over half the hold's rate: 5 kHz held at 8 comes back at 3, as loud as sinc(3/8).
+#
+# crush.hold = on
+# crush.rate = 8 kHz
+# crush.law = off
+schema = 1
+name = "crush: an alias"
+rate = 48000
+pack = "crush"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 6
+
+[stated]
+tone_hz = 5000
+images = [[3000, -2.111, 0.1], [5000, -6.548, 0.1]]

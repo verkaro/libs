@@ -1,0 +1,41 @@
+# The hold alone, at a rate that divides nothing: 11.025 kHz in 48. sinc(f / 11.025 kHz).
+#
+# crush.hold = on
+# crush.rate = 11.025 kHz
+# crush.law = off
+schema = 1
+name = "crush: held at 11.025 kHz"
+rate = 48000
+pack = "crush"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 6
+
+[stated]
+images = [[1000, -0.118, 0.02], [10025, -20.140, 0.15], [12025, -21.720, 0.15]]
+
+[[check]]
+measure = "product"
+at_hz = 2900
+at_dbfs = -6
+expect = { max = -74 }
+
+[[check]]
+measure = "product"
+at_hz = 6125
+at_dbfs = -6
+expect = { max = -74 }
+
+[[check]]
+measure = "product"
+at_hz = 13925
+at_dbfs = -6
+expect = { max = -74 }
+
+[[check]]
+measure = "product"
+at_hz = 16600
+at_dbfs = -6
+expect = { max = -74 }

@@ -424,6 +424,13 @@ impl Report {
         }
     }
 
+    /// For a test of a unit that's wrong on purpose: panics unless it was found out by `by`, the name of a check. Not
+    /// only that it doesn't pass: a check that can't be trusted has found nothing.
+    pub fn must_fail(&self, by: &str) {
+        let failed = self.outcomes.iter().any(|o| o.name == by && o.verdict == Verdict::Fail);
+        assert!(failed, "{} at {}: not by its {by}, but {:?}", self.name, self.rate, self.not_passed());
+    }
+
     /// The report, `schema` 1: a field may be added, never renamed.
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).expect("a report is plain data") + "\n"

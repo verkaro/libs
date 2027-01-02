@@ -1,0 +1,34 @@
+# The fold itself: x up to the knee at 1/k, 0.50119, and 2/k - x over it, drawn by a slow tone.
+#
+# drive.voicing = fold
+# drive.drive = 6 dB
+schema = 1
+name = "drive: the fold's curve"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+symmetric_at_dbfs = -1
+
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = -60
+expect = { value = 0, tol = 0.01 }
+
+[[check]]
+measure = "hysteresis"
+expect = { max = 3e-3 }
+why = "a curve has no loop, but eight times the rate and back isn't a pure delay: what's left over opens it"
+
+[[check]]
+measure = "transfer"
+expect = { curve = [
+    [-0.88, -0.12237], [-0.8, -0.20237], [-0.7, -0.30237], [-0.6, -0.40237], [-0.5, -0.5], [-0.4, -0.4], [-0.25, -0.25], [-0.1, -0.1],
+    [0.1, 0.1], [0.25, 0.25], [0.4, 0.4], [0.5, 0.5], [0.6, 0.40237], [0.7, 0.30237], [0.8, 0.20237], [0.88, 0.12237],
+], tol = 1e-3 }

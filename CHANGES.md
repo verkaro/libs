@@ -4,6 +4,14 @@ What changed in an interface or a behaviour, newest first: a line for each, nami
 what a tool has to do about it. Read it before moving a pin. Begun 2026-11-07; for before that,
 the git log.
 
+## 2027-01-02
+
+- `dsp-drive`, `dsp-crush`: their checks are assay specs, in `specs/`, 10 and 14 of them (`BRIEF-futz-drive.md`, step D5;
+  `BRIEF-futz-crush.md`, step C4). Tests only, and what they give is the same to the bit. Nothing to do.
+- `analyze-probe`: **new, for a crate's own tests: `Dials`, a spec that sets its unit,** by the recipe lines in its heading
+  (`# drive.voicing = hard`); `not_run`, the specs in a folder that no test runs; and `Report::must_fail`, for a unit that's wrong
+  on purpose. Out of `dsp-mod`'s tests, for three crates to share. Added to; nothing to do.
+
 ## 2027-01-01
 
 - `web-ws`: **a server's `Writer::close` doesn't wait for a message that's stuck.** It waited for the write under way, 2 s or more with a client that reads nothing, and `web-serve` closes one that's

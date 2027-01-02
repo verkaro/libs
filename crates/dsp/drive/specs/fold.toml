@@ -1,0 +1,44 @@
+# A fold at a tenth of full scale: a straight line under it, and the same both ways up.
+#
+# drive.voicing = fold
+# drive.drive = 20 dB
+schema = 1
+name = "drive: fold"
+rate = 44100
+pack = "distortion"
+
+# By files: a mark is bent or held like anything else, so it says how late it is.
+[process]
+mark = "off"
+latency_samples = 7
+
+[stated]
+symmetric_at_dbfs = -6
+
+[[check]]
+measure = "gain"
+probe = "level-steps"
+at_dbfs = -60
+expect = { value = 0, tol = 0.01 }
+
+[[check]]
+measure = "thd"
+at_dbfs = -30
+expect = { max = -140 }
+
+[[check]]
+measure = "even_odd"
+at_dbfs = -6
+expect = { max = -120 }
+
+[[check]]
+measure = "aliasing"
+at_dbfs = -6
+below_hz = 20000
+expect = { max = -43 }
+why = "up to 20 kHz in, where the brief pins nothing past 10: what was built (2027-01-02), and 3 dB"
+
+[[check]]
+measure = "hysteresis"
+expect = { max = 3e-3 }
+why = "a curve has no loop, but eight times the rate and back isn't a pure delay: what's left over opens it"

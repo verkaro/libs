@@ -212,14 +212,14 @@ command) is its words for a person, a `String`, or a type of its own that implem
   (ADAA), so little folds back; a drive, a bias, an output trim and a mix whose dry side stays in
   phase; 7 samples late. And `curve`: the curves and their antiderivatives as pure functions, a sine
   fold among them that's `synth-fold`'s, and the averaging (`average`) for any of them.
-  `dsp-dynamics`' FET stage is its offset tanh.
+  `dsp-dynamics`' FET stage is its offset tanh. Its `specs/` are assay's, one a way of setting it, run by its tests.
 - `dsp-crush`: futz's Crush. `Crush`, a sound held at a lower rate and rounded to fewer bits, either
   half alone or both: worked at four times the rate, with an output trim and a mix; 6 samples late; its
   dither from a seed, and `start_at` for a part of a file. Its halves are pure functions too.
   `quantize`: a sound rounded to 1 to 16 bits, evenly or by a phone line's μ-law or A-law, with
   triangular dither drawn by the value's number. `hold`: a value kept at a lower rate, any rate, its
   place worked out from the sample's number and its edges put between samples, so the host's own rate
-  doesn't show through.
+  doesn't show through. Its `specs/` are assay's too.
 - `dsp-mod`: futz's Modulation, eight effects that a slow wave moves. `chorus`: each side beside a copy of itself, swept
   slowly and a little duller, the two sides' sweeps opposed; its rate, sweep, base, darkening and mix. `ensemble`:
   one sound made three and swept, set left, middle and right, its lines clean or bucket brigades; one channel in,
@@ -437,7 +437,8 @@ recorder is the same one. The steps are `../dexter-family/vkro/Dexter.md`'s; the
   `distortion`, `crush`, `echo`, `modulation`, `wear`, `pitch`, `width`, `synth`): a spec names one and states its own figures.
   `judge` and `judge_file` hold a sound that's already made, a print or a sketch, to a spec with a `[print]`: its peak,
   loudness, edges, fall, pitch, bands, gaps and ticks, or whether it's the same as another; `print` is the pack for any.
-  `judge_against` has the sound that went in too: the print's level, bands and length against it.
+  `judge_against` has the sound that went in too: the print's level, bands and length against it. `Dials` is for a spec
+  kept beside its unit: the unit set by the recipe lines in the spec's heading, so what it says is what's run.
   `judge_recipe` holds a futz or lunchbox print to the `expect` lines of its own recipe, and refuses another's.
   And `facts_hold` holds a unit to the `Facts` it declares for a chain (`dsp-control`'s `Stage`).
 - `analyze-bench`: measuring hardware against a model: known signals under a ceiling, played and

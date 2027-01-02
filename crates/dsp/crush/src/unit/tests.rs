@@ -1,8 +1,8 @@
-//! Crush's checks (`BRIEF-futz-crush.md`, section 7), by hand until assay runs them (step C4).
+//! Crush's checks (`BRIEF-futz-crush.md`, section 7), that no spec in `specs/` can read, or that go further than one.
 
 use super::*;
 use analyze_testkit::corpus::speech;
-use analyze_testkit::measure::{dc, harmonics, null, peak, products, rms, spectrum, thd_n, tone};
+use analyze_testkit::measure::{dc, null, peak, products, rms, spectrum, thd_n, tone};
 use analyze_testkit::rigs::{self, same};
 use analyze_testkit::signal::{ccif, noise, sine, smpte, twin};
 use analyze_testkit::{db, level};
@@ -255,20 +255,6 @@ fn silence_is_silent_or_three_levels() {
 }
 
 #[test]
-fn undithered_there_are_no_even_harmonics() {
-    let rate = 48_000;
-    for law in LAWS {
-        for amp in [level(-40.0), HALF] {
-            let y = settled(rate, &rounded(law, 8, false), 1000.0, amp);
-            let h = harmonics(&y, 1000.0, rate, 0, y.len(), usize::MAX);
-            let worst = h.iter().skip(1).step_by(2).map(|e| db(e.0 / h[0].0)).fold(-300.0, f64::max);
-            println!("{law:?} at {:.0}: the worst even harmonic {worst:.1} dB", db(amp));
-            assert!(worst <= -120.0, "{law:?}: {worst}");
-        }
-    }
-}
-
-#[test]
 fn past_full_scale_it_clips_and_says_so() {
     let rate = 48_000;
     let x = sine(HZ, level(6.0), rate as usize, rate);
@@ -312,12 +298,6 @@ fn the_phone_laws_keep_a_quiet_voice() {
 
 // The hold, the law off.
 
-/// `sinc(g / R)`, dB.
-fn sinc(g: f64, hz: f64) -> f64 {
-    let x = PI * g / hz;
-    db((libm::sin(x) / x).abs())
-}
-
 /// A tone at −6 dBFS held at `hz`: the levels under 20 kHz, dBFS, a hertz a bin.
 fn lines(rate: u32, hz: u32, f: u32) -> Vec<f64> {
     let y = settled(rate, &held(f64::from(hz)), f64::from(f), HALF);
@@ -336,32 +316,6 @@ fn off_lines(lines: &[f64], hz: u32, f: u32) -> (f64, usize) {
 }
 
 #[test]
-fn a_held_tone_and_its_images_are_the_formulas() {
-    let amp = db(HALF);
-    for (rate, hz, first) in [
-        (44_100, 8000, 0.1),
-        (48_000, 8000, 0.1),
-        (96_000, 8000, 0.1),
-        (44_100, 11_025, 0.15),
-        (48_000, 11_025, 0.15),
-    ] {
-        let got = lines(rate, hz, 1000);
-        let loss = got[1000] - amp;
-        let off = loss - sinc(1000.0, f64::from(hz));
-        println!("{rate}, held at {hz}: the tone {loss:.3} dB, {off:+.4} from the formula");
-        assert!(off.abs() < 0.02, "{rate}, {hz}: {loss}");
-        for (m, tol) in [(1, first), (2, 0.4)] {
-            for g in [m * hz - 1000, m * hz + 1000].into_iter().filter(|g| *g <= 20_000) {
-                let want = sinc(f64::from(g), f64::from(hz)) - sinc(1000.0, f64::from(hz));
-                let is = got[g as usize] - got[1000];
-                println!("  {g} Hz: {is:.2} dB under the tone, {:+.3} from the formula", is - want);
-                assert!((is - want).abs() < tol, "{rate}, {hz}, {g} Hz: {is} against {want}");
-            }
-        }
-    }
-}
-
-#[test]
 fn the_rate_reads_from_the_images() {
     for (rate, hz) in [(48_000, 8000), (44_100, 8000), (48_000, 7001), (96_000, 11_025)] {
         let got = lines(rate, hz, 1000);
@@ -372,15 +326,6 @@ fn the_rate_reads_from_the_images() {
         };
         assert!(near(1500, hz).abs_diff(hz - 1000) <= 1, "{rate}, {hz}: {}", near(1500, hz));
         assert!(near(hz, 2 * hz - 2000).abs_diff(hz + 1000) <= 1, "{rate}, {hz}");
-    }
-}
-
-#[test]
-fn a_tone_over_half_the_rate_comes_back_as_its_alias() {
-    for rate in RATES {
-        let alias = lines(rate, 8000, 5000)[3000] - db(HALF);
-        println!("{rate}: 5 kHz held at 8 kHz, a line at 3 kHz at {alias:.3} dB");
-        assert!((alias - sinc(3000.0, 8000.0)).abs() < 0.1, "{rate}: {alias}");
     }
 }
 
