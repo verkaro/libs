@@ -258,6 +258,17 @@ move, never copied from one tool to another.
   2026-12-24:** the vibrato, tremolo and ring. **M5 done 2026-12-24:** the flanger and phaser, so all eight are built.
   **M7 done 2026-12-24:** the checks as assay specs, in the crate's `specs/`. Nothing is left here. M3 is solana's own
   session, onto the parts, and waits on nothing; M6 (futz's stages) waits on futz.
+- **Reverse,** for futz (Warren, 2027-01-02, asked for if it was tractable; it is. The design is Claude's, for him to change).
+  The survey's section 5, Row 0, has it as a step over a whole file, and that stands: a sound can't be turned round a block at a time,
+  so it's no `Stage`, and it can't run live. **Nothing is needed in libs:** `file-wav`'s `read_f64_at` reads from any frame, and only
+  futz wants it, so it's a stage of futz's own beside `resample`, one session. Not started, and waits on nothing.
+  - **How:** blocks read from the end backwards, each turned round, so a long sound needs no more memory than a block. First in a
+    chain, the source is still read forwards, for its hash and since a FLAC can't be read backwards, into a file in the cache that's then read back.
+  - **Checks:** twice is the sound it began as, to the bit, as 32-bit float; the same bits at any block size; mono and stereo,
+    WAV and FLAC; the length unchanged.
+  - **To get right:** in `reverse`, a unit with its tail on, `reverse`, the tail comes out in front of the sound, which is the point.
+    The print then starts before its source, so its time reference moves back by the tail, and `--from` and `--to` count from there.
+  - **What it opens:** a reverse echo once Echo is built, and a reverse reverb once Convolve is a stage. Each is a recipe, not a unit.
 - **Measuring a process against a written spec,** for assay (`../dexter-family/assay/BRIEF-assay.md`;
   milestone 1 in three sessions, A, B and C: its `docs/dev/TODO.md`). **A done 2026-12-22:** the rigs in
   `analyze-testkit`, and `analyze-bench`'s `jack` feature. **B done 2026-12-22:** the new probes and
