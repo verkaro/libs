@@ -1,7 +1,6 @@
-//! What every unit here does at its ends: the mix, the crossfade in and out, and the peaks.
+//! How a unit here shares what's heard between the sound as it came and what it makes of it.
 
-use core_units::gain_to_db_floored;
-use dsp_control::{RAMP_S, Ramp, samples};
+use dsp_control::{RAMP_S, Ramp, retarget, samples};
 
 /// How a mix is shared.
 #[derive(Clone, Copy, Debug)]
@@ -81,38 +80,5 @@ impl Gains {
         } else {
             self.dry * dry + self.wet * wet
         }
-    }
-}
-
-/// A new target, if it is one: the one it has already would start the ramp again.
-pub(crate) fn retarget(ramp: &mut Ramp, to: f64) {
-    if to != ramp.target() {
-        ramp.retarget(to);
-    }
-}
-
-/// A crossfade's sample, `t` of the way from one to the other; there, that one to the bit.
-#[inline]
-pub(crate) fn fade(from: f64, to: f64, t: f64) -> f64 {
-    if t == 1.0 { to } else { (1.0 - t) * from + t * to }
-}
-
-/// The largest in and out of a block.
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct Peaks {
-    pub input: f64,
-    pub output: f64,
-}
-
-impl Peaks {
-    #[inline]
-    pub fn see(&mut self, x: &[f64], y: &[f64]) {
-        self.input = x.iter().fold(self.input, |m, v| m.max(v.abs()));
-        self.output = y.iter().fold(self.output, |m, v| m.max(v.abs()));
-    }
-
-    /// In and out, dB.
-    pub fn db(self) -> (f64, f64) {
-        (gain_to_db_floored(self.input), gain_to_db_floored(self.output))
     }
 }

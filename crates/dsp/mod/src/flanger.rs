@@ -12,13 +12,13 @@
 
 use dsp_control::lfo::{Lfo, Shape};
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Fade, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, Shows, TAIL_DB,
-    Unit, ring, samples,
+    Aliasing, Control, FADE_S, Facts, Fade, MEMORY_DB, Mark, Memory, Peaks, RAMP_S, Ramp, Scale, Shows,
+    TAIL_DB, Unit, fade, retarget, ring, row, samples, settle,
 };
 use dsp_delay::Delay;
 
-use crate::blend::{Blend, Peaks, Share, fade, retarget};
-use crate::{DELAY_SECS, FLANGER_START, row, settle, start};
+use crate::blend::{Blend, Share};
+use crate::{DELAY_SECS, FLANGER_START, start};
 
 #[cfg(test)]
 mod tests;
@@ -112,7 +112,7 @@ impl Default for Settings {
     }
 }
 
-crate::by_id!();
+dsp_control::by_id!(Settings, CONTROLS);
 
 impl Settings {
     /// The value of a control, by its id.

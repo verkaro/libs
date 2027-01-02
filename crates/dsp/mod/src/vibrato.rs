@@ -14,11 +14,13 @@
 use std::f64::consts::TAU;
 
 use dsp_control::lfo::{At, Lfo, Shape};
-use dsp_control::{Aliasing, Control, FADE_S, Facts, Fade, Mark, Memory, Ramp, Scale, Shows, Unit, samples};
+use dsp_control::{
+    Aliasing, Control, FADE_S, Facts, Fade, Mark, Memory, Peaks, Ramp, Scale, Shows, Unit, fade, retarget,
+    row, samples,
+};
 use dsp_delay::Delay;
 
-use crate::blend::{Peaks, fade, retarget};
-use crate::{DELAY_SECS, VIBRATO_START, row, start};
+use crate::{DELAY_SECS, VIBRATO_START, start};
 
 #[cfg(test)]
 mod tests;
@@ -93,7 +95,7 @@ impl Default for Settings {
     }
 }
 
-crate::by_id!();
+dsp_control::by_id!(Settings, CONTROLS);
 
 impl Settings {
     /// The value of a control, by its id.

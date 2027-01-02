@@ -22,8 +22,10 @@
 
 use dsp_biquad::{Biquad, First};
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB, Unit,
-    ring, samples,
+    Aliasing, Control, FADE_S, Facts, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB, Unit, fade,
+    retarget, ring,
+    row::{switch, value},
+    samples, settle,
 };
 use std::f64::consts::PI;
 
@@ -39,9 +41,6 @@ pub const BELL_Q: f64 = 0.7;
 /// How much input a new filter set is run over before it's faded to: 100 ms (Warren,
 /// 2026-11-12), enough for a 30 Hz shelf at +15 dB to settle within 0.2%.
 const PRE_ROLL_S: f64 = 0.100;
-
-/// A filter state below this is set to exactly 0, so no denormal slows the thread.
-const FLUSH: f64 = 1e-200;
 
 /// The Q a bell runs at, for the Q set and its gain: the Q set at ±15 dB, broader toward 0 dB,
 /// `Q · (0.4 + 0.6·|g|/15)`. On |g| only, so a boost and a cut are exact inverses.
@@ -86,37 +85,6 @@ impl PartialEq for Layout {
     }
 }
 
-#[allow(clippy::too_many_arguments)] // the spec table's columns, in order
-const fn value(
-    id: &'static str,
-    short: &'static str,
-    long: &'static str,
-    (lo, hi): (f64, f64),
-    scale: Scale,
-    (fine, coarse): (f64, f64),
-    unit: Unit,
-    default: f64,
-) -> Control {
-    Control {
-        id,
-        short,
-        long,
-        kind: Kind::Value { lo, hi, scale, fine, coarse, unit },
-        default,
-        detent: default,
-    }
-}
-
-const fn switch(
-    id: &'static str,
-    short: &'static str,
-    long: &'static str,
-    positions: &'static [&'static str],
-    default: f64,
-) -> Control {
-    Control { id, short, long, kind: Kind::Switch { positions, ratios: false }, default, detent: default }
-}
-
 const IN: &[&str] = &["out", "in"];
 const BELL: &[&str] = &["shelf", "bell"];
 const SLOPE: &[&str] = &["12", "18"];
@@ -128,25 +96,32 @@ const GAIN: (f64, f64) = (-15.0, 15.0);
 const CHANNEL_CONTROLS: &[Control] = &[
     switch("in", "IN", "In", IN, 1.0),
     switch("hpf.in", "IN", "High-pass in", IN, 0.0),
-    value("hpf.freq", "FREQ", "High-pass frequency", (20.0, 400.0), Scale::Log, FREQ_STEP, Unit::Hz, 80.0),
+    value(["hpf.freq", "FREQ", "High-pass frequency"], (20.0, 400.0), Scale::Log, FREQ_STEP, Unit::Hz, 80.0),
     switch("hpf.slope", "SLOPE", "High-pass slope", SLOPE, 1.0),
     switch("lf.in", "IN", "Low in", IN, 1.0),
-    value("lf.freq", "FREQ", "Low frequency", (30.0, 450.0), Scale::Log, FREQ_STEP, Unit::Hz, 100.0),
-    value("lf.gain", "GAIN", "Low gain", GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
+    value(["lf.freq", "FREQ", "Low frequency"], (30.0, 450.0), Scale::Log, FREQ_STEP, Unit::Hz, 100.0),
+    value(["lf.gain", "GAIN", "Low gain"], GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
     switch("lf.bell", "BELL", "Low bell", BELL, 0.0),
     switch("lmf.in", "IN", "Low-mid in", IN, 1.0),
-    value("lmf.freq", "FREQ", "Low-mid frequency", (200.0, 2500.0), Scale::Log, FREQ_STEP, Unit::Hz, 400.0),
-    value("lmf.gain", "GAIN", "Low-mid gain", GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
-    value("lmf.q", "Q", "Low-mid Q", (0.4, 4.0), Scale::Log, Q_STEP, Unit::Q, 1.0),
+    value(["lmf.freq", "FREQ", "Low-mid frequency"], (200.0, 2500.0), Scale::Log, FREQ_STEP, Unit::Hz, 400.0),
+    value(["lmf.gain", "GAIN", "Low-mid gain"], GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
+    value(["lmf.q", "Q", "Low-mid Q"], (0.4, 4.0), Scale::Log, Q_STEP, Unit::Q, 1.0),
     switch("hmf.in", "IN", "High-mid in", IN, 1.0),
-    value("hmf.freq", "FREQ", "High-mid frequency", (600.0, 7000.0), Scale::Log, FREQ_STEP, Unit::Hz, 3000.0),
-    value("hmf.gain", "GAIN", "High-mid gain", GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
-    value("hmf.q", "Q", "High-mid Q", (0.4, 4.0), Scale::Log, Q_STEP, Unit::Q, 1.0),
+    value(
+        ["hmf.freq", "FREQ", "High-mid frequency"],
+        (600.0, 7000.0),
+        Scale::Log,
+        FREQ_STEP,
+        Unit::Hz,
+        3000.0,
+    ),
+    value(["hmf.gain", "GAIN", "High-mid gain"], GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
+    value(["hmf.q", "Q", "High-mid Q"], (0.4, 4.0), Scale::Log, Q_STEP, Unit::Q, 1.0),
     switch("hf.in", "IN", "High in", IN, 1.0),
-    value("hf.freq", "FREQ", "High frequency", (1500.0, 16000.0), Scale::Log, FREQ_STEP, Unit::Hz, 10000.0),
-    value("hf.gain", "GAIN", "High gain", GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
+    value(["hf.freq", "FREQ", "High frequency"], (1500.0, 16000.0), Scale::Log, FREQ_STEP, Unit::Hz, 10000.0),
+    value(["hf.gain", "GAIN", "High gain"], GAIN, Scale::Linear, DB_STEP, Unit::Db, 0.0),
     switch("hf.bell", "BELL", "High bell", BELL, 0.0),
-    value("trim", "TRIM", "Trim", (-12.0, 12.0), Scale::Linear, DB_STEP, Unit::Db, 0.0),
+    value(["trim", "TRIM", "Trim"], (-12.0, 12.0), Scale::Linear, DB_STEP, Unit::Db, 0.0),
 ];
 
 impl Layout {
@@ -468,10 +443,7 @@ fn run(p: &Path, m: &mut Mem, mut x: f64) -> f64 {
             let c = &st.sec[j];
             let s = &mut m.sec[b][j];
             let [x1, x2, y1, y2] = *s;
-            let mut y = c.b0 * x + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
-            if y.abs() < FLUSH {
-                y = 0.0;
-            }
+            let y = settle(c.b0 * x + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2);
             *s = [x, x1, y, y1];
             x = y;
         }
@@ -552,9 +524,7 @@ impl Eq {
     pub fn set(&mut self, s: &Settings) {
         let s = s.held();
         let trim = if s.on { core_units::db_to_gain(s.trim) } else { 1.0 };
-        if trim != self.trim.target() {
-            self.trim.retarget(trim);
-        }
+        retarget(&mut self.trim, trim);
         self.sent = s;
         if self.fresh {
             self.trim.jump(trim);
@@ -703,7 +673,7 @@ impl Eq {
                 self.fading = Some(k);
                 let t = k as f64 / self.fade_len as f64;
                 for c in 0..C {
-                    y[c] = (1.0 - t) * y[c] + t * z[c];
+                    y[c] = fade(y[c], z[c], t);
                 }
             }
         }

@@ -7,10 +7,12 @@
 //! Each sample is worked out alone, from its number.
 
 use dsp_control::lfo::{Lfo, Shape};
-use dsp_control::{Aliasing, Control, FADE_S, Facts, Fade, Mark, Memory, Scale, Unit, samples};
+use dsp_control::{
+    Aliasing, Control, FADE_S, Facts, Fade, Mark, Memory, Peaks, Scale, Unit, fade, row, samples,
+};
 
-use crate::blend::{Blend, Peaks, Share, fade};
-use crate::{RING_START, row, start};
+use crate::blend::{Blend, Share};
+use crate::{RING_START, start};
 
 #[cfg(test)]
 mod tests;
@@ -68,7 +70,7 @@ impl Default for Settings {
     }
 }
 
-crate::by_id!();
+dsp_control::by_id!(Settings, CONTROLS);
 
 impl Settings {
     /// The value of a control, by its id.

@@ -5,6 +5,7 @@ use analyze_testkit::level;
 use analyze_testkit::measure::{null, peak, tone};
 use analyze_testkit::rigs::{self, largest_step, loudest_above, same};
 use analyze_testkit::signal::{faded, noise, sine};
+use dsp_control::{FLUSH, Kind};
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];
 

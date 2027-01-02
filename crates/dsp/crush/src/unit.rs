@@ -4,8 +4,8 @@ use crate::hold::{self, Place};
 use crate::quantize::{self, Law};
 use core_units::{db_to_gain, gain_to_db_floored};
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Fade, Kind, Mark, Memory, RAMP_S, Ramp, Scale, Shows, Unit, Wake,
-    samples,
+    Aliasing, Control, FADE_S, Facts, Fade, Kind, Mark, Memory, RAMP_S, Ramp, Scale, Shows, Unit, Wake, fade,
+    retarget, samples,
 };
 use dsp_resample::twice::{Down, Up};
 
@@ -197,25 +197,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range; bits to the nearest whole one. False if there's
-    /// none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match dsp_control::find(CONTROLS, id) {
-            Some(c) => self.put(id, c.clamp(v)),
-            None => false,
-        }
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            let v = s.get(c.id).unwrap_or(c.default);
-            s.put(c.id, c.clamp(v));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -235,6 +216,8 @@ impl Settings {
         self.law.map(|law| Steps { law, bits: self.bits, dither: self.dither })
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 /// The rounding in force: what a crossfade goes between. None at all with the law off, so moving
 /// the bits there fades nothing.
@@ -384,11 +367,6 @@ impl Channel {
     }
 }
 
-#[inline]
-fn fade(from: f64, to: f64, t: f64) -> f64 {
-    (1.0 - t) * from + t * to
-}
-
 /// What the last block read.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Readouts {
@@ -533,9 +511,7 @@ impl Crush {
             self.glide.retarget(octaves);
         }
         for (ramp, to) in [(&mut self.output, output), (&mut self.mix, mix)] {
-            if to != ramp.target() {
-                ramp.retarget(to);
-            }
+            retarget(ramp, to);
         }
         self.hold.set(s.hold);
         self.steps.set(s.steps());
@@ -652,8 +628,7 @@ impl Crush {
         for c in 0..C {
             let (dry, held, plain) = self.channels[c].tick(x[c], c as u64, &at, tally, held_to);
             let which = |hold: bool| if hold { held } else { plain };
-            let wet =
-                if held_t == 1.0 { which(held_to) } else { fade(which(held_from), which(held_to), held_t) };
+            let wet = fade(which(held_from), which(held_to), held_t);
             // All of one is that one to the bit, and so is any mix of two that are the same.
             let blend = if mix == 0.0 || wet == dry {
                 dry
@@ -664,7 +639,7 @@ impl Crush {
             };
             let crushed = blend * output;
             let pick = |on: bool| if on { crushed } else { x[c] };
-            y[c] = if t == 1.0 { pick(to) } else { fade(pick(from), pick(to), t) };
+            y[c] = fade(pick(from), pick(to), t);
             tally.pin = tally.pin.max(x[c].abs());
             tally.pout = tally.pout.max(y[c].abs());
         }

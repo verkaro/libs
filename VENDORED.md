@@ -415,6 +415,8 @@ C2, 2026-12-24) is written here too, over `dsp-resample::twice`.
 (`BRIEF-futz-modulation.md`, step M1): written here, not moved, but for `lfo::Counted`, which is the count in
 solana's `chorus.rs` and `ensemble.rs` (13dd17e), the same operations in the same order. solana keeps
 its own until step M3. The all-pass is the textbook's, by the bilinear transform.
+And `First::lowpass`, 2027-01-02, for futz's Echo (`BRIEF-futz-echo.md`, step E1), the textbook's too. `dsp-control`'s `row.rs`,
+`sample.rs`, `by_id!`, `fade` and `retarget` are `dsp-mod`'s, moved down that day.
 
 `crates/dsp/mod` (`dsp-mod`), 2026-12-24, for futz's Modulation (`BRIEF-futz-modulation.md`, step M2). Its `parts` are
 moved from solana's engine, `chorus.rs`, `ensemble.rs` and `bbd.rs` (13dd17e), the same operations in the same

@@ -48,8 +48,7 @@ pub mod stage;
 #[cfg(test)]
 mod tests;
 
-/// A state below this is set to exactly 0, so a decay never reaches the slow, denormal numbers.
-const FLUSH: f64 = 1e-200;
+use dsp_control::settle;
 
 /// The filter's coefficients, for a cutoff and a Q: worked out when either moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -130,9 +129,7 @@ impl Svf {
         s[0] = 2.0 * bp - s[0];
         s[1] = 2.0 * lp - s[1];
         for v in s.iter_mut() {
-            if v.abs() < FLUSH {
-                *v = 0.0;
-            }
+            *v = settle(*v);
         }
         let notch = x - coef.k * bp;
         Out { lp, bp, hp: notch - lp, notch }

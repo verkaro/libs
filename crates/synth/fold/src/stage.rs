@@ -9,7 +9,7 @@
 //! - **It runs at the chain's own rate.** A triangle folds back 12 dB or so less at twice it.
 //! - A bias on a sound leaves DC, which is the wave's own: a high-pass goes after it.
 
-use dsp_control::{Aliasing, Control, FADE_S, Facts, Fade, Kind, Mark, Memory, RAMP_S, Ramp, samples};
+use dsp_control::{Aliasing, Control, FADE_S, Facts, Fade, Kind, Mark, Memory, RAMP_S, Ramp, fade, samples};
 
 use crate::{CONTROLS as PART, Curve, Fold, Place};
 
@@ -68,20 +68,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        dsp_control::find(CONTROLS, id).is_some_and(|c| self.put(id, c.clamp(v)))
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            s.put(c.id, c.clamp(self.get(c.id).unwrap_or(c.default)));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -93,6 +79,8 @@ impl Settings {
         true
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 dsp_control::stage!(Folder, Settings);
 
@@ -201,10 +189,10 @@ impl Folder {
             *fold = fold.by(new);
             let mut wet = fold.run(x[c], gain, bias);
             if part < 1.0 {
-                wet = (1.0 - part) * other.run(x[c], gain, bias) + part * wet;
+                wet = fade(other.run(x[c], gain, bias), wet, part);
             }
             let pick = |on: bool| if on { wet } else { x[c] };
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
         }
         y
     }

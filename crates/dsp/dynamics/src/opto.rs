@@ -10,7 +10,7 @@
 //! cell's times are its own at any level: no pumping on dialogue.
 
 use crate::{FADE_S, Fade, Follower, Knee, MeanSquare, RAMP_S, Ramp, gain, one_pole, samples};
-use dsp_control::{Aliasing, Control, Facts, Kind, Law, Memory, Scale, Shows, Unit};
+use dsp_control::{Aliasing, Control, Facts, Kind, Law, Memory, Scale, Shows, Unit, fade, retarget};
 
 #[cfg(test)]
 mod tests;
@@ -400,12 +400,8 @@ impl Opto {
             self.on.jump(s.on);
             return;
         }
-        if t != self.thr.target() {
-            self.thr.retarget(t);
-        }
-        if m != self.makeup.target() {
-            self.makeup.retarget(m);
-        }
+        retarget(&mut self.thr, t);
+        retarget(&mut self.makeup, m);
         self.on.set(s.on);
     }
 
@@ -481,7 +477,7 @@ impl Opto {
         let mut y = x;
         for c in 0..C {
             let pick = |on: bool| if on { cell[c] * m } else { x[c] };
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
         }
         y
     }

@@ -258,8 +258,9 @@ move, never copied from one tool to another.
   2026-12-24:** the vibrato, tremolo and ring. **M5 done 2026-12-24:** the flanger and phaser, so all eight are built.
   **M7 done 2026-12-24:** the checks as assay specs, in the crate's `specs/`. Nothing is left here. M3 is solana's own
   session, onto the parts, and waits on nothing; M6 (futz's stages) waits on futz.
-- **Echo,** futz's fourth (`../dexter-family/BRIEF-futz-echo.md`, steps E1 to E3). Briefed 2027-01-02, nothing built. Waits on Warren's
-  12 choices. E1 and E2 are libs': a first-order low-pass, `dsp-mod`'s small things moved down into `dsp-control`, then `dsp-echo`.
+- **Echo,** futz's fourth (`../dexter-family/BRIEF-futz-echo.md`, steps E1 to E3). Briefed 2027-01-02, and its 12
+  choices settled that day. **E1 done 2027-01-02:** `First::lowpass`, and the units' small things in `dsp-control`. Next: E2, `dsp-echo`,
+  which waits on nothing.
 - **Reverse,** for futz (Warren, 2027-01-02, asked for if it was tractable; it is. The design is Claude's, for him to change).
   The survey's section 5, Row 0, has it as a step over a whole file, and that stands: a sound can't be turned round a block at a time,
   so it's no `Stage`, and it can't run live. **Nothing is needed in libs:** `file-wav`'s `read_f64_at` reads from any frame, and only

@@ -11,7 +11,8 @@
 use crate::{FADE_S, Fade, Follower, Knee, RAMP_S, Ramp, gain, peak_db, samples};
 use dsp_biquad::First;
 use dsp_control::{
-    Aliasing, Control, Facts, Kind, Law, MEMORY_DB, Memory, Scale, Shows, TAIL_DB, Unit, ring,
+    Aliasing, Control, Facts, Kind, Law, MEMORY_DB, Memory, Scale, Shows, TAIL_DB, Unit, fade, retarget,
+    ring, settle,
 };
 
 #[cfg(test)]
@@ -339,9 +340,6 @@ pub struct Readouts {
     pub gr_db: f64,
 }
 
-/// A filter state below this is set to exactly 0.
-const FLUSH: f64 = 1e-200;
-
 /// How far a reduction left over from before has to fall to be nothing: 40 dB of it, to a hundred
 /// millionth of a dB.
 const FORGOTTEN_DB: f64 = -200.0;
@@ -414,15 +412,9 @@ impl Fet {
             self.on.jump(s.on);
             return;
         }
-        if i != self.input.target() {
-            self.input.retarget(i);
-        }
-        if o != self.output.target() {
-            self.output.retarget(o);
-        }
-        if t != self.thr.target() {
-            self.thr.retarget(t);
-        }
+        retarget(&mut self.input, i);
+        retarget(&mut self.output, o);
+        retarget(&mut self.thr, t);
         self.on.set(s.on);
     }
 
@@ -508,15 +500,14 @@ impl Fet {
             let d = stage(f, v, self.rho) - v;
             let m = &mut self.hp_mem[c];
             let h = self.hp.b0 * d + self.hp.b1 * m[0] - self.hp.a1 * m[1];
-            let flush = |v: f64| if v.abs() < FLUSH { 0.0 } else { v };
-            *m = [flush(d), flush(h)];
+            *m = [settle(d), settle(h)];
             #[cfg(test)]
             let w = if self.bare { v } else { v + m[1] };
             #[cfg(not(test))]
             let w = v + m[1];
             let wet = w * og;
             let pick = |on: bool| if on { wet } else { x[c] };
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
         }
         self.heard = peak_db(peak);
         y

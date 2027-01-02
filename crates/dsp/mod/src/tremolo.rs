@@ -7,11 +7,11 @@
 
 use dsp_control::lfo::{At, Lfo, Shape};
 use dsp_control::{
-    Aliasing, Channels, Control, FADE_S, Facts, Fade, Mark, Memory, RAMP_S, Ramp, Scale, Shows, Unit, samples,
+    Aliasing, Channels, Control, FADE_S, Facts, Fade, Mark, Memory, Peaks, RAMP_S, Ramp, Scale, Shows, Unit,
+    fade, retarget, row, samples,
 };
 
-use crate::blend::{Peaks, fade, retarget};
-use crate::{TREMOLO_START, row, start};
+use crate::{TREMOLO_START, start};
 
 #[cfg(test)]
 mod tests;
@@ -90,7 +90,7 @@ impl Default for Settings {
     }
 }
 
-crate::by_id!();
+dsp_control::by_id!(Settings, CONTROLS);
 
 impl Settings {
     /// The value of a control, by its id.

@@ -206,3 +206,31 @@ macro_rules! stage {
         }
     };
 }
+
+/// Writes `set_by_id` and `held` for a unit's settings, from its controls and its own `get` and `put`:
+/// `dsp_control::by_id!(Settings, CONTROLS);`. `put(&mut self, id, v)` takes a value already in its range,
+/// and is false if there's no such control.
+#[macro_export]
+macro_rules! by_id {
+    ($settings:ty, $controls:expr) => {
+        impl $settings {
+            /// Sets a control by its id, held to its range. False if there's none such.
+            pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
+                match $crate::find($controls, id) {
+                    Some(c) => self.put(id, c.clamp(v)),
+                    None => false,
+                }
+            }
+
+            /// Every control held to its range.
+            pub fn held(&self) -> $settings {
+                let mut s = *self;
+                for c in $controls {
+                    let v = s.get(c.id).unwrap_or(c.default);
+                    s.put(c.id, c.clamp(v));
+                }
+                s
+            }
+        }
+    };
+}

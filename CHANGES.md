@@ -6,6 +6,13 @@ the git log.
 
 ## 2027-01-02
 
+- `dsp-control`: **new, the small things every unit had written for itself,** out of `dsp-mod` and ahead of `dsp-echo` (`BRIEF-futz-echo.md`,
+  step E1): `row` (`switch`, `value`, `mix`), the rows of a control list; `by_id!(Settings, CONTROLS)`, which writes `set_by_id` and `held`;
+  `fade`, a crossfade's sample; `retarget`, a ramp's new target if it is one; `settle` and `FLUSH`; and `Peaks`. Every unit in `dsp`, and
+  `synth-fold`, `synth-lpg`, `synth-ladder` and `synth-spool`, are on them in place of their own. What each gives is the same to the bit,
+  and its interface is too. It depends on `core-units` now. Nothing to do.
+- `dsp-biquad`: **new: `First::lowpass`,** first order, −3 dB at its corner. `room-opening`'s `Wall` is the same filter and stays as it was,
+  since its tangent is the machine's and not `libm`'s, and some corners would differ in the last bit. Nothing to do.
 - `dsp-drive`, `dsp-crush`: their checks are assay specs, in `specs/`, 10 and 14 of them (`BRIEF-futz-drive.md`, step D5;
   `BRIEF-futz-crush.md`, step C4). Tests only, and what they give is the same to the bit. Nothing to do.
 - `analyze-probe`: **new, for a crate's own tests: `Dials`, a spec that sets its unit,** by the recipe lines in its heading

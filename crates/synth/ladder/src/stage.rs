@@ -14,8 +14,8 @@ use std::f64::consts::FRAC_1_SQRT_2;
 
 use core_units::db_to_gain;
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Fade, Kind, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB, Unit, ring,
-    samples,
+    Aliasing, Control, FADE_S, Facts, Fade, Kind, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB, Unit, fade,
+    ring, samples,
 };
 
 use crate::{Ladder, coef};
@@ -124,20 +124,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        dsp_control::find(CONTROLS, id).is_some_and(|c| self.put(id, c.clamp(v)))
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            s.put(c.id, c.clamp(self.get(c.id).unwrap_or(c.default)));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -149,6 +135,8 @@ impl Settings {
         true
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 /// The size of the slowest pole with its curves taken out, for `g` and feedback `k`: the four are at
 /// `−1 + k^¼·e^(±jπ/4)` and `−1 − k^¼·e^(±jπ/4)` times the cutoff.
@@ -293,7 +281,7 @@ impl Filter {
         for c in 0..C {
             let wet = self.ladder[c].run(x[c] * self.push, self.g, k) / self.push;
             let pick = |on: bool| if on { wet } else { x[c] };
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
         }
         y
     }

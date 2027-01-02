@@ -11,7 +11,9 @@
 //! taken. One detector for both channels.
 
 use crate::{FADE_S, Fade, Knee, MeanSquare, RAMP_S, Ramp, gain, samples};
-use dsp_control::{Aliasing, Control, Facts, Kind, MEMORY_DB, Mark, Memory, Scale, TAIL_DB, Unit, ring};
+use dsp_control::{
+    Aliasing, Control, Facts, Kind, MEMORY_DB, Mark, Memory, Scale, TAIL_DB, Unit, fade, retarget, ring,
+};
 use dsp_svf::{Coef, Svf};
 use std::f64::consts::PI;
 
@@ -201,24 +203,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's no such control.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match dsp_control::find(CONTROLS, id) {
-            Some(c) => self.put(id, c.clamp(v)),
-            None => false,
-        }
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            let v = s.get(c.id).unwrap_or(c.default);
-            s.put(c.id, c.clamp(v));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -242,6 +226,8 @@ impl Settings {
         Path { on: self.on, mode: self.mode, listen: self.listen }
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 /// What the output is made of: In, Mode and Listen, crossfaded together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -390,12 +376,8 @@ impl DeEsser {
         if freq_moved {
             self.lf.retarget(libm::log2(s.freq));
         }
-        if s.thr != self.thr.target() {
-            self.thr.retarget(s.thr);
-        }
-        if s.range != self.range.target() {
-            self.range.retarget(s.range);
-        }
+        retarget(&mut self.thr, s.thr);
+        retarget(&mut self.range, s.range);
         self.path.set(s.path());
     }
 
@@ -501,11 +483,7 @@ impl DeEsser {
         let (from, to, t) = self.path.advance();
         let mut y = x;
         for c in 0..C {
-            y[c] = if t == 1.0 {
-                to.out(x[c], b[c], g)
-            } else {
-                (1.0 - t) * from.out(x[c], b[c], g) + t * to.out(x[c], b[c], g)
-            };
+            y[c] = fade(from.out(x[c], b[c], g), to.out(x[c], b[c], g), t);
         }
         y
     }

@@ -13,6 +13,12 @@ pub fn samples(t: f64, rate: f64) -> usize {
     libm::round(t * rate) as usize
 }
 
+/// A crossfade's sample, `t` of the way from one to the other; there, that one to the bit.
+#[inline]
+pub fn fade(from: f64, to: f64, t: f64) -> f64 {
+    if t == 1.0 { to } else { (1.0 - t) * from + t * to }
+}
+
 /// The 10 ms equal-gain crossfade (`specs/shared.md`, "Ramps"): between two states of a unit (In
 /// and out, a mode, a voicing), `(1 − t)·from + t·to`, `t = k/N`. It runs to its end; a target
 /// that comes meanwhile waits, the latest replacing any waiting, and starts the next fade when it
@@ -88,5 +94,17 @@ impl<T: Copy + PartialEq> Fade<T> {
     /// Whether a fade is running: a unit needs `from`'s path only while it is.
     pub fn fading(&self) -> bool {
         self.k < self.n
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crossfade_lands_on_what_it_fades_to() {
+        assert_eq!([fade(2.0, 4.0, 0.0), fade(2.0, 4.0, 0.25), fade(2.0, 4.0, 1.0)], [2.0, 2.5, 4.0]);
+        // Whatever it came from.
+        assert_eq!(fade(f64::INFINITY, -0.0, 1.0).to_bits(), (-0.0f64).to_bits());
     }
 }

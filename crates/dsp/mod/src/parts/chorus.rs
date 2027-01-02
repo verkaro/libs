@@ -11,7 +11,7 @@ use dsp_control::{FADE_S, Fade, samples};
 use dsp_delay::Delay;
 
 use super::flush;
-use crate::blend::fade;
+use dsp_control::fade;
 
 /// The delay the copy sweeps round, seconds.
 pub const BASE_SECS: f64 = 0.015;

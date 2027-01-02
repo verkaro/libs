@@ -63,6 +63,13 @@ impl Ramp {
     }
 }
 
+/// A new target, if it is one: the one it has already would start the ramp again.
+pub fn retarget(ramp: &mut Ramp, to: f64) {
+    if to != ramp.target() {
+        ramp.retarget(to);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,6 +89,17 @@ mod tests {
         r.jump(-6.0);
         assert!(r.done());
         assert_eq!((r.now(), r.target()), (-6.0, -6.0));
+    }
+
+    #[test]
+    fn the_target_it_has_already_does_not_start_it_again() {
+        let mut r = Ramp::new(0.0, 4);
+        retarget(&mut r, 1.0);
+        assert_eq!([r.advance(), r.advance()], [0.25, 0.5]);
+        retarget(&mut r, 1.0);
+        assert_eq!([r.advance(), r.advance()], [0.75, 1.0]);
+        retarget(&mut r, 1.0);
+        assert!(r.done());
     }
 
     #[test]

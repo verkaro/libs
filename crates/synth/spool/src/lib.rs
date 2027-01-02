@@ -146,20 +146,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        dsp_control::find(CONTROLS, id).is_some_and(|c| self.put(id, c.clamp(v)))
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            s.put(c.id, c.clamp(self.get(c.id).unwrap_or(c.default)));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "level" => self.level = v,
@@ -170,6 +156,8 @@ impl Settings {
         true
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 /// What's played at a moment: the tone's step of phase, and the two levels, linear.
 #[derive(Clone, Copy, Debug, Default)]

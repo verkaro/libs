@@ -5,7 +5,7 @@ use core_units::{db_to_gain, gain_to_db_floored};
 use dsp_biquad::First;
 use dsp_control::{
     Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, Shows,
-    TAIL_DB, Unit, Wake, ring, samples,
+    TAIL_DB, Unit, Wake, fade, retarget, ring, samples, settle,
 };
 use dsp_resample::twice::{Down, Up};
 
@@ -30,9 +30,6 @@ const OVER: usize = 8;
 
 /// The lopsided curve's DC blocker, Hz.
 const HIGHPASS: f64 = 2.0;
-
-/// A filter state below this is set to exactly 0.
-const FLUSH: f64 = 1e-200;
 
 const ON: &[&str] = &["out", "in"];
 const VOICINGS: &[&str] = &["soft", "lopsided", "hard", "fold"];
@@ -174,24 +171,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        match dsp_control::find(CONTROLS, id) {
-            Some(c) => self.put(id, c.clamp(v)),
-            None => false,
-        }
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            let v = s.get(c.id).unwrap_or(c.default);
-            s.put(c.id, c.clamp(v));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -210,6 +189,8 @@ impl Settings {
         Bend { voicing: self.voicing, bias }
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 /// The curve in force, and its bias: what a crossfade goes between. Only lopsided has a bias, so
 /// moving the knob under another voicing fades nothing.
@@ -312,13 +293,12 @@ impl Channel {
                 if to.blocked() { self.block(hp, new) } else { new }
             } else {
                 let old = from.average(k, self.last, None, u).0;
-                let mixed = |a: f64, b: f64| (1.0 - t) * a + t * b;
                 match (from.blocked(), to.blocked()) {
                     // Two biases share the blocker, so it never starts again between them.
-                    (true, true) => self.block(hp, mixed(old, new)),
-                    (true, false) => mixed(self.block(hp, old), new),
-                    (false, true) => mixed(old, self.block(hp, new)),
-                    (false, false) => mixed(old, new),
+                    (true, true) => self.block(hp, fade(old, new, t)),
+                    (true, false) => fade(self.block(hp, old), new, t),
+                    (false, true) => fade(old, self.block(hp, new), t),
+                    (false, false) => fade(old, new, t),
                 }
             };
             self.last = u;
@@ -332,8 +312,7 @@ impl Channel {
     #[inline]
     fn block(&mut self, hp: &First, v: f64) -> f64 {
         let y = hp.b0 * v + hp.b1 * self.hp[0] - hp.a1 * self.hp[1];
-        let flush = |v: f64| if v.abs() < FLUSH { 0.0 } else { v };
-        self.hp = [flush(v), flush(y)];
+        self.hp = [settle(v), settle(y)];
         self.hp[1]
     }
 }
@@ -428,9 +407,7 @@ impl Drive {
             return;
         }
         for (ramp, to) in [(&mut self.drive, s.drive), (&mut self.output, output), (&mut self.mix, mix)] {
-            if to != ramp.target() {
-                ramp.retarget(to);
-            }
+            retarget(ramp, to);
         }
         self.bend.set(s.bend());
         self.on.set(s.on);
@@ -517,11 +494,11 @@ impl Drive {
             } else if mix == 1.0 {
                 wet
             } else {
-                (1.0 - mix) * dry + mix * wet
+                fade(dry, wet, mix)
             };
             let driven = blend * output;
             let pick = |on: bool| if on { driven } else { x[c] };
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
             tally.pin = tally.pin.max(x[c].abs());
             tally.pout = tally.pout.max(y[c].abs());
             tally.bent += usize::from(x[c].abs() * k > 1.0);

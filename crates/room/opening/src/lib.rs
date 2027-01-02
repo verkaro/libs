@@ -191,6 +191,9 @@ pub use core_units::db_to_gain as db;
 /// The wall: a first-order low-pass (the bilinear transform of the analogue one, prewarped),
 /// −3 dB at its corner and 6 dB an octave down above it; its phase from 0 to a quarter turn
 /// behind, never more.
+///
+/// It's `dsp_biquad::First::lowpass`, and stays written out (2027-01-02): that one's tangent is `libm`'s and
+/// this one's the machine's, so one corner in about 80 would differ in its last bit, and BRR's sound with it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wall {
     b: f64,

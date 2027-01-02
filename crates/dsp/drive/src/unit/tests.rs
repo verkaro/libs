@@ -6,6 +6,7 @@ use analyze_testkit::measure::{null, peak, thd, tone, worst_product, worst_produ
 use analyze_testkit::rigs::{self, same};
 use analyze_testkit::signal::sine;
 use analyze_testkit::{db, level};
+use dsp_control::FLUSH;
 use std::f64::consts::PI;
 
 const RATES: [u32; 3] = [44_100, 48_000, 96_000];

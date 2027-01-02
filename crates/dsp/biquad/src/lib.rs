@@ -22,7 +22,7 @@
 //!   [`Biquad::high_shelf_matched`]), each cut the boost's exact inverse ([`Biquad::inverse`]).
 //! - [`q_from_octaves`] turns a bandwidth in octaves into a Q; [`butterworth`] gives the
 //!   sections of an order-`n` Butterworth filter, to be cascaded from [`First::highpass`] and
-//!   [`Biquad::highpass`] (or their low-pass kin).
+//!   [`Biquad::highpass`], or [`First::lowpass`] and [`Biquad::lowpass`].
 //!
 //! Coefficients go through `libm` and plain arithmetic, never `std`'s transcendentals, and
 //! filtering is direct form I with the same operations in the same order, so a filter gives
@@ -69,6 +69,14 @@ impl First {
         let k = wc / libm::tan(wc / (2.0 * rate));
         let d = k + wc;
         First { b0: k / d, b1: -k / d, a1: (wc - k) / d }
+    }
+
+    /// A low-pass at `rate` Hz, −3 dB at `hz` and 6 dB an octave down above it, by the bilinear transform
+    /// prewarped there: 0 dB at DC, nothing at Nyquist. `hz` lies between 0 and Nyquist.
+    pub fn lowpass(hz: f64, rate: f64) -> First {
+        let t = libm::tan(PI * hz / rate);
+        let b = t / (1.0 + t);
+        First { b0: b, b1: b, a1: (t - 1.0) / (t + 1.0) }
     }
 
     /// An all-pass at `rate` Hz, `(a + z⁻¹) / (1 + a z⁻¹)`: every frequency at its own level, turned

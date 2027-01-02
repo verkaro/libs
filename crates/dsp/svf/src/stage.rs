@@ -8,8 +8,8 @@
 use std::f64::consts::PI;
 
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, Ramp, Scale, TAIL_DB, Unit, ring,
-    samples,
+    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, Ramp, Scale, TAIL_DB, Unit, fade,
+    ring, samples,
 };
 
 use crate::{Coef, Out, Svf};
@@ -156,20 +156,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        dsp_control::find(CONTROLS, id).is_some_and(|c| self.put(id, c.clamp(v)))
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            s.put(c.id, c.clamp(self.get(c.id).unwrap_or(c.default)));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -186,6 +172,8 @@ impl Settings {
         self.on.then_some(self.pass)
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 fn coef(hz: f64, k: f64, rate: f64) -> Coef {
     Coef::new(libm::tan(PI * hz.min(TOP * rate) / rate), k)
@@ -307,7 +295,7 @@ impl Filter {
         for c in 0..C {
             let out = self.svf[c].run(&self.coef, x[c]);
             let pick = |way: Option<Way>| way.map_or(x[c], |w| w.of(&out));
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
         }
         y
     }

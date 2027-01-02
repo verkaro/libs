@@ -51,6 +51,32 @@ fn a_highpass_is_minus_3_at_its_corner() {
     assert!(db(f.gain(1e-4, 48_000.0)) < -80.0);
 }
 
+#[test]
+fn a_lowpass_follows_its_analog_curve_and_is_minus_3_at_its_corner() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        for corner in [20.0, 200.0, 1000.0, 4000.0, 12_000.0, 20_000.0] {
+            let (f, h) = (First::lowpass(corner, rate), First::highpass(corner, rate));
+            assert!((f.gain(0.0, rate) - 1.0).abs() < 1e-12, "{corner}: 0 dB at DC");
+            assert!(
+                (db(f.gain(corner, rate)) + 3.0103).abs() < 1e-4,
+                "{corner}: {}",
+                db(f.gain(corner, rate))
+            );
+            assert!(f.gain(rate / 2.0, rate) < 1e-12, "{corner}: nothing at Nyquist");
+            for k in 1..100 {
+                let hz = rate / 2.0 * k as f64 / 100.0;
+                // The analog's, where the prewarp puts it.
+                let w = libm::tan(PI * hz / rate) / libm::tan(PI * corner / rate);
+                let want = 1.0 / (1.0 + w * w).sqrt();
+                assert!((f.gain(hz, rate) - want).abs() < 1e-12, "{corner} at {hz}");
+                // With the high-pass there, the whole sound.
+                let ((a, b), (c, d)) = (response(&f, hz, rate), response(&h, hz, rate));
+                assert!((a + c - 1.0).abs() < 1e-12 && (b + d).abs() < 1e-12, "{corner} at {hz}");
+            }
+        }
+    }
+}
+
 /// A first-order section's response at `hz`, real and imaginary.
 fn response(f: &First, hz: f64, rate: f64) -> (f64, f64) {
     let w = 2.0 * PI * hz / rate;

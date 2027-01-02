@@ -8,4 +8,5 @@ description = "A unit's controls as data: ranges, detents, fine and coarse steps
 
 [dependencies]
 core-resolve.workspace = true
+core-units.workspace = true
 libm.workspace = true

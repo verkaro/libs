@@ -8,7 +8,7 @@
 
 use dsp_control::{
     Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, RAMP_S, Ramp, Scale, TAIL_DB,
-    Unit, samples,
+    Unit, fade, retarget, samples,
 };
 use dsp_svf::stage::{Way, response, rings};
 
@@ -93,20 +93,6 @@ impl Settings {
         })
     }
 
-    /// Sets a control by its id, held to its range. False if there's none such.
-    pub fn set_by_id(&mut self, id: &str, v: f64) -> bool {
-        dsp_control::find(CONTROLS, id).is_some_and(|c| self.put(id, c.clamp(v)))
-    }
-
-    /// Every control held to its range.
-    pub fn held(&self) -> Settings {
-        let mut s = *self;
-        for c in CONTROLS {
-            s.put(c.id, c.clamp(self.get(c.id).unwrap_or(c.default)));
-        }
-        s
-    }
-
     fn put(&mut self, id: &str, v: f64) -> bool {
         match id {
             "in" => self.on = v >= 0.5,
@@ -125,6 +111,8 @@ impl Settings {
         self.on.then_some(self.mode)
     }
 }
+
+dsp_control::by_id!(Settings, CONTROLS);
 
 dsp_control::stage!(Gate, Settings);
 
@@ -174,9 +162,7 @@ impl Gate {
             self.path.jump(s.path());
             return;
         }
-        if s.response != self.response.target() {
-            self.response.retarget(s.response);
-        }
+        retarget(&mut self.response, s.response);
         self.path.set(s.path());
     }
 
@@ -239,7 +225,7 @@ impl Gate {
             self.gates[c].response = response;
             let ways = self.gates[c].ways(x[c], self.sent.light);
             let pick = |mode: Option<Mode>| mode.map_or(x[c], |m| ways.by(m));
-            y[c] = if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) };
+            y[c] = fade(pick(from), pick(to), t);
         }
         y
     }

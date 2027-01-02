@@ -11,16 +11,16 @@
 
 use dsp_control::lfo::Lfo;
 use dsp_control::{
-    Aliasing, Channels, Control, FADE_S, Facts, Fade, MEMORY_DB, Mark, Memory, Scale, TAIL_DB, Unit, ring,
-    samples,
+    Aliasing, Channels, Control, FADE_S, Facts, Fade, MEMORY_DB, Mark, Memory, Peaks, Scale, TAIL_DB, Unit,
+    fade, retarget, ring, row, samples,
 };
 
-use crate::blend::{Blend, Peaks, Share, fade, retarget};
+use crate::blend::{Blend, Share};
 use crate::parts::bbd::{self, Bbd};
 use crate::parts::ensemble::{
     BASE_SECS, FAST_HZ, FAST_SECS, LINES, Lines, MAX_DEPTH, SLOW_HZ, SLOW_SECS, dark, sides,
 };
-use crate::{FAST_START, SLOW_START, row, start};
+use crate::{FAST_START, SLOW_START, start};
 
 #[cfg(test)]
 mod tests;
@@ -96,7 +96,7 @@ impl Default for Settings {
     }
 }
 
-crate::by_id!();
+dsp_control::by_id!(Settings, CONTROLS);
 
 impl Settings {
     /// The value of a control, by its id.

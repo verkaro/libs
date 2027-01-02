@@ -5,7 +5,7 @@
 //! settings by value, a ramp when it's moved so nothing clicks, and its [`Facts`]. Nothing is clipped, so a
 //! sound may go over full scale and come back down in a later stage.
 
-use dsp_control::{Control, FADE_S, Facts, Fade, Kind, RAMP_S, Ramp, Scale, Unit, samples};
+use dsp_control::{Control, FADE_S, Facts, Fade, Kind, RAMP_S, Ramp, Scale, Unit, fade, retarget, samples};
 
 #[cfg(test)]
 mod tests;
@@ -117,9 +117,7 @@ impl Gain {
             self.on.jump(self.sent.on);
             return;
         }
-        if times != self.times.target() {
-            self.times.retarget(times);
-        }
+        retarget(&mut self.times, times);
         self.on.set(self.sent.on);
     }
 
@@ -160,6 +158,6 @@ impl Gain {
         let times = self.times.advance();
         let (from, to, t) = self.on.advance();
         let pick = |on: bool| if on { times } else { 1.0 };
-        if t == 1.0 { pick(to) } else { (1.0 - t) * pick(from) + t * pick(to) }
+        fade(pick(from), pick(to), t)
     }
 }

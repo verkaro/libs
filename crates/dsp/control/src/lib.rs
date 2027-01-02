@@ -15,7 +15,9 @@
 //! reads back to the bit (2026-12-24, for recipes).
 //!
 //! Beside them, what moves a value from sample to sample: [`Ramp`], [`Fade`], and [`lfo`], a slow wave
-//! (2026-12-24).
+//! (2026-12-24). And the small things every unit had written for itself (2027-01-02): the rows of a list
+//! ([`row`]), setting a control by its id ([`by_id!`]), a crossfade's sample ([`fade()`]), [`retarget`],
+//! [`settle`] and [`Peaks`].
 //!
 //! And [`Stage`], what a chain runs, with the [`Facts`] it has to know of a unit (2026-12-23). They're
 //! here because every unit already depends on this crate. **It must never dev-depend on
@@ -29,13 +31,16 @@ pub mod lfo;
 mod names;
 mod ramp;
 mod read;
+pub mod row;
+mod sample;
 mod stage;
 #[cfg(test)]
 mod tests;
 
-pub use fade::{FADE_S, Fade, RAMP_S, samples};
+pub use fade::{FADE_S, Fade, RAMP_S, fade, samples};
 pub use names::{Place, check_names, with_names};
-pub use ramp::Ramp;
+pub use ramp::{Ramp, retarget};
+pub use sample::{FLUSH, Peaks, settle};
 pub use stage::{Aliasing, Channels, Facts, MEMORY_DB, Mark, Memory, Stage, TAIL_DB, Wake, ring};
 
 /// One control of a unit.

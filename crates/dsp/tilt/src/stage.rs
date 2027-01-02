@@ -9,8 +9,8 @@
 use std::f64::consts::TAU;
 
 use dsp_control::{
-    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, Ramp, Scale, TAIL_DB, Unit, ring,
-    samples,
+    Aliasing, Control, FADE_S, Facts, Fade, Kind, MEMORY_DB, Mark, Memory, Ramp, Scale, TAIL_DB, Unit, fade,
+    retarget, ring, samples,
 };
 
 use crate::{MAX_TILT, PIVOT_HZ, Tilt as Part};
@@ -165,9 +165,7 @@ impl Tilt {
             self.path.jump(s.path());
             return;
         }
-        if s.slope != self.slope.target() {
-            self.slope.retarget(s.slope);
-        }
+        retarget(&mut self.slope, s.slope);
         self.path.set(s.path());
     }
 
@@ -228,7 +226,7 @@ impl Tilt {
             return pick(to);
         }
         let (a, b) = (pick(from), pick(to));
-        [0, 1].map(|c| (1.0 - t) * a[c] + t * b[c])
+        [0, 1].map(|c| fade(a[c], b[c], t))
     }
 }
 

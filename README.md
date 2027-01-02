@@ -169,7 +169,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
 ### dsp: processing a signal: filters, EQ, dynamics, convolution, resampling, loops
 
 - `dsp-biquad`: minimum-phase first- and second-order filters in `f64`, the same on every
-  machine: a shelf and its exact inverse, a peak, a high-pass, a first-order all-pass (not minimum-phase), a
+  machine: a shelf and its exact inverse, a peak, a high-pass, a first-order low-pass and all-pass (not minimum-phase), a
   matched low-pass; any analog second-order section matched at DC, Nyquist and a chosen frequency, and from it a bell and
   shelves that keep their analog shape to Nyquist, each cut the boost's exact inverse; any analog
   second-order section by the bilinear transform, with second-order high- and low-passes,
@@ -201,6 +201,7 @@ command) is its words for a person, a `String`, or a type of its own that implem
   back to the bit. `with_names` makes `core-resolve`'s names from units' lists. And `Ramp` and `Fade`, a setting's
   linear ramp and a crossfade, over whole samples. And `lfo`, a slow wave: a sine, a triangle or a rounded square, its
   place worked out from the sample's number, so a part of a file has the whole's, and a rate that glides.
+  And the small things every unit wants: `row` and `by_id!` for its control list and its settings, `fade`, `retarget`, `settle`, `Peaks`.
   And `Stage`, what a chain runs, with its `Facts`:
   the channels it takes, how late it is, its tail, how much it remembers, whether a sync mark passes;
   and which of its controls are idle, how far one goes at a rate, and which sample of the file it starts at.
